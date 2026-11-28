@@ -32,9 +32,35 @@ export const farol: Adventure = {
     { key: "mente", nome: "Mente", valor: 1 },
     { key: "presenca", nome: "Presença", valor: 0 },
   ],
+  personagem: {
+    descricao:
+      "Você chegou a Vel há três dias, de passagem, esperando um barco para o sul. Ninguém aqui te deve nada, e você não deve nada a ninguém. Até ouvir o sino.",
+  },
+  prologo: "Uma história curta de mistério à beira-mar. Leia devagar, escolha com calma: as escolhas são suas, e os dados decidem o resto.",
+  capa: [
+    "                 _",
+    "                /_\\",
+    "               |___|",
+    "              /|   |\\",
+    "               |[ ]|          .   ~",
+    "               |   |      ~",
+    "               |[ ]|            .",
+    "               |   |   .    ~",
+    "              /|[ ]|\\",
+    "             / |   | \\     ~    .",
+    "     .~~~~~~/__|___|__\\~~~~~~~~~~~~.",
+    "   ~~~~ ~~~ ~~~~~ ~~ ~~~~ ~~~ ~~~~~~",
+    "  ~~ ~~~~ ~~ ~~~~~ ~~~ ~~~~ ~~ ~~~~",
+  ].join("\n"),
   itens: {
-    lanterna: "Lanterna com óleo",
-    badalo: "Badalo de bronze",
+    lanterna: {
+      nome: "Lanterna com óleo",
+      descricao: "Lanterna de latão do Bento, cheia de óleo de peixe. Ilumina o escuro e, quem sabe, alimenta outra chama.",
+    },
+    badalo: {
+      nome: "Badalo de bronze",
+      descricao: "Grande como um braço, verde de tempo, com um elo partido na ponta. Não foi o mar que o trouxe: caiu do alto da torre.",
+    },
   },
   cenas: {
     cais: {
@@ -192,12 +218,18 @@ export const farol: Adventure = {
       titulo: "O transe",
       texto:
         "Você a segura pelos ombros e ela se vira com uma força que não cabe naquele corpo. Os olhos dela não veem você: veem através, até o fundo da baía. Unhas arranham seu braço. Ela se debate em direção à janela, e o mar lá embaixo parece mais perto do que devia.",
-      escolhas: [{ texto: "Segurá-la longe da janela, custe o que custar", teste: { stat: "forca", cd: 12, sucesso: "acorda", falha: "acorda", efeitosFalha: [{ dano: "1d6+1" }] } }],
+      escolhas: [{ texto: "Segurá-la longe da janela, custe o que custar", teste: { stat: "forca", cd: 12, sucesso: "acorda", falha: "luta-ferido", efeitosFalha: [{ dano: "1d6+1" }] } }],
+    },
+    "luta-ferido": {
+      titulo: "O preço",
+      texto:
+        "Ela é mais forte do que você. Ilda gira o corpo e te joga contra a armação de ferro da janela; o vidro estala nas suas costas e o ar some dos seus pulmões. As unhas dela abrem três riscos quentes no seu braço, e o cheiro de sal se mistura com o de sangue.\n\nPor um instante, o mar inteiro parece puxar vocês dois para fora. Você crava os pés no chão, fecha os braços em volta dela e não solta. Não solta.\n\nE então, tão de repente quanto começou, o corpo dela amolece contra o seu.",
+      escolhas: [{ texto: "Respirar e olhar para ela", ir: "acorda" }],
     },
     acorda: {
       titulo: "Ilda volta",
       texto:
-        "De repente o corpo dela amolece. Ilda pisca, como quem sobe de um mergulho fundo demais, e cai sentada no chão de ferro, tremendo. Ela olha para você como se você tivesse aparecido do nada.\n\n\"O sino do Santa Ifigênia\", ela sussurra. \"Ele chama quando a luz apaga. Eu tentei responder, mas o badalo se partiu e caiu nas pedras.\" Ela aponta o sino mudo na trave. Lá fora, a badalada continua.",
+        "Ilda pisca, como quem sobe de um mergulho fundo demais, e cai sentada no chão de ferro, tremendo. Ela olha para você como se você tivesse aparecido do nada.\n\n\"O sino do Santa Ifigênia\", ela sussurra. \"Ele chama quando a luz apaga. Eu tentei responder, mas o badalo se partiu e caiu nas pedras.\" Ela aponta o sino mudo na trave. Lá fora, a badalada continua.",
       escolhas: [
         { texto: "Mostrar o badalo que você trouxe e tocar o sino", ir: "resposta", precisa: { item: "badalo" } },
         { texto: "Acender a lâmpada com o óleo da lanterna", ir: "acesa", precisa: { item: "lanterna" } },

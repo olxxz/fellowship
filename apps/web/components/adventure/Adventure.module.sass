@@ -308,3 +308,176 @@
 .rolling
   @include text-body-sm
   color: var(--text-muted)
+
+// Painel do personagem: vida em marcas, atributos em fichas, itens com descrição ao tocar.
+.status
+  display: grid
+  grid-template-columns: auto 1fr
+  grid-template-areas: "life attrs" "items items"
+  align-items: center
+  gap: var(--space-3) var(--space-5)
+  padding: var(--space-4)
+  @include mobile
+    grid-template-columns: 1fr
+    grid-template-areas: "life" "attrs" "items"
+
+.statusLabel
+  @include text-overline
+  text-transform: uppercase
+  color: var(--text-muted)
+
+.lifeBlock
+  grid-area: life
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+
+.hearts
+  display: flex
+  gap: 3px
+
+.heartOn, .heartOff
+  width: 10px
+  height: 18px
+  border-radius: 3px
+  transition: background 400ms ease-out
+  @include reduced-motion
+    transition: none
+
+.heartOn
+  background: var(--vital-hp, #d0453a)
+
+.heartOff
+  background: var(--bg-raised)
+  box-shadow: inset 0 0 0 1px var(--border)
+
+.lifeValue
+  font-size: 18px
+  small
+    font-size: 13px
+    font-weight: 500
+    color: var(--text-muted)
+
+.attrs
+  grid-area: attrs
+  display: flex
+  flex-wrap: wrap
+  gap: var(--space-2)
+  justify-content: flex-end
+  @include mobile
+    justify-content: flex-start
+
+.attr
+  display: flex
+  flex-direction: column
+  align-items: center
+  min-width: 72px
+  padding: var(--space-1) var(--space-2)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+
+.attrName
+  @include text-caption
+  color: var(--text-muted)
+
+.attrValue
+  font-family: var(--font-display)
+  font-size: 18px
+
+.inventory
+  grid-area: items
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: var(--space-2)
+  padding-top: var(--space-3)
+  border-top: 1px solid var(--border)
+
+.emptyItems
+  @include text-body-sm
+  color: var(--text-muted)
+
+.itemCard
+  @include reset-interactive
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  min-height: 34px
+  padding: 0 var(--space-3)
+  border: 1px solid color-mix(in srgb, var(--mesa-gold) 45%, transparent)
+  border-radius: var(--radius-md)
+  background: color-mix(in srgb, var(--mesa-gold) 12%, var(--bg-content))
+  color: var(--mesa-text)
+  @include text-label
+  &:hover
+    background: color-mix(in srgb, var(--mesa-gold) 20%, var(--bg-content))
+  &:focus-visible
+    @include focus-ring
+
+.itemText
+  max-width: 280px
+  @include text-body-sm
+
+// Resultado em destaque sobre os dados.
+.reveal
+  position: absolute
+  left: 50%
+  top: 42%
+  transform: translate(-50%, -50%)
+  padding: var(--space-3) var(--space-5)
+  border-radius: var(--radius-lg)
+  background: color-mix(in srgb, var(--bg-content) 92%, transparent)
+  box-shadow: var(--shadow-popover)
+  font-family: var(--font-display)
+  font-size: clamp(20px, 4vw, 28px)
+  font-weight: 700
+  white-space: nowrap
+  animation: fade 250ms ease-out
+  @include reduced-motion
+    animation: none
+
+.revealOk
+  color: var(--success, #3f9a5b)
+
+.revealFail
+  color: var(--danger)
+
+// Abertura
+.intro
+  display: flex
+  flex-direction: column
+  gap: var(--space-4)
+  padding: var(--space-5)
+  border: 1px solid var(--mesa-border, var(--border))
+  border-radius: var(--radius-xl)
+  background: var(--mesa-surface, var(--bg-content))
+
+.cover
+  margin: 0 auto
+  color: var(--mesa-text)
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace
+  font-size: clamp(10px, 2.8vw, 14px)
+  line-height: 1.2
+  white-space: pre
+
+.introTitle
+  font-family: var(--font-display)
+  font-weight: 700
+  font-size: clamp(28px, 6vw, 40px)
+  line-height: 1.1
+  text-align: center
+
+.introMeta
+  text-align: center
+  @include text-body-sm
+  color: var(--text-muted)
+
+.introBlock
+  display: flex
+  flex-direction: column
+  gap: var(--space-1)
+  padding: var(--space-3)
+  border-radius: var(--radius-md)
+  background: color-mix(in srgb, var(--mesa-text) 6%, transparent)
+  @include text-body

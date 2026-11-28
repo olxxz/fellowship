@@ -62,6 +62,18 @@ export interface AdventureScene {
   fim?: "vitoria" | "parcial" | "derrota";
 }
 
+export interface AdventureItem {
+  nome: string;
+  /** O que é, de onde veio, para que pode servir (sem entregar a solução). */
+  descricao?: string;
+}
+
+/** Quem o jogador é: pode ser "você" sem rosto (mais imersivo) ou alguém com nome e passado. */
+export interface AdventureCharacter {
+  nome?: string;
+  descricao: string;
+}
+
 export interface Adventure {
   id: string;
   titulo: string;
@@ -78,8 +90,12 @@ export interface Adventure {
   derrota: string;
   vida: number;
   stats: AdventureStat[];
-  /** Nomes dos itens (chave → nome mostrado). */
-  itens: Record<string, string>;
+  /** Itens (chave → nome, ou nome e descrição). */
+  itens: Record<string, string | AdventureItem>;
+  /** Abertura antes da primeira cena: capa (ASCII), quem você é e o tom. */
+  capa?: string;
+  personagem?: AdventureCharacter;
+  prologo?: string;
   cenas: Record<string, AdventureScene>;
 }
 
@@ -215,4 +231,10 @@ export function validateAdventure(a: Adventure): string[] {
   for (const id of ids) if (!seen.has(id)) errors.push(`"${id}" não é alcançável a partir do início.`);
   if (![...Object.values(a.cenas)].some((s) => s.fim === "vitoria")) errors.push("A aventura não tem nenhum final de vitória.");
   return errors;
+}
+
+/** Nome e descrição de um item, aceitando o formato curto (só o nome). */
+export function itemInfo(a: Adventure, key: string): AdventureItem {
+  const it = a.itens[key];
+  return typeof it === "string" ? { nome: it } : (it ?? { nome: key });
 }

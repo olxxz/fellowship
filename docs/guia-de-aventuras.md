@@ -48,6 +48,14 @@ Exemplo do Farol: "a lâmpada é a óleo e o óleo do farol estava no fim, entã
 
 ---
 
+## 3½. Quem é o jogador e como a história começa
+
+- **Personagem sem rosto ou com rosto?** Depende da história. Um "você" sem nome, com só uma ou duas frases de contexto ("chegou a Vel há três dias, de passagem"), deixa o jogador se colocar na cena, o que é melhor para terror e mistério. Um personagem com nome, passado e voz funciona quando a história é sobre *ele* (uma detetive com uma dívida, um robô que acordou). Na dúvida, dê só o necessário para as escolhas fazerem sentido.
+- **Abertura:** toda aventura tem uma tela antes da primeira cena, com a capa, o resumo, quem é você e como jogar. Ela já situa o jogador, então a primeira cena pode começar *perto* da ação, no momento em que a rotina se quebra, e não com uma página de explicação.
+- **Cenas de introdução:** uma ou duas cenas curtas antes do primeiro perigo ajudam a criar ligação (uma conversa, um lugar, um objeto). Mais do que isso começa a cansar.
+
+---
+
 ## 4. A estrutura
 
 ### Tamanho
@@ -202,7 +210,10 @@ Misturas funcionam muito bem: terror no espaço, mistério numa cidade mágica, 
   derrota: "nevoa",               // para onde vai quem zera a vida
   vida: 10,
   stats: [{ key: "agilidade", nome: "Agilidade", valor: 2 }],   // bônus no d20
-  itens: { badalo: "Badalo de bronze" },                        // chave → nome
+  itens: { badalo: { nome: "Badalo de bronze", descricao: "O que é e de onde veio, sem entregar a solução." } },
+  capa: "ASCII da abertura (opcional)",
+  personagem: { nome: "opcional", descricao: "Quem você é, em duas frases." },
+  prologo: "O tom e um convite (aparece em \"Como jogar\").",
   cenas: {
     cais: {
       titulo: "O cais",

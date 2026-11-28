@@ -46,3 +46,21 @@ Anotações para não esquecer. Nada aqui está decidido.
 - Alt+↑/↓ canal anterior/próximo; Ctrl+/ lista de atalhos; M mutar; Esc fecha; na Mesa: D dados, F ficha, C chat.
 - Música junto com a chamada no iPhone: o Safari não deixa um site tocar junto com Spotify/YouTube Music enquanto o
   microfone está ligado; só o app nativo (sessão de áudio "mix with others"), como faz o Discord.
+
+## Aventuras: universo, modo narrado e arte
+
+- **Várias histórias no mesmo universo:** um "universo" agrupa aventuras e guarda o que é comum (lugares, personagens,
+  facções, itens, linha do tempo), como um compêndio. Cada aventura aponta para o universo e pode ler marcas de outra
+  ("ajudou a Ilda em O Farol de Vel"), para continuidade entre histórias. Vel pode ser o primeiro universo.
+- **Solo e narrada a partir do mesmo material:** a aventura vira módulo para mestre. No modo narrado não há texto pronto
+  para ler; há para cada cena: um quadro "leia em voz alta" curto (opcional), o que é verdade e está escondido (segredos),
+  NPCs com ficha e voz, testes sugeridos com CD, consequências, mapa e imagens para revelar aos jogadores (handouts).
+  Na tela: o mestre vê as cenas e a árvore de escolhas como roteiro (marca por onde o grupo passou), as fichas dos
+  NPCs, e manda imagens e cenas para a Mesa; os jogadores veem a Mesa normal. O formato atual já serve de base: falta
+  `notasDoMestre`, `segredos` e NPCs com ficha por cena.
+- **Itens e personagens com ficha:** item com descrição, raridade, efeito mecânico e imagem; NPC com retrato, atributos
+  e o que sabe. Na aventura solo aparecem num painel ("O que você carrega", "Quem você conheceu").
+- **ASCII detalhado:** dá para gerar a partir de imagens com ferramentas prontas (em Python: `ascii-magic`,
+  `pillow` + mapa de caracteres; fora do Python: `jp2a`, `img2txt` do libcaca, `ascii-image-converter`). O melhor
+  resultado em telas pequenas costuma ser ASCII desenhado à mão ou braille (⣿) gerado de uma imagem com contraste alto.
+  Fluxo sugerido: criar a ilustração, converter num script, revisar à mão e colar em `arte`.

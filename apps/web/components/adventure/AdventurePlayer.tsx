@@ -1,7 +1,7 @@
 "use client";
 
-import { choose, startAdventure, visibleChoices, type Adventure, type AdventureChoice } from "@fellowship/core";
-import { Button, Icon } from "@fellowship/ui";
+import { choose, itemInfo, startAdventure, visibleChoices, type Adventure, type AdventureChoice } from "@fellowship/core";
+import { Button, Icon, Popover } from "@fellowship/ui";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/DiceStage";
@@ -32,6 +32,9 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
   );
   // Rolando: o dado do teste ou o de dano (o resultado aparece quando ele para).
   const [rolling, setRolling] = useState<false | true | "teste" | "dano">(false);
+  // Resultado em destaque sobre os dados, depois que eles param (dá tempo de ver o que aconteceu).
+  const [reveal, setReveal] = useState<{ text: string; tone: "ok" | "fail" } | null>(null);
+  const [introDone, setIntroDone] = useState(false);
   const dice = useRef<DiceStageHandle>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -51,58 +54,127 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
 
   function pick(c: AdventureChoice) {
     if (rolling) return;
-    // O resultado já sai calculado (d20 e danos); a tela só mostra os dados caindo antes de seguir.
+    // O resultado já sai calculado (d20 e danos); a tela mostra os dados caindo e o resultado antes de seguir.
     const d20 = c.teste ? rollD20() : undefined;
     const r = choose(a, state, c, d20);
     const next: AdventureSave = { state: r.state, check: r.check, danos: r.danos };
     const damageDice = r.danos.flatMap((d) => d.dice);
     if (d20 === undefined && !damageDice.length) return go(next);
-    setRolling(true);
-    const showDamage = () => {
-      if (!damageDice.length) return finish();
-      dice.current?.show({ formula: "", total: 0, modifier: 0, dice: damageDice }, "#a8322c");
-      setRolling("dano");
-      setTimeout(finish, 2300);
-    };
-    const finish = () => {
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    void (async () => {
+      setRolling(true);
+      if (d20 !== undefined && r.check) {
+        setRolling("teste");
+        dice.current?.show({ formula: "1d20", total: d20, modifier: 0, dice: [{ value: d20, sides: 20 }] }, a.cor);
+        await wait(2700);
+        setReveal({ text: `${statName(r.check.stat)}: ${r.check.total} · ${r.check.ok ? "passou" : "não passou"}`, tone: r.check.ok ? "ok" : "fail" });
+        await wait(1700);
+        setReveal(null);
+      }
+      if (damageDice.length) {
+        setRolling("dano");
+        dice.current?.show({ formula: "", total: 0, modifier: 0, dice: damageDice }, "#a8322c");
+        await wait(2700);
+        setReveal({ text: `−${r.danos.reduce((t, d) => t + d.total, 0)} de vida`, tone: "fail" });
+        await wait(1600);
+        setReveal(null);
+      }
       go(next);
       setRolling(false);
-    };
-    if (d20 !== undefined) {
-      setRolling("teste");
-      dice.current?.show({ formula: "1d20", total: d20, modifier: 0, dice: [{ value: d20, sides: 20 }] }, a.cor);
-      setTimeout(showDamage, 2300);
-    } else showDamage();
+    })();
   }
 
-  const body = (
+  // Abertura: aparece antes da primeira cena de quem ainda não começou esta aventura.
+  const showIntro = !stored && !introDone;
+  const intro = (
+    <main className={styles.wrap}>
+      <section className={styles.intro}>
+        {a.capa && (
+          <pre className={styles.cover} aria-hidden="true">
+            {a.capa}
+          </pre>
+        )}
+        <h1 className={styles.introTitle}>{a.titulo}</h1>
+        <p className={styles.introMeta}>
+          {a.genero} · solo · ~{a.duracao} min · {a.autor}
+        </p>
+        <p className={styles.paragraph}>{a.resumo}</p>
+        {a.personagem && (
+          <div className={styles.introBlock}>
+            <span className={styles.statusLabel}>{a.personagem.nome ?? "Quem é você"}</span>
+            <p>{a.personagem.descricao}</p>
+          </div>
+        )}
+        <div className={styles.introBlock}>
+          <span className={styles.statusLabel}>Como jogar</span>
+          <p>
+            {a.prologo ?? "Leia a cena e escolha o que fazer."} Algumas escolhas pedem um teste: rola-se 1d20, soma-se o atributo e é preciso alcançar a dificuldade (CD). Começa com {a.vida} de vida.
+          </p>
+        </div>
+        <div>
+          <Button
+            variant="primary"
+            icon="book"
+            onClick={() => {
+              setIntroDone(true);
+              go({ state: startAdventure(a), check: null });
+            }}
+          >
+            Começar
+          </Button>
+        </div>
+      </section>
+    </main>
+  );
+
+  const body = showIntro ? intro : (
     <main className={styles.wrap}>
       {!embedded && <h1 className={styles.heading}>{a.titulo}</h1>}
 
       <div className={styles.status} aria-label="Seu personagem">
-        <span className={styles.life} aria-label={`Vida ${Math.max(0, state.vida)} de ${a.vida}`}>
-          Vida
-          <span className={styles.lifeBar} aria-hidden="true">
-            <span style={{ width: `${(Math.max(0, state.vida) / a.vida) * 100}%` }} />
-          </span>
-          {Math.max(0, state.vida)}/{a.vida}
-        </span>
-        <span className={styles.stats}>
-          {a.stats.map((s) => (
-            <span key={s.key}>
-              {s.nome} {s.valor >= 0 ? `+${s.valor}` : s.valor}
-            </span>
-          ))}
-        </span>
-        {state.itens.length > 0 && (
-          <span className={styles.items}>
-            {state.itens.map((i) => (
-              <span key={i} className={styles.item}>
-                {a.itens[i] ?? i}
-              </span>
+        <div className={styles.lifeBlock} aria-label={`Vida ${Math.max(0, state.vida)} de ${a.vida}`}>
+          <span className={styles.statusLabel}>Vida</span>
+          <span className={styles.hearts} aria-hidden="true">
+            {Array.from({ length: a.vida }, (_, i) => (
+              <span key={i} className={i < Math.max(0, state.vida) ? styles.heartOn : styles.heartOff} />
             ))}
           </span>
-        )}
+          <strong className={styles.lifeValue}>
+            {Math.max(0, state.vida)}
+            <small>/{a.vida}</small>
+          </strong>
+        </div>
+        <div className={styles.attrs}>
+          {a.stats.map((s) => (
+            <span key={s.key} className={styles.attr}>
+              <span className={styles.attrName}>{s.nome}</span>
+              <strong className={styles.attrValue}>{s.valor >= 0 ? `+${s.valor}` : s.valor}</strong>
+            </span>
+          ))}
+        </div>
+        <div className={styles.inventory}>
+          <span className={styles.statusLabel}>Itens</span>
+          {state.itens.length === 0 ? (
+            <span className={styles.emptyItems}>Nada nas mãos</span>
+          ) : (
+            <span className={styles.items}>
+              {state.itens.map((i) => {
+                const info = itemInfo(a, i);
+                return (
+                  <Popover.Root key={i}>
+                    <Popover.Trigger className={styles.itemCard} aria-label={`${info.nome}: ver descrição`}>
+                      <Icon name="sparkle" size={14} />
+                      {info.nome}
+                    </Popover.Trigger>
+                    <Popover.Popup side="bottom" title={info.nome}>
+                      <p className={styles.itemText}>{info.descricao ?? "Sem descrição."}</p>
+                    </Popover.Popup>
+                  </Popover.Root>
+                );
+              })}
+            </span>
+          )}
+        </div>
       </div>
 
       <section className={styles.scene} key={`${state.cena}-${state.caminho.length}`} aria-live="polite">
@@ -175,6 +247,11 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
       )}
       <div className={styles.diceLayer}>
         <DiceStage ref={dice} />
+        {reveal && (
+          <p className={`${styles.reveal} ${reveal.tone === "ok" ? styles.revealOk : styles.revealFail}`} role="status">
+            {reveal.text}
+          </p>
+        )}
       </div>
     </main>
   );
