@@ -107,6 +107,7 @@ Enquanto houver escolha possível, ela é do jogador. Pegar um item, abrir uma p
 
   Cada +1 no atributo soma 5% de chance.
 
+- **Dano é rolado, não descontado em silêncio.** Use `{ dano: "1d4+1" }`: o jogador vê o dado cair e quanto perdeu. Referência com 10 de vida: tropeço 1d4, queda ou golpe 1d4+1, ferimento grave 1d6+1.
 - **Falhar faz a história andar.** A falha leva a outra cena, custa vida ou fecha um caminho, mas não para tudo. No Farol, falhar o pulo deixa você ralado do outro lado do vão; você não morre.
 - Se a mesma tentativa puder se repetir, que custe alguma coisa a cada vez (vida) e que haja uma alternativa por perto, para o jogador não ficar preso num loop.
 
@@ -207,10 +208,10 @@ Misturas funcionam muito bem: terror no espaço, mistério numa cidade mágica, 
       titulo: "O cais",
       texto: "Parágrafo.\n\nOutro parágrafo.",
       arte: "ASCII opcional",          // ou imagem: "https://..."
-      efeitos: [{ item: "lanterna" }, { flag: "diario" }, { vida: -2 }, { tirarItem: "x" }],
+      efeitos: [{ item: "lanterna" }, { flag: "diario" }, { dano: "1d4" }, { vida: 2 }, { tirarItem: "x" }],   // dano: rolado na tela; vida: fixo (cura)
       escolhas: [
         { texto: "Ir à trilha", ir: "trilha" },
-        { texto: "Pular o vão", teste: { stat: "agilidade", cd: 12, sucesso: "porta", falha: "queda", efeitosFalha: [{ vida: -3 }] } },
+        { texto: "Pular o vão", teste: { stat: "agilidade", cd: 12, sucesso: "porta", falha: "queda", efeitosFalha: [{ dano: "1d4+1" }] } },
         { texto: "Usar o badalo", ir: "resposta", precisa: { item: "badalo" } },   // também: flag, semFlag, semItem
       ],
     },

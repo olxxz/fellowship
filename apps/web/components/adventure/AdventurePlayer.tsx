@@ -30,13 +30,15 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
     () => `${adventuresVersion()}:${typeof localStorage === "undefined" ? "" : (localStorage.getItem(`fellowship:aventura:${a.id}`) ?? "")}`,
     () => "",
   );
-  const [rolling, setRolling] = useState(false);
+  // Rolando: o dado do teste ou o de dano (o resultado aparece quando ele para).
+  const [rolling, setRolling] = useState<false | true | "teste" | "dano">(false);
   const dice = useRef<DiceStageHandle>(null);
   const top = useRef<HTMLDivElement>(null);
 
   const stored = saved ? loadSave(a.id) : null;
   const current: AdventureSave = stored && a.cenas[stored.state.cena] ? stored : { state: startAdventure(a), check: null };
-  const { state, check } = current;
+  const { state, check, danos = [] } = current;
+  const lost = danos.reduce((t, d) => t + d.total, 0);
   const scene = a.cenas[state.cena]!;
   const choices = visibleChoices(a, state);
   const statName = (key: string) => a.stats.find((s) => s.key === key)?.nome ?? key;
@@ -49,16 +51,28 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
 
   function pick(c: AdventureChoice) {
     if (rolling) return;
-    if (!c.teste) return go({ ...choose(a, state, c), check: null });
-    const roll = rollD20();
+    // O resultado já sai calculado (d20 e danos); a tela só mostra os dados caindo antes de seguir.
+    const d20 = c.teste ? rollD20() : undefined;
+    const r = choose(a, state, c, d20);
+    const next: AdventureSave = { state: r.state, check: r.check, danos: r.danos };
+    const damageDice = r.danos.flatMap((d) => d.dice);
+    if (d20 === undefined && !damageDice.length) return go(next);
     setRolling(true);
-    // O dado cai na tela inteira e o resultado só aparece depois que ele para.
-    dice.current?.show({ formula: "1d20", total: roll, modifier: 0, dice: [{ value: roll, sides: 20 }] }, a.cor);
-    setTimeout(() => {
-      const r = choose(a, state, c, roll);
-      go({ state: r.state, check: r.check });
+    const showDamage = () => {
+      if (!damageDice.length) return finish();
+      dice.current?.show({ formula: "", total: 0, modifier: 0, dice: damageDice }, "#a8322c");
+      setRolling("dano");
+      setTimeout(finish, 2300);
+    };
+    const finish = () => {
+      go(next);
       setRolling(false);
-    }, 2300);
+    };
+    if (d20 !== undefined) {
+      setRolling("teste");
+      dice.current?.show({ formula: "1d20", total: d20, modifier: 0, dice: [{ value: d20, sides: 20 }] }, a.cor);
+      setTimeout(showDamage, 2300);
+    } else showDamage();
   }
 
   const body = (
@@ -110,6 +124,12 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
             </span>
           </p>
         )}
+        {lost > 0 && (
+          <p className={`${styles.check} ${styles.damage}`}>
+            Você perdeu <strong className={styles.fail}>{lost}</strong> de vida
+            <span>({danos.map((d) => `${d.formula}: ${d.dice.map((x) => x.value).join(" + ")}${d.total !== d.dice.reduce((t, x) => t + x.value, 0) ? ` → ${d.total}` : ""}`).join(", ")})</span>
+          </p>
+        )}
         {scene.texto.split(/\n\n+/).map((p, i) => (
           <p key={i} className={styles.paragraph}>
             {p}
@@ -136,8 +156,13 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
         </div>
       ) : (
         <div className={styles.choices} role="group" aria-label="O que você faz?">
+          {rolling && (
+            <p className={styles.rolling} role="status">
+              {rolling === "dano" ? "Rolando o dano…" : "Rolando o teste…"}
+            </p>
+          )}
           {choices.map((c, i) => (
-            <button key={i} type="button" className={styles.choice} disabled={rolling} onClick={() => pick(c)}>
+            <button key={i} type="button" className={styles.choice} disabled={!!rolling} onClick={() => pick(c)}>
               <span>{c.texto}</span>
               {c.teste && (
                 <span className={styles.choiceHint}>

@@ -1,5 +1,6 @@
 // Aventura solo (livro-jogo): cenas ligadas por escolhas e testes. Por trás é JSON; o editor visual e a tela de
 // jogar leem e escrevem este formato. O validador encontra as contradições "mecânicas" da história.
+import { roll as rollDice, type RollResult } from "./dice";
 
 export interface AdventureStat {
   key: string;
@@ -8,7 +9,22 @@ export interface AdventureStat {
   valor: number;
 }
 
-export type AdventureEffect = { flag: string } | { item: string } | { tirarItem: string } | { vida: number };
+/** `vida`: soma fixa (cura ou dano). `dano`: fórmula rolada nos dados e mostrada ao jogador (ex.: "1d4+1"). */
+export type AdventureEffect = { flag: string } | { item: string } | { tirarItem: string } | { vida: number } | { dano: string };
+
+/** Um dano rolado: a fórmula, os dados e quanto tirou. */
+export interface AdventureDamage {
+  formula: string;
+  total: number;
+  dice: Array<{ value: number; sides: number }>;
+}
+
+type Roller = (formula: string) => RollResult;
+interface Ctx {
+  rolar: Roller;
+  danos: AdventureDamage[];
+}
+const newCtx = (rolar: Roller = (f) => rollDice(f)): Ctx => ({ rolar, danos: [] });
 
 export interface AdventureCheck {
   /** Chave do atributo (em `stats`). */
@@ -77,25 +93,31 @@ export interface AdventureState {
 }
 
 export function startAdventure(a: Adventure): AdventureState {
-  return enter(a, { cena: a.inicio, vida: a.vida, itens: [], flags: [], caminho: [] }, a.inicio);
+  return enter(a, { cena: a.inicio, vida: a.vida, itens: [], flags: [], caminho: [] }, a.inicio, newCtx());
 }
 
-function apply(a: Adventure, s: AdventureState, effects: AdventureEffect[] = []): AdventureState {
+function apply(a: Adventure, s: AdventureState, effects: AdventureEffect[] = [], ctx: Ctx): AdventureState {
   const next = { ...s, itens: [...s.itens], flags: [...s.flags] };
   for (const e of effects) {
     if ("flag" in e && !next.flags.includes(e.flag)) next.flags.push(e.flag);
     if ("item" in e && !next.itens.includes(e.item)) next.itens.push(e.item);
     if ("tirarItem" in e) next.itens = next.itens.filter((i) => i !== e.tirarItem);
     if ("vida" in e) next.vida = Math.min(a.vida, next.vida + e.vida);
+    if ("dano" in e) {
+      const r = ctx.rolar(e.dano);
+      const total = Math.max(0, r.total);
+      ctx.danos.push({ formula: r.formula, total, dice: r.dice.filter((d) => !d.discarded).map((d) => ({ value: d.value, sides: d.sides })) });
+      next.vida -= total;
+    }
   }
   return next;
 }
 
-function enter(a: Adventure, s: AdventureState, cena: string): AdventureState {
-  if (s.vida <= 0 && cena !== a.derrota) return enter(a, s, a.derrota);
+function enter(a: Adventure, s: AdventureState, cena: string, ctx: Ctx): AdventureState {
+  if (s.vida <= 0 && cena !== a.derrota) return enter(a, s, a.derrota, ctx);
   const scene = a.cenas[cena]!;
-  const next = apply(a, { ...s, cena, caminho: [...s.caminho, cena] }, scene.efeitos);
-  return next.vida <= 0 && cena !== a.derrota ? enter(a, next, a.derrota) : next;
+  const next = apply(a, { ...s, cena, caminho: [...s.caminho, cena] }, scene.efeitos, ctx);
+  return next.vida <= 0 && cena !== a.derrota ? enter(a, next, a.derrota, ctx) : next;
 }
 
 /** Escolhas visíveis agora (as condições batem). */
@@ -111,19 +133,27 @@ export function visibleChoices(a: Adventure, s: AdventureState): AdventureChoice
   });
 }
 
-/** Escolhe; com teste, `d20` é o dado rolado (1–20). Devolve o novo estado e, se houve teste, o resultado. */
-export function choose(a: Adventure, s: AdventureState, choice: AdventureChoice, d20?: number) {
-  let next = apply(a, s, choice.efeitos);
+/**
+ * Escolhe; com teste, `d20` é o dado rolado (1–20). `rolar` rola as fórmulas de dano (padrão: aleatório).
+ * Devolve o novo estado, o teste (se houve), os danos rolados e quanto a vida mudou.
+ */
+export function choose(a: Adventure, s: AdventureState, choice: AdventureChoice, d20?: number, rolar?: Roller) {
+  const ctx = newCtx(rolar);
+  let next = apply(a, s, choice.efeitos, ctx);
+  let check: { roll: number; bonus: number; total: number; cd: number; ok: boolean; stat: string } | null = null;
+  let target = choice.ir!;
   if (choice.teste) {
     const t = choice.teste;
     const bonus = a.stats.find((x) => x.key === t.stat)?.valor ?? 0;
     const roll = d20 ?? 1 + Math.floor(Math.random() * 20);
     const total = roll + bonus;
     const ok = total >= t.cd;
-    if (!ok) next = apply(a, next, t.efeitosFalha);
-    return { state: enter(a, next, ok ? t.sucesso : t.falha), check: { roll, bonus, total, cd: t.cd, ok, stat: t.stat } };
+    if (!ok) next = apply(a, next, t.efeitosFalha, ctx);
+    check = { roll, bonus, total, cd: t.cd, ok, stat: t.stat };
+    target = ok ? t.sucesso : t.falha;
   }
-  return { state: enter(a, next, choice.ir!), check: null };
+  const state = enter(a, next, target, ctx);
+  return { state, check, danos: ctx.danos, vida: state.vida - s.vida };
 }
 
 /** Problemas da história: links quebrados, cenas inalcançáveis, becos sem saída, itens e flags que ninguém dá. */
@@ -161,6 +191,13 @@ export function validateAdventure(a: Adventure): string[] {
     });
     for (const e of [...(scene.efeitos ?? []), ...choices.flatMap((c) => [...(c.efeitos ?? []), ...(c.teste?.efeitosFalha ?? [])])]) {
       if ("item" in e && !(e.item in a.itens)) errors.push(`"${id}": o item "${e.item}" não tem nome em "itens".`);
+      if ("dano" in e) {
+        try {
+          rollDice(e.dano);
+        } catch {
+          errors.push(`"${id}": a fórmula de dano "${e.dano}" não é válida.`);
+        }
+      }
     }
     // Cena sem saída depois dos filtros: todas as escolhas com condição.
     if (choices.length && choices.every((c) => c.precisa)) errors.push(`"${id}": todas as escolhas têm condição; pode virar beco sem saída.`);

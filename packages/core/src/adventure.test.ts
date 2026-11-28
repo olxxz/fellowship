@@ -51,4 +51,12 @@ describe("aventura", () => {
     s = choose(mini, startAdventure(mini), pular, 8).state; // 10: passa
     expect(s.cena).toBe("fim");
   });
+
+  it("dano rolado: tira a vida e devolve os dados para a tela", () => {
+    const comDano: Adventure = { ...mini, cenas: { ...mini.cenas, a: { ...mini.cenas.a!, escolhas: [{ texto: "Pular", teste: { stat: "forca", cd: 30, sucesso: "fim", falha: "b", efeitosFalha: [{ dano: "1d4+1" }] } }] } } };
+    const r = choose(comDano, startAdventure(comDano), comDano.cenas.a!.escolhas![0]!, 1, () => ({ formula: "1d4 + 1", total: 4, modifier: 1, dice: [{ value: 3, sides: 4 }] }));
+    expect(r.danos).toEqual([{ formula: "1d4 + 1", total: 4, dice: [{ value: 3, sides: 4 }] }]);
+    expect(r.vida).toBe(-4);
+    expect(r.state.cena).toBe("morte");
+  });
 });

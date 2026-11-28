@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdventureState } from "@fellowship/core";
+import type { AdventureDamage, AdventureState } from "@fellowship/core";
 
 // Progresso das aventuras neste aparelho (localStorage; pode falhar em aba anônima: tudo tem padrão).
 // Depois vai para a conta, para continuar em outro aparelho.
@@ -9,6 +9,8 @@ export type AdventureCheck = { roll: number; bonus: number; total: number; cd: n
 export interface AdventureSave {
   state: AdventureState;
   check: AdventureCheck | null;
+  /** Danos rolados na última escolha (para mostrar quanto perdeu). */
+  danos?: AdventureDamage[];
 }
 /** Tudo o que a pessoa já descobriu em todas as partidas (para a árvore de escolhas). */
 export interface AdventureMap {

@@ -81,7 +81,7 @@ export const farol: Adventure = {
       texto:
         "A trilha sobe colada à rocha, estreita, úmida, com o vento empurrando você contra a pedra e depois puxando, como se não decidisse o que quer. Lá embaixo, o mar quebra branco e o barulho sobe pelas suas pernas.\n\nNa metade do caminho, um pedaço da trilha desabou. Sobrou um vão de quase dois metros, e no fundo dele, as pedras e a espuma.\n\nA badalada vem de novo, mais perto agora. Você sente o som nos dentes.",
       escolhas: [
-        { texto: "Tomar distância e pular o vão", teste: { stat: "agilidade", cd: 12, sucesso: "porta", falha: "queda", efeitosFalha: [{ vida: -3 }] } },
+        { texto: "Tomar distância e pular o vão", teste: { stat: "agilidade", cd: 12, sucesso: "porta", falha: "queda", efeitosFalha: [{ dano: "1d4+1" }] } },
         { texto: "Descer pelas pedras e contornar por baixo", ir: "pedras" },
       ],
     },
@@ -105,8 +105,8 @@ export const farol: Adventure = {
       texto:
         "De perto, o farol é maior e mais triste. A tinta branca descasca em tiras, e o sal desenhou mapas nas paredes. A porta de carvalho não se mexe: está trancada por dentro. Mais acima, a janela do térreo está entreaberta, batendo de leve com o vento.\n\nDe dentro da torre, uma voz canta. Baixinho, sem palavras, no mesmo ritmo lento das badaladas que vêm do mar.",
       escolhas: [
-        { texto: "Forçar a porta com o ombro", teste: { stat: "forca", cd: 14, sucesso: "terreo", falha: "porta-falha", efeitosFalha: [{ vida: -2 }] } },
-        { texto: "Escalar até a janela entreaberta", teste: { stat: "agilidade", cd: 11, sucesso: "terreo", falha: "porta-falha", efeitosFalha: [{ vida: -2 }] } },
+        { texto: "Forçar a porta com o ombro", teste: { stat: "forca", cd: 14, sucesso: "terreo", falha: "porta-falha", efeitosFalha: [{ dano: "1d4" }] } },
+        { texto: "Escalar até a janela entreaberta", teste: { stat: "agilidade", cd: 11, sucesso: "terreo", falha: "porta-falha", efeitosFalha: [{ dano: "1d4" }] } },
         { texto: "Acender a lanterna e rodear a torre, procurando outra entrada", ir: "porao-achado", precisa: { item: "lanterna" } },
       ],
     },
@@ -115,7 +115,7 @@ export const farol: Adventure = {
       texto:
         "A torre não cede. Você bate contra a madeira, ou contra a pedra, e a dor sobe pelo ombro até o pescoço. A canção lá dentro não para nem por um instante, como se quem canta nem tivesse percebido você.\n\nA janela continua lá, entreaberta, um pouco mais alta do que parecia.",
       escolhas: [
-        { texto: "Tentar a janela de novo, com calma", teste: { stat: "agilidade", cd: 9, sucesso: "terreo", falha: "porta-falha", efeitosFalha: [{ vida: -2 }] } },
+        { texto: "Tentar a janela de novo, com calma", teste: { stat: "agilidade", cd: 9, sucesso: "terreo", falha: "porta-falha", efeitosFalha: [{ dano: "1d4" }] } },
         { texto: "Acender a lanterna e rodear a torre", ir: "porao-achado", precisa: { item: "lanterna" } },
         { texto: "Desistir e voltar para o cais", ir: "desistencia" },
       ],
@@ -192,7 +192,7 @@ export const farol: Adventure = {
       titulo: "O transe",
       texto:
         "Você a segura pelos ombros e ela se vira com uma força que não cabe naquele corpo. Os olhos dela não veem você: veem através, até o fundo da baía. Unhas arranham seu braço. Ela se debate em direção à janela, e o mar lá embaixo parece mais perto do que devia.",
-      escolhas: [{ texto: "Segurá-la longe da janela, custe o que custar", teste: { stat: "forca", cd: 12, sucesso: "acorda", falha: "acorda", efeitosFalha: [{ vida: -4 }] } }],
+      escolhas: [{ texto: "Segurá-la longe da janela, custe o que custar", teste: { stat: "forca", cd: 12, sucesso: "acorda", falha: "acorda", efeitosFalha: [{ dano: "1d6+1" }] } }],
     },
     acorda: {
       titulo: "Ilda volta",
