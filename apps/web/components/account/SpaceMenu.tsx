@@ -4,7 +4,7 @@ import { BottomSheet, Icon, playerColorStyle, toast, type IconName } from "@fell
 import { Permission } from "@fellowship/core";
 import type { Space } from "@fellowship/db";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createCategoryAction } from "@/lib/app/manage-actions";
 import { usePresenceMap } from "@/lib/presence/PresenceProvider";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -120,6 +120,8 @@ export function SpaceMenu({
         ))}
       </div>
 
+      <NotifyLevel spaceId={space.id} open={open} />
+
       {groups.map((items, i) => (
         <ul key={i} className={styles.group}>
           {items.map((it) => (
@@ -152,5 +154,50 @@ export function SpaceMenu({
         </ul>
       ))}
     </BottomSheet>
+  );
+}
+
+const LEVELS = [
+  { id: "todas", label: "Tudo", help: "Avisa de toda mensagem nova" },
+  { id: "mencoes", label: "Menções", help: "Só quando te mencionarem (@)" },
+  { id: "nada", label: "Nada", help: "Nenhum aviso deste Cenário" },
+] as const;
+
+/** Avisos deste Cenário (por pessoa): tudo, só menções (padrão) ou nada. */
+function NotifyLevel({ spaceId, open }: { spaceId: string; open: boolean }) {
+  const [level, setLevel] = useState<string>("mencoes");
+  useEffect(() => {
+    if (!open) return;
+    void getBrowserClient()
+      .from("space_notifications")
+      .select("level")
+      .eq("space_id", spaceId)
+      .maybeSingle<{ level: string }>()
+      .then(({ data }) => setLevel(data?.level ?? "mencoes"));
+  }, [open, spaceId]);
+  async function choose(next: string) {
+    const prev = level;
+    setLevel(next);
+    const supabase = getBrowserClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    const { error } = await supabase.from("space_notifications").upsert({ user_id: data.user.id, space_id: spaceId, level: next });
+    if (error) {
+      setLevel(prev);
+      toast.error("Não foi possível salvar os avisos.");
+    }
+  }
+  return (
+    <div className={styles.notify}>
+      <span className={styles.notifyLabel}>Notificações deste Cenário</span>
+      <div className={styles.notifyOptions} role="radiogroup" aria-label="Notificações deste Cenário">
+        {LEVELS.map((l) => (
+          <button key={l.id} type="button" role="radio" aria-checked={level === l.id} title={l.help} className={styles.notifyOption} onClick={() => void choose(l.id)}>
+            {l.label}
+          </button>
+        ))}
+      </div>
+      <span className={styles.notifyHelp}>{LEVELS.find((l) => l.id === level)?.help}. Para receber, ligue as notificações neste aparelho (Início ou Configurações da conta).</span>
+    </div>
   );
 }

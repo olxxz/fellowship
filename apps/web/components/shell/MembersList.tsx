@@ -74,7 +74,7 @@ export function MembersList({ groups, label }: { groups: Array<{ title: string; 
                         </ContextMenu.Popup>
                       </ContextMenu.Root>
                     ) : m.profile ? (
-                      <HoverCard trigger={row} href={`/u/${m.profile.username}`} triggerClassName={styles.memberTrigger}>
+                      <HoverCard trigger={row} href={`/u/${m.profile.username}`} triggerClassName={styles.memberTrigger} render={<Link href={`/u/${m.profile.username}`} />}>
                         <ProfileCardView profile={m.profile} compact />
                       </HoverCard>
                     ) : (

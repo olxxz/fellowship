@@ -9,6 +9,7 @@ import { URL_RE, type ChatAuthor, type ChatMsg } from "@/lib/chat/source";
 import { MessageAttachments } from "./Attachments";
 import { EmojiPicker } from "./EmojiPicker";
 import styles from "./ChatRoom.module.sass";
+import { AuthorLink } from "@/components/account/AuthorLink";
 
 export interface ReactionGroup {
   emoji: string;
@@ -128,6 +129,7 @@ export function MessageItem(props: MessageItemProps) {
       <ChatMessage
         scope="outgame"
         author={{ name: author?.display_name ?? "Alguém", color: author?.color ?? 1, avatarUrl: author?.avatar_url ?? undefined }}
+        wrapAuthor={author?.username ? (node, part) => <AuthorLink author={author} part={part}>{node}</AuthorLink> : undefined}
         time={formatTime(msg.created_at)}
         continuation={continuation && !reply}
         pending={msg.pending}

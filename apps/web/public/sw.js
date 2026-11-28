@@ -7,15 +7,28 @@ self.addEventListener("push", (event) => {
     data = { title: "Fellowship", body: event.data ? event.data.text() : "" };
   }
   const title = data.title || "Fellowship";
+  const options = {
+    body: data.body || "",
+    icon: "/icon/192",
+    badge: "/icon/192",
+    tag: data.tag || data.url || undefined,
+    renotify: Boolean(data.tag),
+    data: { url: data.url || "/inicio" },
+  };
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: data.body || "",
-      icon: "/icon/192",
-      badge: "/icon/192",
-      tag: data.tag || data.url || undefined,
-      renotify: Boolean(data.tag),
-      data: { url: data.url || "/inicio" },
-    }),
+    (async () => {
+      // Quem já está com a conversa aberta na tela não precisa do aviso.
+      const target = new URL(options.data.url, self.location.origin).pathname;
+      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const watching = list.some((c) => c.visibilityState === "visible" && new URL(c.url).pathname === target);
+      if (!watching) return self.registration.showNotification(title, options);
+      // O Safari (iPhone) exige mostrar algo a cada push, senão cancela a inscrição: mostra e fecha na hora.
+      if (/iPhone|iPad|Macintosh/.test(self.navigator.userAgent) && !/Chrome|Android/.test(self.navigator.userAgent)) {
+        await self.registration.showNotification(title, { ...options, silent: true });
+        const shown = await self.registration.getNotifications({ tag: options.tag });
+        shown.forEach((n) => n.close());
+      }
+    })(),
   );
 });
 

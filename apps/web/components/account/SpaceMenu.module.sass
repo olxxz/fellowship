@@ -130,3 +130,39 @@
     background: var(--bg-input)
     color: var(--text)
     @include text-body
+
+.notify
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0 var(--space-4) var(--space-3)
+  padding: var(--space-3)
+  border-radius: var(--radius-lg)
+  background: var(--bg-raised)
+
+.notifyLabel
+  @include text-label
+
+.notifyOptions
+  display: flex
+  gap: 2px
+  padding: 2px
+  border-radius: var(--radius-md)
+  background: var(--bg-content)
+
+.notifyOption
+  @include reset-interactive
+  flex: 1
+  min-height: 36px
+  border-radius: var(--radius-sm)
+  @include text-label
+  color: var(--text-muted)
+  &[aria-checked="true"]
+    background: var(--accent)
+    color: var(--on-accent, #fff)
+  &:focus-visible
+    @include focus-ring
+
+.notifyHelp
+  @include text-caption
+  color: var(--text-muted)

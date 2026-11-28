@@ -1,0 +1,15 @@
+@use "@fellowship/ui/styles/mixins" as *
+
+.avatar
+  display: inline-flex
+  border-radius: 50%
+  &:focus-visible
+    @include focus-ring
+
+.name
+  color: inherit
+  text-decoration: none
+  &:hover
+    text-decoration: underline
+  &:focus-visible
+    @include focus-ring

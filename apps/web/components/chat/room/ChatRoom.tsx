@@ -300,7 +300,7 @@ export function ChatRoom({ source, me, authors, initialMessages, initialReaction
       throw new Error("Não foi possível enviar. Confira a conexão e tente de novo.");
     }
     const saved = toChatMsg(data as unknown as ChatMsg);
-    if (source.type === "dm" || mentions.length) notifyPush(source.type === "dm" ? "dm" : "canal", saved.id);
+    notifyPush(source.type === "dm" ? "dm" : "canal", saved.id);
     setMessages((all) => {
       const rest = all.filter((m) => m.id !== tempId);
       return rest.some((m) => m.id === saved.id) ? rest : [...rest, saved];

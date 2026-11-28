@@ -80,6 +80,16 @@ describe("notificações", () => {
     expect(targets.map((t) => t.endpoint)).toEqual(["https://push/bruno"]);
     expect(targets[0]!.url).toBe(`/c/${space}/${channel}`);
     await expect(as(db, ana, () => db.query("select * from public.push_targets('canal', $1)", [msg]))).rejects.toThrow(/permission denied/);
+
+    // Por Cenário: "nada" cala até as menções; "todas" avisa de qualquer mensagem.
+    await as(db, bruno, () => db.query("insert into public.space_notifications (user_id, space_id, level) values ($1, $2, 'nada')", [bruno, space]));
+    expect((await db.query("select 1 from public.push_targets('canal', $1)", [msg])).rows).toHaveLength(0);
+    await as(db, bruno, () => db.query("update public.space_notifications set level = 'todas' where user_id = $1", [bruno]));
+    const plain = await as(db, ana, async () => (await one<{ id: string }>(db, "insert into public.messages (space_id, channel_id, author_id, content) values ($1, $2, $3, 'sem menção') returning id", [space, channel, ana])).id);
+    expect((await db.query<{ endpoint: string }>("select endpoint from public.push_targets('canal', $1)", [plain])).rows.map((r) => r.endpoint)).toEqual(["https://push/bruno"]);
+    // Ninguém mexe no aviso dos outros.
+    await as(db, ana, () => db.query("update public.space_notifications set level = 'nada' where user_id = $1", [bruno]));
+    expect((await one<{ level: string }>(db, "select level from public.space_notifications where user_id = $1", [bruno])).level).toBe("todas");
   });
 });
 

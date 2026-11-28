@@ -23,10 +23,13 @@ export interface ChatMessageProps {
   kind?: "speech" | "narration";
   /** Sussurro: "para Kael". Só o autor, o destinatário e o mestre veem. */
   whisperTo?: string;
+  /** Envolve o retrato e o nome (ex.: link para o perfil com cartão ao passar o mouse). */
+  wrapAuthor?: (node: ReactNode, part: "avatar" | "name") => ReactNode;
   children: ReactNode;
 }
 
-function ChatMessageBase({ scope, author, subtitle, time, continuation, pending, kind = "speech", whisperTo, children }: ChatMessageProps) {
+function ChatMessageBase({ scope, author, subtitle, time, continuation, pending, kind = "speech", whisperTo, wrapAuthor, children }: ChatMessageProps) {
+  const wrap = (node: ReactNode, part: "avatar" | "name") => (wrapAuthor ? wrapAuthor(node, part) : node);
   const ingame = scope === "ingame";
   return (
     <div
@@ -38,10 +41,10 @@ function ChatMessageBase({ scope, author, subtitle, time, continuation, pending,
       ) : (
         <>
           <span className={styles.avatarCol}>
-            <Avatar name={author.name} src={author.avatarUrl} color={author.color} appearance={ingame ? "ring" : "fill"} />
+            {wrap(<Avatar name={author.name} src={author.avatarUrl} color={author.color} appearance={ingame ? "ring" : "fill"} />, "avatar")}
           </span>
           <div className={styles.header}>
-            <span className={styles.name}>{author.name}</span>
+            {wrap(<span className={styles.name}>{author.name}</span>, "name")}
             {subtitle && <span className={styles.subtitle}>{subtitle}</span>}
             {whisperTo && (
               <span className={styles.whisper}>
