@@ -8,7 +8,8 @@ export async function loadCampaign(spaceId: string, campaignId: string, next: st
   const { supabase, profile } = await requireAccount(next);
   const [space, view] = await Promise.all([getSpaceView(supabase, spaceId), getCampaignView(supabase, campaignId)]);
   const isOwner = space.space.owner_id === profile.id;
-  const myRole: CampaignRole | null = isOwner ? "mestre" : (view.members.find((m) => m.user_id === profile.id)?.role ?? null);
+  // O que estiver na lista da campanha vale (o dono pode ter escolhido jogar); sem linha, o dono é mestre.
+  const myRole: CampaignRole | null = view.members.find((m) => m.user_id === profile.id)?.role ?? (isOwner ? "mestre" : null);
   const profiles = Object.fromEntries(space.members.map((m) => [m.user_id, m.profile]));
   const [session, template] = await Promise.all([
     supabase.from("campaign_sessions").select("id, campaign_id, number, title, started_at, ended_at").eq("campaign_id", campaignId).is("ended_at", null).maybeSingle<CampaignSession>(),

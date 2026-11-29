@@ -4,7 +4,7 @@ import { Avatar, Button, toast } from "@fellowship/ui";
 import type { CampaignRole } from "@fellowship/db";
 import { useTransition } from "react";
 import settings from "@/components/account/Settings.module.sass";
-import { leaveCampaignAction, setCampaignMemberAction } from "@/lib/app/campaign-actions";
+import { leaveCampaignAction, setCampaignMemberAction, setMyCampaignRoleAction } from "@/lib/app/campaign-actions";
 import styles from "./Campaign.module.sass";
 
 const ROLES: Array<[CampaignRole | "", string]> = [
@@ -55,6 +55,31 @@ export function CampaignMembers({
             </Button>
           )}
         </div>
+        {meId === ownerId && (
+          <label className={settings.personRow}>
+            <span className={settings.personText}>
+              <span className={settings.personName}>Seu papel nesta campanha</span>
+              <span className={settings.help}>Você é dono do Cenário, mas pode jogar em vez de mestrar. Dá para voltar a mestre quando quiser.</span>
+            </span>
+            <select
+              className={settings.input}
+              style={{ width: "auto" }}
+              value={roles[meId] ?? "mestre"}
+              disabled={pending}
+              onChange={(e) =>
+                start(async () => {
+                  const r = await setMyCampaignRoleAction(spaceId, campaignId, e.target.value as CampaignRole);
+                  if (r.error) toast.error(r.error);
+                  else toast.success("Papel atualizado");
+                })
+              }
+            >
+              <option value="mestre">Mestre</option>
+              <option value="jogador">Jogador</option>
+              <option value="espectador">Assistindo</option>
+            </select>
+          </label>
+        )}
         <p className={settings.help}>
           {isMaster ? "Escolha quem joga, quem assiste e quem também mestra. Só aparece quem está no Cenário." : "Quem está na campanha. Para entrar ou mudar de papel, fale com o mestre."}
         </p>

@@ -7,10 +7,21 @@ import { useVoice } from "./VoiceProvider";
 
 const LABEL: Record<MediaDeviceKind, string> = { audioinput: "Microfone", audiooutput: "Saída de áudio", videoinput: "Câmera" };
 
-/** Configurações de voz e vídeo: aparelhos, supressor de ruído, processamento do navegador e um medidor do microfone. */
+/** Diálogo de voz e vídeo (aberto pelos botões de engrenagem da voz). */
 export function VoiceSettingsDialog() {
   const voice = useVoice();
-  const { settingsOpen, refreshDevices } = voice;
+  return (
+    <Modal open={voice.settingsOpen} onOpenChange={voice.setSettingsOpen} title="Voz e vídeo">
+      <VoiceSettingsPanel active={voice.settingsOpen} />
+    </Modal>
+  );
+}
+
+/** Configurações de voz e vídeo: aparelhos, supressor de ruído, processamento do navegador e um medidor do microfone. */
+export function VoiceSettingsPanel({ active = true }: { active?: boolean }) {
+  const voice = useVoice();
+  const settingsOpen = active;
+  const { refreshDevices } = voice;
   const [level, setLevel] = useState(0);
   const raf = useRef(0);
 
@@ -34,7 +45,6 @@ export function VoiceSettingsDialog() {
   const kinds: MediaDeviceKind[] = canPickOutput ? ["audioinput", "audiooutput", "videoinput"] : ["audioinput", "videoinput"];
 
   return (
-    <Modal open={settingsOpen} onOpenChange={voice.setSettingsOpen} title="Voz e vídeo">
       <div className={styles.dialogSection}>
         {kinds.map((kind) => (
           <label key={kind} className={styles.field}>
@@ -82,6 +92,5 @@ export function VoiceSettingsDialog() {
           </span>
         </label>
       </div>
-    </Modal>
   );
 }

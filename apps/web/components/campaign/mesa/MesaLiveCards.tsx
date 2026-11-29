@@ -7,7 +7,7 @@ import { MesaCards, type MesaSeat, type SeatPresence } from "./MesaCards";
 
 const userIdOf = (p: Participant) => p.attributes.userId ?? p.identity.slice(0, 36);
 
-export default function MesaLiveCards({ room, ...props }: { room: Room; seats: MesaSeat[]; portraits: boolean; meId: string; onlyPresent?: boolean }) {
+export default function MesaLiveCards({ room, ...props }: { room: Room; seats: MesaSeat[]; portraits: boolean; meId: string; onlyPresent?: boolean; inMesa?: Set<string> }) {
   return (
     <RoomContext.Provider value={room}>
       <Live {...props} />
@@ -15,7 +15,7 @@ export default function MesaLiveCards({ room, ...props }: { room: Room; seats: M
   );
 }
 
-function Live({ seats, portraits, meId, onlyPresent }: { seats: MesaSeat[]; portraits: boolean; meId: string; onlyPresent?: boolean }) {
+function Live({ seats, portraits, meId, onlyPresent, inMesa }: { seats: MesaSeat[]; portraits: boolean; meId: string; onlyPresent?: boolean; inMesa?: Set<string> }) {
   const participants = useParticipants();
   const speakers = useSpeakingParticipants();
   const cameras = useTracks([Track.Source.Camera]).filter(isTrackReference);
@@ -24,7 +24,8 @@ function Live({ seats, portraits, meId, onlyPresent }: { seats: MesaSeat[]; port
   for (const s of seats) {
     const p = byUser.get(s.userId);
     if (!p) {
-      presence[s.userId] = { offline: true };
+      // Fora da voz, mas com a Mesa aberta: aparece (sem o estado de voz).
+      presence[s.userId] = inMesa?.has(s.userId) ? {} : { offline: true };
       continue;
     }
     const camera = cameras.find((t) => t.participant.identity === p.identity && !t.publication.isMuted);

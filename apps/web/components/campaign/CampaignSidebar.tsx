@@ -6,6 +6,7 @@ import type { VoicePerson } from "@/lib/livekit/VoiceProvider";
 import { usePathname, useRouter } from "next/navigation";
 import { PendingLink } from "@/components/nav/PendingLink";
 import { VoicePeople } from "@/components/account/VoicePeople";
+import { useMesaPresence } from "@/lib/useMesaPresence";
 import { useShell } from "@/components/shell/ShellContext";
 import styles from "@/components/shell/Sidebar.module.sass";
 import type { SpaceCampaign } from "@/lib/app/queries";
@@ -24,6 +25,10 @@ export function CampaignSidebar({ spaceId, spaceName, campaign, voicePeople }: {
   const [ingame, outgame] = texts;
   const master = campaign.myRole === "mestre";
   const base = campaignAppHref(spaceId, campaign.id);
+  // Na Mesa: quem está na voz e também quem está com a Mesa aberta fora da voz.
+  const mesaPeople = useMesaPresence(campaign.myRole ? campaign.id : undefined);
+  const inVoice = new Set(voicePeople.map((p) => p.userId));
+  const atMesa: VoicePerson[] = [...voicePeople, ...mesaPeople.filter((p) => !inVoice.has(p.userId)).map((p) => ({ userId: p.userId, name: p.name, avatarUrl: p.avatarUrl ?? "", color: p.color, muted: false, speaking: false }) as VoicePerson)];
 
   const row = (href: string, icon: Parameters<typeof ChannelRow>[0]["icon"], name: string, meta?: string) => (
     <div key={href} data-ctx-href={href} data-ctx-name={name} className={styles.contextArea}>
@@ -81,8 +86,8 @@ export function CampaignSidebar({ spaceId, spaceName, campaign, voicePeople }: {
           {campaign.myRole && (
             <ChannelCategory name="Sessão">
               <div>
-                {row(base, "dice", "Mesa", voicePeople.length ? `${voicePeople.length} na voz` : undefined)}
-                <VoicePeople people={voicePeople} />
+                {row(base, "dice", "Mesa", voicePeople.length ? `${voicePeople.length} na voz` : atMesa.length ? `${atMesa.length} na Mesa` : undefined)}
+                <VoicePeople people={atMesa} />
               </div>
               {ingame && row(campaignAppHref(spaceId, campaign.id, ingame.id), "quote", "Ingame")}
               {outgame && row(campaignAppHref(spaceId, campaign.id, outgame.id), "chat", "Outgame")}

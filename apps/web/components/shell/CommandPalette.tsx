@@ -104,7 +104,7 @@ export function CommandPalette() {
       { id: "explore", label: "Explorar Cenários", icon: "map", group: "Ir para", run: () => go(exploreHref) },
       { id: "adventures", label: "Aventuras", icon: "book", group: "Ir para", run: () => go("/a") },
       { id: "profile", label: "Meu perfil", icon: "users", group: "Ir para", run: () => go(myProfileHref) },
-      { id: "account", label: "Configurações da conta", icon: "settings", group: "Ir para", run: () => go(editProfileHref) },
+      { id: "account", label: "Configurações", hint: "perfil, notificações, voz, aparência", icon: "settings", group: "Ir para", run: () => go(editProfileHref) },
     );
     const spaceName = new Map((data?.spaces ?? []).map((s) => [s.id, s.name]));
     for (const s of data?.spaces ?? []) list.push({ id: `s:${s.id}`, label: s.name, hint: "Cenário", icon: "flag", group: "Cenários", run: () => go(appSpaceHref(s.id)) });

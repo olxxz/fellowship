@@ -658,6 +658,8 @@ export function NotesModal({ api, token, open, onOpenChange }: { api: MapApi; to
           onOpenChange(false);
         }}
       >
+        {!token?.character_id && (
+        <>
         <div className={styles.row}>
           <label className={styles.field}>
             <span>Vida</span>
@@ -675,6 +677,9 @@ export function NotesModal({ api, token, open, onOpenChange }: { api: MapApi; to
             </Button>
           ))}
         </div>
+        </>
+        )}
+        {token?.character_id && <p className={styles.help}>A vida deste personagem fica na ficha dele.</p>}
         <textarea
           className={cx(styles.input, styles.textarea)}
           value={notes}

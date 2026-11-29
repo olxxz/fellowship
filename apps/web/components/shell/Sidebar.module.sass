@@ -206,10 +206,11 @@
     box-shadow: 0 0 0 2px transparent
     transition: box-shadow 120ms ease-out
 
+// Falando: anel na cor da pessoa (a mesma dos cards da Mesa), não sempre verde.
 .voiceSpeaking
   color: var(--text)
   > :first-child
-    box-shadow: 0 0 0 2px var(--success)
+    box-shadow: 0 0 0 2px var(--speak, var(--success))
 
 .voiceName
   @include truncate

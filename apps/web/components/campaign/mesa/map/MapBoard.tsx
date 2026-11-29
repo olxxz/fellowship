@@ -4,6 +4,7 @@ import type { Character, MapScene, MapToken, TokenPreset } from "@fellowship/db"
 import { ContextMenu, IconButton, Menu, cx, toast } from "@fellowship/ui";
 import { TokenFace } from "./TokenFace";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { prepareImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
 import type { MapApi } from "./useMapData";
 import styles from "./MapBoard.module.sass";
@@ -44,9 +45,11 @@ export function MapBoard({
   uploadFolder,
   onOpenSheet,
   onPinSheet,
+  onSpeakAs,
   onEditToken,
   onNotes,
   onAddHere,
+  zoomHost,
 }: {
   api: MapApi;
   scene: MapScene;
@@ -58,9 +61,13 @@ export function MapBoard({
   uploadFolder: string;
   onOpenSheet: (characterId: string) => void;
   onPinSheet: (characterId: string) => void;
+  /** Mestre: falar no ingame como este personagem. */
+  onSpeakAs?: (c: { id: string; name: string }) => void;
   onEditToken: (token: MapToken) => void;
   onNotes: (token: MapToken) => void;
   onAddHere: (x: number, y: number) => void;
+  /** Onde pôr os botões de zoom (a coluna da esquerda). Sem ele, ficam no canto do mapa. */
+  zoomHost?: HTMLElement | null;
 }) {
   const { data, pings, rpc, ping, dragRef, moveLocal } = api;
   const viewport = useRef<HTMLDivElement>(null);
@@ -374,6 +381,22 @@ export function MapBoard({
   const ctxToken = ctx?.kind === "token" ? (data.tokens.find((t) => t.id === ctx.token.id) ?? ctx.token) : null;
   const ctxChar = ctxToken?.character_id ? byChar.get(ctxToken.character_id) : undefined;
 
+  // Zoom: só a porcentagem; ao passar o mouse (ou focar) aparecem +, − e encaixar. Fica na coluna da esquerda.
+  const zoomEl = (
+      <div className={cx(styles.zoom, zoomHost && styles.zoomColumn)} role="group" aria-label="Zoom do mapa">
+        <span className={styles.zoomMore}>
+          <IconButton icon="minus" variant="ghost" label="Afastar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(0.8)} />
+        </span>
+        <button type="button" className={styles.zoomValue} title="Encaixar o mapa na tela" onClick={fit}>
+          {Math.round(view.z * 100)}%
+        </button>
+        <span className={styles.zoomMore}>
+          <IconButton icon="plus" variant="ghost" label="Aproximar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(1.25)} />
+          <IconButton icon="fullscreen" variant="ghost" label="Encaixar o mapa na tela" tooltipSide={zoomHost ? "right" : "top"} onClick={fit} />
+        </span>
+      </div>
+  );
+
   return (
     <div className={styles.wrap}>
       <ContextMenu.Root>
@@ -434,7 +457,8 @@ export function MapBoard({
                 aria-hidden="true"
                 style={{
                   backgroundSize: `${cellPx}px ${cellPx}px`,
-                  backgroundPosition: `${grid.x * cellPx}px ${grid.y * cellPx}px`,
+                  // A linha fica centrada na borda do quadrado (antes começava nela e invadia o quadrado seguinte).
+                  backgroundPosition: `${grid.x * cellPx - Math.max(1, 1 / view.z) / 2}px ${grid.y * cellPx - Math.max(1, 1 / view.z) / 2}px`,
                   ["--line" as string]: `${Math.max(1, 1 / view.z)}px`,
                 }}
               />
@@ -506,6 +530,11 @@ export function MapBoard({
                   <Menu.Item icon="pin" onClick={() => onPinSheet(ctxChar.id)}>
                     Fixar a ficha de {ctxChar.name} na mesa
                   </Menu.Item>
+                  {onSpeakAs && (
+                    <Menu.Item icon="chat" onClick={() => onSpeakAs({ id: ctxChar.id, name: ctxChar.name })}>
+                      Falar como {ctxChar.name}
+                    </Menu.Item>
+                  )}
                 </>
               )}
               <Menu.Item
@@ -525,10 +554,10 @@ export function MapBoard({
                 <>
                   <Menu.Separator />
                   <Menu.Item icon="pencil" onClick={() => onEditToken(ctxToken)}>
-                    Editar ficha…
+                    Editar token…
                   </Menu.Item>
                   <Menu.Item icon="book" onClick={() => onNotes(ctxToken)}>
-                    Notas e vida…
+                    {ctxToken.character_id ? "Notas…" : "Notas e vida…"}
                   </Menu.Item>
                   <Menu.Item
                     icon={ctxToken.hidden ? "eye" : "eyeOff"}
@@ -664,19 +693,7 @@ export function MapBoard({
         </ContextMenu.Popup>
       </ContextMenu.Root>
 
-      {/* Zoom: só a porcentagem; ao passar o mouse (ou focar) aparecem +, − e encaixar. */}
-      <div className={styles.zoom} role="group" aria-label="Zoom do mapa">
-        <span className={styles.zoomMore}>
-          <IconButton icon="minus" variant="ghost" label="Afastar" tooltipSide="top" onClick={() => zoomCenter(0.8)} />
-        </span>
-        <button type="button" className={styles.zoomValue} title="Encaixar o mapa na tela" onClick={fit}>
-          {Math.round(view.z * 100)}%
-        </button>
-        <span className={styles.zoomMore}>
-          <IconButton icon="plus" variant="ghost" label="Aproximar" tooltipSide="top" onClick={() => zoomCenter(1.25)} />
-          <IconButton icon="fullscreen" variant="ghost" label="Encaixar o mapa na tela" tooltipSide="top" onClick={fit} />
-        </span>
-      </div>
+      {zoomHost ? createPortal(zoomEl, zoomHost) : zoomEl}
     </div>
   );
 }

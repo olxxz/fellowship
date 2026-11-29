@@ -179,7 +179,7 @@ export const getSpaceCampaigns = cache(async (supabase: SupabaseClient, spaceId:
   const owner = space.data?.owner_id === meId;
   return list.map((c) => ({
     ...c,
-    myRole: (owner ? "mestre" : (roles[c.id] ?? null)) as CampaignRole | null,
+    myRole: (roles[c.id] ?? (owner ? "mestre" : null)) as CampaignRole | null,
     channels: ((channels.data ?? []) as Channel[]).filter((ch) => ch.campaign_id === c.id),
     session: ((sessions.data ?? []) as CampaignSession[]).find((s) => s.campaign_id === c.id) ?? null,
   }));

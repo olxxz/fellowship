@@ -24,7 +24,7 @@ export function TokenFace({ look, px, portrait }: { look: FaceLook; px: number; 
   const object = look.kind === "objeto";
   if (object && look.image_url) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img className={styles.objectImage} src={look.image_url} alt="" draggable={false} />;
+    return <img className={styles.objectImage} src={look.image_url} alt="" draggable={false} style={{ width: px, height: px }} />;
   }
   const bare = look.fill === "none";
   const noBorder = look.border === "none";
@@ -35,6 +35,9 @@ export function TokenFace({ look, px, portrait }: { look: FaceLook; px: number; 
     <span
       className={cx(styles.face, object && styles.faceSquare, bare && styles.faceBare, bare && noBorder && styles.faceIconOnly)}
       style={{
+        // Tamanho em px (não em %): fica quadrado e centralizado em qualquer navegador e zoom.
+        width: px,
+        height: px,
         ["--token-color" as string]: look.color,
         ["--border-color" as string]: borderColor,
         ["--bw" as string]: `${bw}px`,

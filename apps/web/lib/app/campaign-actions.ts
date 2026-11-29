@@ -160,6 +160,13 @@ export async function setNextSessionAction(spaceId: string, campaignId: string, 
   return error ? { error: message(error, "Não foi possível marcar a sessão.") } : {};
 }
 
+export async function setMyCampaignRoleAction(spaceId: string, campaignId: string, role: CampaignRole): Promise<Result> {
+  const { supabase } = await requireAccount();
+  const { error } = await supabase.rpc("set_my_campaign_role", { p_campaign: campaignId, p_role: role });
+  revalidatePath(`/c/${spaceId}`, "layout");
+  return error ? { error: message(error, "Não foi possível mudar o seu papel.") } : {};
+}
+
 // ── Ficha da campanha (modelos) ──
 export async function setCampaignTemplateAction(spaceId: string, campaignId: string, system: CampaignSystem, templateId: string | null): Promise<Result> {
   const { supabase } = await requireAccount();

@@ -35,7 +35,7 @@ export function VoicePeople({ people }: { people: VoicePerson[] }) {
   return (
     <ul className={styles.voicePeople} aria-label="Na sala">
       {people.map((p) => (
-        <li key={p.userId} className={cx(styles.voicePerson, p.speaking && styles.voiceSpeaking)}>
+        <li key={p.userId} className={cx(styles.voicePerson, p.speaking && styles.voiceSpeaking)} style={p.color ? { ["--speak" as string]: p.color } : undefined}>
           <Avatar name={p.name} src={p.avatarUrl || undefined} color={p.color || undefined} size={22} />
           <span className={styles.voiceName}>{p.name}</span>
           {p.muted && <Icon name="micOff" size={14} className={styles.voiceMuted} />}

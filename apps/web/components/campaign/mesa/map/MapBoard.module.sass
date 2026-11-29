@@ -106,26 +106,29 @@
 
 .token
   z-index: 2
+  display: block
 
 .object
   z-index: 1
-  display: grid
-  place-items: center
+  display: block
 
 .objectImage
-  width: 100%
-  height: 100%
+  position: absolute
+  top: 0
+  left: 0
   object-fit: contain
   pointer-events: none
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35))
 
 // Rosto: borda em px (vem do componente) e conteúdo centralizado em grade.
 .face
+  position: absolute
+  top: 0
+  left: 0
   box-sizing: border-box
   display: grid
   place-items: center
-  width: 100%
-  height: 100%
+  flex: none
   aspect-ratio: 1
   border: var(--bw, 3px) solid var(--border-color, var(--token-color))
   border-radius: 50%
@@ -273,3 +276,19 @@
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.6)
   &:focus-visible
     @include focus-ring
+
+// Na coluna da esquerda: vertical, abaixo das ferramentas.
+.zoomColumn
+  position: static
+  flex-direction: column
+  padding: 0
+  border: none
+  opacity: 1
+  &:hover, &:focus-within
+    border: none
+    background: none
+    backdrop-filter: none
+  .zoomValue
+    min-width: 44px
+    padding: 0
+    text-shadow: none

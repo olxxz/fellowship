@@ -24,9 +24,11 @@ import { MesaCards, type MesaSeat, type SeatPresence } from "./MesaCards";
 import styles from "./Mesa.module.sass";
 import { useMesaFeed } from "./useMesaFeed";
 import { MapBoard, type GridSpec } from "./map/MapBoard";
+import { MesaFeed, type FeedMsg } from "./MesaFeed";
 import { NotesModal, SceneSettingsPanel, ScenesPanel, TokenModal, TokensPanel } from "./map/MapPanels";
 import { useMapData, type MapApi, type MapData } from "./map/useMapData";
 import { useShell } from "@/components/shell/ShellContext";
+import { useMesaPresence } from "@/lib/useMesaPresence";
 import { setCurrentMesa } from "@/lib/currentMesa";
 import { useHotkey } from "@/lib/hotkeys";
 
@@ -100,6 +102,7 @@ export function MesaRoom(props: {
   const scene = map.data.scenes.find((s) => s.id === shownId) ?? null;
   const mapMode = !!scene;
   const [gridPreview, setGridPreview] = useState<GridSpec | null>(null);
+  const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
   const grid: GridSpec = gridPreview ?? {
     cell: scene?.grid_cell ?? null,
     x: scene?.grid_x ?? 0,
@@ -187,15 +190,18 @@ export function MesaRoom(props: {
   const inThisVoice = !!voiceChannel && voice.current?.id === voiceChannel.id;
   const live = inThisVoice && voice.status === "on" && voice.room;
   const roomPresence = useSpaceVoicePresence(spaceId, voice.enabled && !live);
+  // Quem está com a Mesa aberta (mesmo fora da voz): aparece nos cards; entrar na voz não muda nada.
+  const mesaPeople = useMesaPresence(campaign.id, { userId: me.id, name: me.display_name, avatarUrl: me.avatar_url ?? null, color: me.color });
+  const inMesa = useMemo(() => new Set(mesaPeople.map((p) => p.userId)), [mesaPeople]);
   const presence = useMemo(() => {
     const map: Record<string, SeatPresence> = {};
     const people = voiceChannel ? (roomPresence[voiceChannel.id] ?? []) : [];
     for (const s of seats) {
       const p = people.find((x) => x.userId === s.userId);
-      map[s.userId] = p ? { muted: p.muted, speaking: p.speaking } : { offline: true };
+      map[s.userId] = p ? { muted: p.muted, speaking: p.speaking } : inMesa.has(s.userId) ? {} : { offline: true };
     }
     return map;
-  }, [seats, roomPresence, voiceChannel]);
+  }, [seats, roomPresence, voiceChannel, inMesa]);
 
   function bubble(b: Bubble) {
     setBubbles((all) => [...all.filter((x) => x.id !== b.id), b].slice(-4));
@@ -203,12 +209,23 @@ export function MesaRoom(props: {
     setTimeout(() => setBubbles((all) => all.filter((x) => x.id !== b.id)), 6400);
   }
 
+  // Chat sobre o mapa: ingame e outgame juntos (só as mensagens). Começa com o que já veio do servidor.
+  const [feed, setFeed] = useState<FeedMsg[]>(() =>
+    [...(ingame?.messages ?? []).map((m) => ({ ...m, scope: "ingame" as const, arrived: 0 })), ...(outgame?.messages ?? []).map((m) => ({ ...m, scope: "outgame" as const, arrived: 0 }))].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  );
+  const pushFeed = (m: ChatMsg, scope: "ingame" | "outgame") => setFeed((all) => (all.some((x) => x.id === m.id) ? all : [...all, { ...m, scope, character_id: m.character_id ?? null, arrived: Date.now() }].slice(-200)));
+  useMesaFeed(outgame?.channel.id, (m) => pushFeed(m, "outgame"));
+  const [speakAs, setSpeakAs] = useState<{ id: string; name: string } | null>(null);
+  const masterIds = useMemo(() => new Set(members.filter((m) => m.role === "mestre").map((m) => m.user_id)), [members]);
+
   // Falas e rolagens novas do ingame: dados 3D para todos; bolhas quando o chat não está à vista.
   const chatVisible = useRef(false);
   useEffect(() => {
-    chatVisible.current = (chatOpen && chatTab === "ingame") || mobileTab === "chat";
-  }, [chatOpen, chatTab, mobileTab]);
+    // No mapa as falas aparecem no chat flutuante (MesaFeed), não em bolhas.
+    chatVisible.current = (chatOpen && chatTab === "ingame") || mobileTab === "chat" || mapMode;
+  }, [chatOpen, chatTab, mobileTab, mapMode]);
   useMesaFeed(ingame?.channel.id, (m) => {
+    pushFeed(m, "ingame");
     const author = profiles[m.author_id];
     if (m.kind === "rolagem") {
       try {
@@ -370,8 +387,9 @@ export function MesaRoom(props: {
     <>
       {voice.enabled && voiceChannel && !inThisVoice ? (
         <Button
-          variant="primary"
-          icon="voice"
+          variant="secondary"
+          icon="mic"
+          className={styles.joinVoice}
           onClick={() =>
             voice.requestJoin({
               id: voiceChannel.id,
@@ -450,7 +468,18 @@ export function MesaRoom(props: {
           </Popover.Popup>
         </Popover.Root>
       )}
-      {!chatOpen && ingame?.canSend && <QuickWrite channelId={ingame.channel.id} spaceId={spaceId} meId={me.id} />}
+      {(mapMode || !chatOpen) && (ingame?.canSend || outgame?.canSend) && (
+        <MesaComposer
+          ingameId={ingame?.canSend ? ingame.channel.id : null}
+          outgameId={outgame?.canSend ? outgame.channel.id : null}
+          spaceId={spaceId}
+          meId={me.id}
+          speakAs={speakAs}
+          onClearSpeakAs={() => setSpeakAs(null)}
+          defaultCharacterId={isMaster ? null : (myCharacter?.id ?? null)}
+          compact={!mapMode}
+        />
+      )}
       <Button className={styles.hideMobile} icon="sheet" onClick={openSheet}>
         Ficha
       </Button>
@@ -489,7 +518,7 @@ export function MesaRoom(props: {
   );
 
   const seatCards = live ? (
-    <MesaLiveCards room={voice.room!} seats={seats} portraits={portraits || mapMode} meId={me.id} onlyPresent={mapMode} />
+    <MesaLiveCards room={voice.room!} seats={seats} portraits={portraits || mapMode} meId={me.id} onlyPresent={mapMode} inMesa={inMesa} />
   ) : (
     <MesaCards seats={seats} presence={presence} portraits={portraits || mapMode} meId={me.id} onlyPresent={mapMode} />
   );
@@ -544,9 +573,11 @@ export function MesaRoom(props: {
                 uploadFolder={uploadFolder}
                 onOpenSheet={openSheetFor}
                 onPinSheet={(id) => !pinned.includes(id) && setPinned([...pinned, id])}
+                onSpeakAs={isMaster ? (c) => setSpeakAs(c) : undefined}
                 onEditToken={(t) => setTokenModal({ token: t, at: null })}
                 onNotes={setNotesFor}
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
+                zoomHost={zoomHost}
               />
               <div className={styles.hudTop}>
                 <div className={styles.hudSeats}>{seatCards}</div>
@@ -572,8 +603,10 @@ export function MesaRoom(props: {
                   </Button>
                 </div>
               )}
+              {!isMaster && <div ref={setZoomHost} className={cx(styles.hudTools, styles.hudDim)} />}
               {isMaster && (
                 <MapToolbar
+                  zoomRef={setZoomHost}
                   api={map}
                   campaign={campaign}
                   scene={scene}
@@ -586,6 +619,7 @@ export function MesaRoom(props: {
                 />
               )}
               {controls}
+              <MesaFeed messages={feed} open={chatOpen} profiles={profiles} characters={characters} masterIds={masterIds} narratorColor={campaign.color} />
             </>
           ) : (
             <>
@@ -650,7 +684,7 @@ export function MesaRoom(props: {
           )}
         </section>
 
-        {(chatOpen || mobileTab === "chat") && (
+        {((chatOpen && !mapMode) || mobileTab === "chat") && (
           <aside className={styles.chat} aria-label="Chat da campanha">
             <Tabs.Root className={styles.chatTabs} value={chatTab} onValueChange={(v) => setChatTab(String(v))}>
               <Tabs.List>
@@ -793,7 +827,9 @@ function MapToolbar({
   onPreview,
   onAddToken,
   onEditToken,
+  zoomRef,
 }: {
+  zoomRef: (el: HTMLElement | null) => void;
   api: MapApi;
   campaign: Campaign;
   scene: NonNullable<ReturnType<MapApi["data"]["scenes"]["find"]>>;
@@ -824,6 +860,8 @@ function MapToolbar({
           <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} />
         </Popover.Popup>
       </Popover.Root>
+      <span className={styles.hudToolsSep} />
+      <div ref={zoomRef} />
 
     </div>
   );
@@ -1055,40 +1093,86 @@ function MasterTools({
   );
 }
 
-/** Escrever no ingame sem abrir o chat: um botão que vira campo. A fala aparece em bolha no palco. */
-function QuickWrite({ channelId, spaceId, meId }: { channelId: string; spaceId: string; meId: string }) {
-  const [open, setOpen] = useState(false);
+/**
+ * Escrever na Mesa sem abrir o chat: um campo na barra de baixo. Ingame (fala do personagem) ou outgame (fora do
+ * jogo): pelo botão ao lado, ou começando com "/o " (ou "/i "). O mestre pode falar como um personagem (menu da ficha).
+ */
+function MesaComposer({
+  ingameId,
+  outgameId,
+  spaceId,
+  meId,
+  speakAs,
+  onClearSpeakAs,
+  defaultCharacterId,
+  compact,
+}: {
+  ingameId: string | null;
+  outgameId: string | null;
+  spaceId: string;
+  meId: string;
+  speakAs: { id: string; name: string } | null;
+  onClearSpeakAs: () => void;
+  defaultCharacterId: string | null;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(!compact);
   const [text, setText] = useState("");
+  const [scope, setScope] = useState<"ingame" | "outgame">(ingameId ? "ingame" : "outgame");
   const [sending, setSending] = useState(false);
-  if (!open) return <IconButton icon="pencil" label="Escrever no ingame" onClick={() => setOpen(true)} />;
+  const input = useRef<HTMLInputElement>(null);
+  if (!open)
+    return <IconButton icon="pencil" label="Escrever na Mesa" onClick={() => setOpen(true)} />;
+  const prefix = text.match(/^\/(o|i)\s/i);
+  const effective = prefix ? (prefix[1]!.toLowerCase() === "o" ? "outgame" : "ingame") : scope;
   return (
     <form
       className={styles.quickWrite}
       onSubmit={async (e) => {
         e.preventDefault();
-        const content = text.trim();
-        if (!content || sending) return;
+        const content = text.replace(/^\/(o|i)\s/i, "").trim();
+        const channel = effective === "ingame" ? ingameId : outgameId;
+        if (!content || sending || !channel) return;
         setSending(true);
-        const { error } = await getBrowserClient().from("messages").insert({
-          space_id: spaceId,
-          channel_id: channelId,
-          author_id: meId,
-          content,
-        });
+        const { error } = await getBrowserClient()
+          .from("messages")
+          .insert({ space_id: spaceId, channel_id: channel, author_id: meId, content, ...(effective === "ingame" && (speakAs?.id ?? defaultCharacterId) ? { character_id: speakAs?.id ?? defaultCharacterId } : {}) });
         setSending(false);
         if (error) return toast.error("Não foi possível enviar.");
         setText("");
+        input.current?.focus();
       }}
     >
+      {ingameId && outgameId && (
+        <button
+          type="button"
+          className={cx(styles.scopeToggle, effective === "outgame" && styles.scopeOut)}
+          title={effective === "ingame" ? "Falando no jogo (ingame). Clique para falar fora do jogo, ou comece com /o" : "Falando fora do jogo (outgame). Clique para voltar ao ingame, ou comece com /i"}
+          onClick={() => setScope(scope === "ingame" ? "outgame" : "ingame")}
+        >
+          {effective === "ingame" ? "In" : "Out"}
+        </button>
+      )}
+      {speakAs && effective === "ingame" && (
+        <button type="button" className={styles.speakAs} title="Parar de falar como este personagem" onClick={onClearSpeakAs}>
+          {speakAs.name} ×
+        </button>
+      )}
       <input
-        autoFocus
+        ref={input}
+        autoFocus={compact}
         value={text}
         maxLength={2000}
-        placeholder="Falar no ingame"
-        aria-label="Falar no ingame"
+        placeholder={effective === "ingame" ? (speakAs ? `Falar como ${speakAs.name}` : "Falar no jogo  (/o fora do jogo)") : "Falar fora do jogo"}
+        aria-label={effective === "ingame" ? "Falar no jogo" : "Falar fora do jogo"}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-        onBlur={() => !text && setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            if (compact) setOpen(false);
+            else e.currentTarget.blur();
+          }
+        }}
+        onBlur={() => compact && !text && setOpen(false)}
       />
       <IconButton type="submit" icon="send" label="Enviar" variant="primary" loading={sending} />
     </form>

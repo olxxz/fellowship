@@ -102,8 +102,11 @@ export function AccountPanel({ profile }: { profile: AccountProfile }) {
             <Menu.LinkItem icon="users" render={<Link href={myProfileHref} />}>
               Ver perfil
             </Menu.LinkItem>
-            <Menu.LinkItem icon="pencil" render={<Link href={editProfileHref} />}>
+            <Menu.LinkItem icon="pencil" render={<Link href={`${editProfileHref}?aba=perfil`} />}>
               Editar perfil
+            </Menu.LinkItem>
+            <Menu.LinkItem icon="settings" render={<Link href={editProfileHref} />}>
+              Configurações
             </Menu.LinkItem>
             <Menu.LinkItem icon="userPlus" render={<Link href={friendsHref} />}>
               Amigos

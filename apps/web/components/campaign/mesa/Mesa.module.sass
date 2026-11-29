@@ -679,9 +679,13 @@
     &:hover:not(:disabled)
       --button-bg: var(--danger)
       --button-fg: #ffffff
+      color: #ffffff !important
+      *
+        color: #ffffff !important
   &:active:not(:disabled)
     --button-bg: var(--danger)
     --button-fg: #ffffff
+    color: #ffffff !important
 
 // Esperando o 2º clique: vermelho, com uma barrinha que esvazia em 4 s (o tempo para confirmar).
 // (classe dobrada: vence a variante do botão, que tem o mesmo peso)
@@ -690,6 +694,7 @@
   overflow: hidden
   --button-bg: var(--danger)
   --button-fg: #ffffff
+  color: #ffffff !important
   &::after
     content: ""
     position: absolute
@@ -712,3 +717,125 @@
 // Microfone mutado: botão cinza, ícone vermelho (o estado aparece sem pintar o botão todo).
 .mutedIcon.mutedIcon
   --button-fg: var(--danger)
+
+// Chat sobre o mapa: só as mensagens, sem painel. Lado direito inteiro; o mapa continua visível por trás.
+.feed
+  position: absolute
+  top: var(--space-3)
+  right: var(--space-3)
+  bottom: calc(var(--space-3) + 72px)
+  z-index: 5
+  display: flex
+  flex-direction: column
+  justify-content: flex-end
+  gap: 6px
+  width: min(380px, 36vw)
+  margin: 0
+  padding: 0
+  list-style: none
+  overflow: hidden
+  pointer-events: none
+  // Topo esmaece (a lista "some" para cima).
+  mask-image: linear-gradient(to bottom, transparent 0, #000 48px)
+  @include mobile
+    width: calc(100% - 2 * var(--space-2))
+    right: var(--space-2)
+    bottom: calc(var(--space-2) + 72px)
+
+// Histórico aberto (C): rola, e dá para selecionar o texto.
+.feedOpen
+  justify-content: flex-start
+  overflow-y: auto
+  pointer-events: auto
+  scrollbar-width: none
+  > :first-child
+    margin-top: auto
+
+.feedItem
+  display: flex
+  align-items: flex-start
+  gap: var(--space-2)
+  padding: 4px 8px
+  border-radius: var(--radius-md)
+  color: #fff
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 8px rgb(0 0 0 / 0.6)
+  transition: opacity 1.6s ease-out
+  animation: feed-in 220ms ease-out both
+  &[data-leaving]
+    opacity: 0
+  @include reduced-motion
+    animation: none
+
+@keyframes feed-in
+  from
+    opacity: 0
+
+.feedBody
+  min-width: 0
+  display: flex
+  flex-direction: column
+
+.feedName
+  display: flex
+  align-items: center
+  gap: 6px
+  @include text-label
+  color: color-mix(in srgb, var(--player-color, #fff) 55%, #fff)
+
+.feedTag
+  padding: 0 5px
+  border-radius: 99px
+  background: rgb(0 0 0 / 0.45)
+  font-size: 10px
+  font-weight: 600
+  color: rgb(255 255 255 / 0.75)
+  text-shadow: none
+
+.feedText
+  @include text-body-sm
+  overflow-wrap: anywhere
+
+// Fora do jogo: mais discreto.
+.feedOut
+  opacity: 0.8
+  .feedText
+    font-style: italic
+
+.feedRoll .feedText
+  font-weight: 600
+
+// Escrever: In / Out e "falando como".
+.scopeToggle
+  @include reset-interactive
+  min-width: 44px
+  min-height: 40px
+  padding: 0 var(--space-2)
+  border: 1px solid var(--mesa-gold)
+  border-radius: var(--radius-md)
+  color: var(--mesa-gold)
+  font-weight: 700
+  @include text-body-sm
+  &:focus-visible
+    @include focus-ring
+
+.scopeOut
+  border-color: var(--border-strong)
+  color: var(--text-muted)
+
+.speakAs
+  @include reset-interactive
+  min-height: 32px
+  padding: 0 var(--space-2)
+  border-radius: 99px
+  background: color-mix(in srgb, var(--mesa-gold) 25%, transparent)
+  color: var(--text)
+  @include text-caption
+  font-weight: 600
+  white-space: nowrap
+
+// Entrar na voz: neutro; ganha a cor só no hover.
+.joinVoice
+  @media (hover: hover)
+    &:hover:not(:disabled)
+      --button-bg: var(--accent)
+      --button-fg: var(--on-accent)
