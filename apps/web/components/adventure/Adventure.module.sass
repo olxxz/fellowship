@@ -513,12 +513,20 @@
   container-type: inline-size
   width: 100%
 
+.artFit .cover, .artFit .art
+  width: fit-content
+  max-width: 100%
+  margin-left: auto
+  margin-right: auto
+
 .artFit .cover
-  font-size: min(14px, calc(100cqw / (var(--cols) * 0.61)))
+  font-size: min(10px, calc(100cqw / (var(--cols) * 0.61)))
+  line-height: 1.15
   overflow: hidden
 
 .artFit .art
-  font-size: min(13px, calc((100cqw - 2 * var(--space-3)) / (var(--cols) * 0.61)))
+  font-size: min(9px, calc((100cqw - 2 * var(--space-3)) / (var(--cols) * 0.61)))
+  line-height: 1.15
   overflow: hidden
 
 // Ilustrações (gravura em preto e branco): fundo branco da imagem se funde ao papel da cena.
