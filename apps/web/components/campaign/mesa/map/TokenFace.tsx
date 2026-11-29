@@ -12,6 +12,7 @@ export interface FaceLook {
   fill: string | null;
   icon_color: string | null;
   icon_fill: boolean;
+  border?: "none" | "fill" | null;
 }
 
 /**
@@ -26,12 +27,16 @@ export function TokenFace({ look, px, portrait }: { look: FaceLook; px: number; 
     return <img className={styles.objectImage} src={look.image_url} alt="" draggable={false} />;
   }
   const bare = look.fill === "none";
-  const bw = bare ? 0 : Math.max(2, Math.round(px * (object ? 0.06 : 0.07)));
+  const noBorder = look.border === "none";
+  const bw = noBorder ? 0 : Math.max(2, Math.round(px * (object ? 0.06 : 0.07)));
+  // Borda igual ao fundo: a cor do fundo escolhido (ou a da borda, se o fundo é automático).
+  const borderColor = look.border === "fill" && look.fill && !bare ? look.fill : look.color;
   return (
     <span
-      className={cx(styles.face, object && styles.faceSquare, bare && styles.faceBare)}
+      className={cx(styles.face, object && styles.faceSquare, bare && styles.faceBare, bare && noBorder && styles.faceIconOnly)}
       style={{
         ["--token-color" as string]: look.color,
+        ["--border-color" as string]: borderColor,
         ["--bw" as string]: `${bw}px`,
         ...(look.fill && !bare ? { ["--fill" as string]: look.fill } : {}),
         ...(look.icon_color ? { ["--fg" as string]: look.icon_color } : {}),
@@ -40,7 +45,7 @@ export function TokenFace({ look, px, portrait }: { look: FaceLook; px: number; 
     >
       {!img &&
         (look.icon ? (
-          <Icon name={look.icon as IconName} size={Math.max(8, Math.round(px * (bare ? 0.8 : 0.52)))} fill={look.icon_fill ? "currentColor" : "none"} className={styles.faceIcon} />
+          <Icon name={look.icon as IconName} size={Math.max(8, Math.round(px * (bare && noBorder ? 0.8 : 0.52)))} fill={look.icon_fill ? "currentColor" : "none"} className={styles.faceIcon} />
         ) : (
           <span className={styles.initial} style={{ fontSize: Math.max(8, Math.round(px * 0.46)) }}>
             {look.label.charAt(0).toUpperCase() || "?"}

@@ -26,7 +26,7 @@ export const toast = {
 function List() {
   const { toasts } = BaseToast.useToastManager();
   return toasts.map((t) => (
-    <BaseToast.Root key={t.id} toast={t} className={cx(styles.toast, styles[(t.type as Kind) ?? "info"])}>
+    <BaseToast.Root key={t.id} toast={t} className={cx(styles.toast, styles[(t.type as Kind) ?? "info"])} data-toast="">
       <span className={styles.icon} aria-hidden="true">
         <Icon name={ICON[(t.type as Kind) ?? "info"]} size={16} />
       </span>

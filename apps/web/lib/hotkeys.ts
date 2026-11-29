@@ -10,7 +10,8 @@ export function isTyping(e: KeyboardEvent) {
 }
 
 /** Algum diálogo/menu aberto: atalhos de uma tecla não disparam (o diálogo cuida das próprias teclas). */
-const overlayOpen = () => !!document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]');
+// Avisos (toasts) também têm role="dialog", mas não bloqueiam atalhos (antes o M travava enquanto o aviso estava na tela).
+const overlayOpen = () => [...document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"]')].some((el) => !el.closest("[data-toast]"));
 
 /**
  * Atalho de teclado. `combo`: "mod+k" (Ctrl no Windows/Linux, ⌘ no Mac), "alt+arrowdown", "m", "mod+/".

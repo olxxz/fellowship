@@ -404,21 +404,26 @@ export function MesaRoom(props: {
     </>
   );
   // Na voz: sair só da voz (continua na Mesa) e sair da sessão (sai de tudo).
+  // Sair só da voz (continua na Mesa) e sair da sessão (sai de tudo): botões diferentes, em grupos diferentes.
+  const leaveVoice = live ? <IconButton icon="leave" label="Sair da voz (continua na Mesa)" variant="secondary" onClick={voice.leave} /> : null;
+  const leaveSession = (
+    <IconButton
+      className={styles.leave}
+      icon="doorOpen"
+      label="Sair da Mesa"
+      variant={mapMode ? "ghost" : "danger"}
+      loading={leaving}
+      onClick={() => {
+        setCurrentMesa(null);
+        if (live) voice.leave();
+        startLeaving(() => router.push(appSpaceHref(spaceId)));
+      }}
+    />
+  );
   const leaveControl = (
     <>
-      {live && <IconButton icon="leave" label="Sair da voz (continua na Mesa)" variant="secondary" onClick={voice.leave} />}
-      <IconButton
-        className={styles.leave}
-        icon="doorOpen"
-        label="Sair da sessão"
-        variant="danger"
-        loading={leaving}
-        onClick={() => {
-          setCurrentMesa(null);
-          if (live) voice.leave();
-          startLeaving(() => router.push(appSpaceHref(spaceId)));
-        }}
-      />
+      {leaveVoice}
+      {leaveSession}
     </>
   );
   const tableControls = (
@@ -452,10 +457,19 @@ export function MesaRoom(props: {
   );
   // No mapa, voz, sessão e sair ficam na barra de cima (cabeçalho, ou a barra que aparece no modo imersivo).
   const mapAppControls = mapMode ? (
-    <span className={styles.headerApp} role="group" aria-label="Voz e sessão">
-      {voiceControls}
-      {isMaster && <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact side="bottom" />}
-      {leaveControl}
+    <span className={styles.headerApp}>
+      <span className={styles.headerGroup} role="group" aria-label="Voz">
+        {voiceControls}
+        {leaveVoice}
+      </span>
+      {isMaster && (
+        <span className={styles.headerGroup} role="group" aria-label="Sessão">
+          <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact side="bottom" />
+        </span>
+      )}
+      <span className={styles.headerGroup} role="group" aria-label="Sair">
+        {leaveSession}
+      </span>
     </span>
   ) : null;
 
@@ -809,7 +823,6 @@ function MapToolbar({
           <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} />
         </Popover.Popup>
       </Popover.Root>
-      <span className={styles.hudToolsSep} />
 
     </div>
   );
@@ -849,9 +862,9 @@ function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { 
   if (session)
     return compact ? (
       <IconButton
-        icon={confirming ? "check" : "close"}
+        icon={confirming ? "check" : "flag"}
         variant="danger"
-        label={confirming ? "Clique de novo para encerrar a sessão" : `Encerrar a sessão ${session.number}`}
+        label={confirming ? "Clique de novo para encerrar a sessão" : `Encerrar a sessão ${session.number} (para todos)`}
         loading={pending}
         onClick={end}
       />

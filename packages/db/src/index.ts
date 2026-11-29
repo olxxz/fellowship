@@ -188,6 +188,7 @@ export interface TokenPreset {
   fill: string | null;
   icon_color: string | null;
   icon_fill: boolean;
+  border: "none" | "fill" | null;
 }
 
 /** Ficha no mapa da Mesa; posição relativa ao mapa (0 a 1). */
@@ -215,6 +216,8 @@ export interface MapToken {
   icon_color: string | null;
   /** Símbolo cheio (true) ou só contorno. */
   icon_fill: boolean;
+  /** Borda: null = na cor escolhida, "none" = sem borda, "fill" = igual ao fundo. */
+  border: "none" | "fill" | null;
   x: number;
   y: number;
 }

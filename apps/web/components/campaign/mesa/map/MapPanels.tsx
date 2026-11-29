@@ -476,6 +476,7 @@ export function TokenModal({
   const [fill, setFill] = useState("#2a2b31");
   const [iconColor, setIconColor] = useState<string | null>(null);
   const [iconFill, setIconFill] = useState(false);
+  const [border, setBorder] = useState<"cor" | "fill" | "none">("cor");
   const [hpMax, setHpMax] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -494,6 +495,7 @@ export function TokenModal({
       setFill(token?.fill && token.fill !== "none" ? token.fill : "#2a2b31");
       setIconColor(token?.icon_color ?? null);
       setIconFill(token?.icon_fill ?? false);
+      setBorder(token?.border ?? "cor");
       setHpMax("");
     }
   }
@@ -513,16 +515,16 @@ export function TokenModal({
       id = "data" in r && r.data ? r.data : null;
       if (id && Number(hpMax) > 0) await api.rpc("set_token_notes", { p_token: id, p_notes: "", p_hp: Number(hpMax), p_hp_max: Number(hpMax) });
     }
-    if (id) await api.rpc("style_map_token", { p_token: id, p_fill: fillValue, p_icon_color: iconColor, p_icon_fill: iconFill });
+    if (id) await api.rpc("style_map_token", { p_token: id, p_fill: fillValue, p_icon_color: iconColor, p_icon_fill: iconFill, p_border: border === "cor" ? null : border });
     setBusy(false);
     onOpenChange(false);
   }
 
-  const look = { kind: k, label: label || "?", color, image_url: image, icon, fill: fillValue, icon_color: iconColor, icon_fill: iconFill };
+  const look = { kind: k, label: label || "?", color, image_url: image, icon, fill: fillValue, icon_color: iconColor, icon_fill: iconFill, border: border === "cor" ? null : border };
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={token ? `Editar ${token.label}` : "Nova ficha"}>
-      <form className={styles.panel} onSubmit={submit}>
+      <form className={cx(styles.panel, styles.inModal)} onSubmit={submit}>
         <div className={styles.tokenTop}>
           <span className={styles.facePreview}>
             <TokenFace look={look} px={64} />
@@ -557,7 +559,17 @@ export function TokenModal({
         </div>
         {!image && (
           <div className={styles.colors}>
-            <ColorPicker label="Borda" value={color} onChange={setColor} />
+            <div className={styles.field}>
+              <span>Borda</span>
+              <div className={styles.segmented} role="radiogroup" aria-label="Borda">
+                {(["cor", "fill", "none"] as const).map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={border === m} onClick={() => setBorder(m)}>
+                    {m === "cor" ? "Cor" : m === "fill" ? "Igual ao fundo" : "Sem borda"}
+                  </button>
+                ))}
+              </div>
+              {border === "cor" && <ColorPicker label="Cor da borda" value={color} onChange={setColor} />}
+            </div>
             <div className={styles.field}>
               <span>Fundo</span>
               <div className={styles.segmented} role="radiogroup" aria-label="Fundo">
@@ -631,7 +643,7 @@ export function NotesModal({ api, token, open, onOpenChange }: { api: MapApi; to
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={token ? `Notas: ${token.label}` : "Notas"} description="Só você (mestre) vê.">
       <form
-        className={styles.panel}
+        className={cx(styles.panel, styles.inModal)}
         onSubmit={async (e) => {
           e.preventDefault();
           if (!token) return;

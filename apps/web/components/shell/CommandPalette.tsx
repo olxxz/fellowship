@@ -50,7 +50,6 @@ export function CommandPalette() {
   useHotkey("m", () => {
     if (!voice?.current) return;
     voice.setMuted(!voice.muted);
-    toast.info(voice.muted ? "Microfone ativado" : "Microfone mutado");
   });
   // Alt+↑/↓: canal anterior/próximo na barra lateral.
   useHotkey(["alt+arrowup", "alt+arrowdown"], (e) => {

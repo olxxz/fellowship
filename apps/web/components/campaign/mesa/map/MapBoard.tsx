@@ -467,7 +467,6 @@ export function MapBoard({
                   aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", arraste para mover (setas também)" : ""}`}
                   title={t.label}
                   {...tokenProps(t)}
-                  style={{ ...tokenProps(t).style, ["--ring" as string]: `${Math.max(2, Math.round(px * 0.05))}px` }}
                 >
                   <TokenFace look={t} px={px} portrait={c?.portrait_url} />
                   {hp !== null && (
@@ -563,7 +562,7 @@ export function MapBoard({
                           p_hidden: ctxToken.hidden,
                           p_icon: ctxToken.icon,
                         }).then((r) => {
-                          if (r.data) void rpc("style_map_token", { p_token: r.data, p_fill: ctxToken.fill, p_icon_color: ctxToken.icon_color, p_icon_fill: ctxToken.icon_fill });
+                          if (r.data) void rpc("style_map_token", { p_token: r.data, p_fill: ctxToken.fill, p_icon_color: ctxToken.icon_color, p_icon_fill: ctxToken.icon_fill, p_border: ctxToken.border });
                         })
                       }
                     >
@@ -640,6 +639,22 @@ export function MapBoard({
                   )}
                 </>
               )}
+              {isMaster && grid.cell && (
+                <Menu.Item
+                  icon="grid"
+                  onClick={() => {
+                    for (const t of data.tokens.filter((x) => x.scene_id === scene.id)) {
+                      const p = snap(t, { x: t.x, y: t.y }, false);
+                      if (Math.abs(p.x - t.x) > 1e-4 || Math.abs(p.y - t.y) > 1e-4) {
+                        moveLocal(t.id, p.x, p.y);
+                        void drop(t.id, p.x, p.y);
+                      }
+                    }
+                  }}
+                >
+                  Encaixar todas na grade
+                </Menu.Item>
+              )}
               <Menu.Separator />
               <Menu.Item icon="fullscreen" onClick={fit}>
                 Encaixar o mapa na tela
@@ -688,7 +703,7 @@ export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPre
     p_hidden: false,
     p_icon: p.icon,
   });
-  if ("data" in r && r.data && (p.fill || p.icon_color || p.icon_fill)) await rpc("style_map_token", { p_token: r.data, p_fill: p.fill, p_icon_color: p.icon_color, p_icon_fill: p.icon_fill });
+  if ("data" in r && r.data && (p.fill || p.icon_color || p.icon_fill || p.border)) await rpc("style_map_token", { p_token: r.data, p_fill: p.fill, p_icon_color: p.icon_color, p_icon_fill: p.icon_fill, p_border: p.border });
   if ("data" in r && r.data && (p.notes || p.hp_max))
     await rpc("set_token_notes", {
       p_token: r.data,
