@@ -388,7 +388,8 @@ export function MesaRoom(props: {
             icon={voice.muted ? "micOff" : "mic"}
             label={voice.muted ? "Ativar microfone" : "Mutar microfone"}
             aria-pressed={voice.muted}
-            variant={voice.muted ? "danger" : "secondary"}
+            variant="secondary"
+            className={voice.muted ? styles.mutedIcon : undefined}
             onClick={() => voice.setMuted(!voice.muted)}
           />
           <IconButton
@@ -405,13 +406,13 @@ export function MesaRoom(props: {
   );
   // Na voz: sair só da voz (continua na Mesa) e sair da sessão (sai de tudo).
   // Sair só da voz (continua na Mesa) e sair da sessão (sai de tudo): botões diferentes, em grupos diferentes.
-  const leaveVoice = live ? <IconButton icon="leave" label="Sair da voz (continua na Mesa)" variant="secondary" onClick={voice.leave} /> : null;
+  const leaveVoice = live ? <IconButton icon="leave" label="Sair da voz (continua na Mesa)" variant="secondary" className={styles.dangerHover} onClick={voice.leave} /> : null;
   const leaveSession = (
     <IconButton
-      className={styles.leave}
+      className={cx(styles.leave, styles.dangerHover)}
       icon="doorOpen"
       label="Sair da Mesa"
-      variant={mapMode ? "ghost" : "danger"}
+      variant="secondary"
       loading={leaving}
       onClick={() => {
         setCurrentMesa(null);
@@ -859,18 +860,21 @@ function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { 
       router.refresh();
     });
   };
+  // Cinza; vermelho ao passar o mouse. O 1º clique pergunta "Encerrar mesmo?" e dá 4 s para confirmar (a barrinha
+  // mostra o tempo); sem o 2º clique, volta ao normal.
   if (session)
-    return compact ? (
-      <IconButton
-        icon={confirming ? "check" : "flag"}
-        variant="danger"
-        label={confirming ? "Clique de novo para encerrar a sessão" : `Encerrar a sessão ${session.number} (para todos)`}
+    return (
+      <Button
+        variant="secondary"
+        icon="flag"
+        className={cx(styles.dangerHover, confirming && styles.confirming)}
         loading={pending}
+        loadingLabel="Encerrando…"
+        aria-label={confirming ? "Clique de novo para encerrar a sessão para todos" : `Encerrar a sessão ${session.number} (para todos)`}
+        title={confirming ? "Clique de novo para encerrar. Se não clicar, nada acontece." : "Encerra a sessão para todos. Dá para reabrir depois."}
         onClick={end}
-      />
-    ) : (
-      <Button variant="danger" icon={confirming ? "check" : undefined} loading={pending} loadingLabel="Encerrando…" onClick={end}>
-        {confirming ? "Confirmar: encerrar" : "Encerrar sessão"}
+      >
+        {confirming ? "Encerrar mesmo?" : compact ? "Encerrar sessão" : "Encerrar sessão"}
       </Button>
     );
   return (

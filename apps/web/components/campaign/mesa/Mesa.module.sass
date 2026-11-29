@@ -672,3 +672,43 @@
   pointer-events: none
 .immersiveZone:hover::before, .immersiveZone:focus-within::before
   opacity: 0
+
+// Ações destrutivas na barra: cinzas; vermelhas só ao passar o mouse ou pressionar.
+.dangerHover
+  @media (hover: hover)
+    &:hover:not(:disabled)
+      --button-bg: var(--danger)
+      --button-fg: #ffffff
+  &:active:not(:disabled)
+    --button-bg: var(--danger)
+    --button-fg: #ffffff
+
+// Esperando o 2º clique: vermelho, com uma barrinha que esvazia em 4 s (o tempo para confirmar).
+// (classe dobrada: vence a variante do botão, que tem o mesmo peso)
+.confirming.confirming
+  position: relative
+  overflow: hidden
+  --button-bg: var(--danger)
+  --button-fg: #ffffff
+  &::after
+    content: ""
+    position: absolute
+    left: 0
+    bottom: 0
+    height: 3px
+    width: 100%
+    background: rgb(255 255 255 / 0.8)
+    animation: confirm-timer 4s linear forwards
+  @include reduced-motion
+    &::after
+      animation: none
+
+@keyframes confirm-timer
+  from
+    width: 100%
+  to
+    width: 0
+
+// Microfone mutado: botão cinza, ícone vermelho (o estado aparece sem pintar o botão todo).
+.mutedIcon.mutedIcon
+  --button-fg: var(--danger)
