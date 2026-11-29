@@ -25,7 +25,7 @@ export function AsciiArt({ art, layers, size = "scene" }: { art: string; layers?
   });
   return (
     <div className={styles.artFit}>
-      <pre className={`${styles.ascii} ${styles[`ascii_${size}`]}`} aria-hidden="true" style={{ ["--cols" as string]: cols }}>
+      <pre className={`${styles.ascii} ${styles[`ascii_${size}`]} ${layers ? "" : styles.asciiMono}`} aria-hidden="true" style={{ ["--cols" as string]: cols }}>
         {body}
       </pre>
     </div>
