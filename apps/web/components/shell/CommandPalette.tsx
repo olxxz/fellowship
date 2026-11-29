@@ -214,6 +214,9 @@ export function CommandPalette() {
             ["M", "Mutar ou ativar o microfone (na voz)"],
             ["Esc", "Fechar o que estiver aberto"],
             ["D · F · C", "Na Mesa: dados, ficha, mostrar/esconder o chat"],
+            ["I", "Na Mesa: modo imersivo (esconde as barras; Esc sai)"],
+            ["Alt + clique", "No mapa: chamar atenção num ponto"],
+            ["Roda · pinça", "No mapa: zoom (arraste o fundo para mover)"],
             ["1 – 9", "Nas aventuras: escolher a opção"],
             [`${modLabel()} /`, "Esta lista"],
           ].map(([k, v]) => (

@@ -1,7 +1,8 @@
 import { Permission } from "@fellowship/core";
-import type { MapToken } from "@fellowship/db";
+import type { MapScene, MapToken, MapTokenNotes, TokenPreset } from "@fellowship/db";
 import type { Metadata } from "next";
 import { MesaRoom } from "@/components/campaign/mesa/MesaRoom";
+import { SCENE_COLUMNS, TOKEN_COLUMNS } from "@/components/campaign/mesa/map/columns";
 import { loadCampaign } from "@/lib/app/campaign-context";
 import { getChannelMessages, getChannelPermissions, getReactions, getStickers } from "@/lib/app/queries";
 
@@ -25,11 +26,15 @@ export default async function MesaPage({ params }: { params: Params }) {
     const reactions = await getReactions(c.supabase, "message_reactions", messages.map((m) => m.id));
     return { channel, messages, reactions, canSend: (perms & Permission.SEND_MESSAGES) !== 0, canManage: (perms & Permission.MANAGE_MESSAGES) !== 0 };
   };
-  const [ingame, outgame, stickers, tokens] = await Promise.all([
+  const none = Promise.resolve({ data: [] as never[] });
+  const [ingame, outgame, stickers, scenes, tokens, notes, presets] = await Promise.all([
     chat(texts[0]),
     chat(texts[1]),
     getStickers(c.supabase, space),
-    c.supabase.from("map_tokens").select("id, campaign_id, character_id, label, color, x, y").eq("campaign_id", campaign),
+    c.supabase.from("map_scenes").select(SCENE_COLUMNS).eq("campaign_id", campaign).order("position"),
+    c.supabase.from("map_tokens").select(TOKEN_COLUMNS).eq("campaign_id", campaign),
+    c.isMaster ? c.supabase.from("map_token_notes").select("token_id, campaign_id, notes, hp, hp_max").eq("campaign_id", campaign) : none,
+    c.isMaster ? c.supabase.from("token_presets").select("id, campaign_id, label, kind, color, image_url, size, notes, hp_max").eq("campaign_id", campaign).order("label") : none,
   ]);
   const rollAs = c.characters.filter((ch) => c.isMaster || ch.owner_id === c.profile.id).map((ch) => ({ id: ch.id, name: ch.name }));
   return (
@@ -49,7 +54,13 @@ export default async function MesaPage({ params }: { params: Params }) {
       stickers={stickers}
       rollAs={rollAs}
       model={c.model}
-      mapTokens={(tokens.data ?? []) as MapToken[]}
+      map={{
+        activeId: c.campaign.map_scene_id,
+        scenes: (scenes.data ?? []) as MapScene[],
+        tokens: (tokens.data ?? []) as MapToken[],
+        notes: Object.fromEntries(((notes.data ?? []) as MapTokenNotes[]).map((n) => [n.token_id, n])),
+        presets: (presets.data ?? []) as TokenPreset[],
+      }}
     />
   );
 }

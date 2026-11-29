@@ -135,19 +135,62 @@ export interface Campaign {
   /** Cena atual da Mesa: nome e imagem de fundo. */
   scene_name: string | null;
   scene_url: string | null;
-  /** Mapa da Mesa: imagem, colunas da grade (null = sem grade) e se aparece no palco. */
-  map_url: string | null;
-  map_grid: number | null;
-  map_on: boolean;
+  /** Cena do mapa que os jogadores veem (null = sem mapa no palco). */
+  map_scene_id: string | null;
+}
+
+/** Cena do mapa: imagem e grade. O mestre vê todas; os jogadores, só a mostrada. */
+export interface MapScene {
+  id: string;
+  campaign_id: string;
+  name: string;
+  url: string | null;
+  /** Lado do quadrado em fração da largura da imagem (null = sem grade). */
+  grid_cell: number | null;
+  /** Deslocamento da grade em fração do quadrado. */
+  grid_x: number;
+  grid_y: number;
+  grid_show: boolean;
+  position: number;
+}
+
+/** Notas e vida de uma ficha (só o mestre). */
+export interface MapTokenNotes {
+  token_id: string;
+  campaign_id: string;
+  notes: string;
+  hp: number | null;
+  hp_max: number | null;
+}
+
+/** Ficha salva na biblioteca da campanha (só o mestre). */
+export interface TokenPreset {
+  id: string;
+  campaign_id: string;
+  label: string;
+  kind: "ficha" | "objeto";
+  color: string;
+  image_url: string | null;
+  size: number;
+  notes: string;
+  hp_max: number | null;
 }
 
 /** Ficha no mapa da Mesa; posição relativa ao mapa (0 a 1). */
 export interface MapToken {
   id: string;
   campaign_id: string;
+  scene_id: string;
   character_id: string | null;
   label: string;
   color: string;
+  /** ficha: redonda, com borda; objeto: imagem sem borda, abaixo das fichas. */
+  kind: "ficha" | "objeto";
+  image_url: string | null;
+  /** Em quadrados (1 = 1×1). */
+  size: number;
+  /** Escondida dos jogadores (o mestre vê translúcida). */
+  hidden: boolean;
   x: number;
   y: number;
 }

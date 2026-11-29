@@ -125,3 +125,11 @@
     > *
       border-bottom-left-radius: 34px
       border-bottom-right-radius: 34px
+
+// Modo imersivo (Mesa): só o conteúdo, de borda a borda.
+.immersive
+  grid-template-columns: minmax(0, 1fr)
+  .nav
+    display: none
+  .content
+    border-radius: 0

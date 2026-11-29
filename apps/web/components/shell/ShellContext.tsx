@@ -13,6 +13,9 @@ export interface ShellState {
   /** Lista de membros no celular: gaveta da direita, fechada por padrão. */
   mobileMembersOpen: boolean;
   setMobileMembersOpen: (open: boolean) => void;
+  /** Modo imersivo (Mesa): esconde as barras do app; o conteúdo ocupa a janela inteira. */
+  immersive: boolean;
+  setImmersive: (on: boolean) => void;
 }
 
 export const ShellContext = createContext<ShellState | null>(null);

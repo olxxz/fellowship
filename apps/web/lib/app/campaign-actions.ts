@@ -169,32 +169,3 @@ export async function saveTemplateAction(
   revalidatePath(`/c/${spaceId}`, "layout");
   return error ? { error: message(error, "O modelo foi salvo, mas não entrou na campanha.") } : { id };
 }
-
-// ── Mapa da Mesa ──
-export async function setMapAction(spaceId: string, campaignId: string, url: string, grid: number | null, on: boolean): Promise<Result> {
-  const { supabase } = await requireAccount();
-  const { error } = await supabase.rpc("set_campaign_map", { p_campaign: campaignId, p_url: url, p_grid: grid, p_on: on });
-  revalidatePath(`/c/${spaceId}`, "layout");
-  return error ? { error: message(error, "Não foi possível salvar o mapa.") } : {};
-}
-
-export async function addCharacterTokensAction(spaceId: string, campaignId: string): Promise<Result & { count?: number }> {
-  const { supabase } = await requireAccount();
-  const { data, error } = await supabase.rpc("add_character_tokens", { p_campaign: campaignId });
-  revalidatePath(`/c/${spaceId}`, "layout");
-  return error ? { error: message(error, "Não foi possível pôr as fichas.") } : { count: data as number };
-}
-
-export async function addMapTokenAction(spaceId: string, campaignId: string, label: string, color: string): Promise<Result> {
-  const { supabase } = await requireAccount();
-  const { error } = await supabase.rpc("add_map_token", { p_campaign: campaignId, p_label: label, p_color: color });
-  revalidatePath(`/c/${spaceId}`, "layout");
-  return error ? { error: message(error, "Não foi possível pôr a ficha.") } : {};
-}
-
-export async function removeMapTokenAction(spaceId: string, tokenId: string): Promise<Result> {
-  const { supabase } = await requireAccount();
-  const { error } = await supabase.rpc("remove_map_token", { p_token: tokenId });
-  revalidatePath(`/c/${spaceId}`, "layout");
-  return error ? { error: message(error, "Não foi possível tirar a ficha.") } : {};
-}

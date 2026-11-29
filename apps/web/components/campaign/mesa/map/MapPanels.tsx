@@ -1,0 +1,909 @@
+"use client";
+
+import { detectGrid } from "@fellowship/core";
+import type { MapScene, MapToken, TokenPreset } from "@fellowship/db";
+import {
+  Button,
+  ColorPicker,
+  Icon,
+  IconButton,
+  Modal,
+  cx,
+  toast,
+} from "@fellowship/ui";
+import { useEffect, useRef, useState } from "react";
+import { prepareImage, prepareMapImage, uploadPublic } from "@/lib/upload";
+import type { GridSpec } from "./MapBoard";
+import { addPreset } from "./MapBoard";
+import type { MapApi } from "./useMapData";
+import styles from "./MapPanels.module.sass";
+
+/** Botão que escolhe uma imagem, prepara e sobe; devolve o endereço. */
+function ImagePick({
+  label,
+  folder,
+  kind,
+  onDone,
+  variant = "secondary",
+}: {
+  label: string;
+  folder: string;
+  kind: "map" | "token";
+  onDone: (url: string) => void;
+  variant?: "secondary" | "primary";
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setBusy(true);
+          try {
+            const blob =
+              kind === "map"
+                ? await prepareMapImage(file)
+                : await prepareImage(file, "square");
+            onDone(
+              await uploadPublic(
+                "cenarios",
+                folder,
+                kind === "map" ? "mapa" : "ficha",
+                blob,
+              ),
+            );
+          } catch (err) {
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : "Não foi possível enviar a imagem.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      <Button
+        variant={variant}
+        icon="gallery"
+        loading={busy}
+        loadingLabel="Enviando…"
+        onClick={() => input.current?.click()}
+      >
+        {label}
+      </Button>
+    </>
+  );
+}
+
+// Cenas -------------------------------------------------------------------------------------------------------
+
+export function ScenesPanel({
+  api,
+  campaignId,
+  viewId,
+  setViewId,
+  folder,
+}: {
+  api: MapApi;
+  campaignId: string;
+  viewId: string | null;
+  setViewId: (id: string | null) => void;
+  folder: string;
+}) {
+  const { data, rpc } = api;
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<string | null>(null);
+
+  async function create(url: string | null) {
+    setBusy(true);
+    const r = await rpc<string>("create_map_scene", {
+      p_campaign: campaignId,
+      p_name: name || "Nova cena",
+      p_url: url,
+    });
+    setBusy(false);
+    if ("data" in r && r.data) {
+      setName("");
+      setViewId(r.data);
+      toast.success(
+        "Cena criada",
+        "Só você vê até clicar em Mostrar para todos.",
+      );
+    }
+  }
+
+  return (
+    <div className={styles.panel}>
+      {data.scenes.length === 0 && (
+        <p className={styles.help}>
+          Crie uma cena com a imagem do mapa. Você prepara sem os jogadores
+          verem e mostra quando quiser.
+        </p>
+      )}
+      <ul className={styles.list}>
+        {data.scenes.map((s) => {
+          const shown = s.id === data.activeId;
+          const viewing = s.id === viewId;
+          return (
+            <li
+              key={s.id}
+              className={cx(styles.scene, viewing && styles.viewing)}
+            >
+              <button
+                type="button"
+                className={styles.sceneMain}
+                onClick={() => setViewId(s.id)}
+                aria-pressed={viewing}
+              >
+                {s.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.url} alt="" className={styles.thumb} />
+                ) : (
+                  <span className={styles.thumb} />
+                )}
+                <span className={styles.sceneName}>{s.name}</span>
+                {shown && <span className={styles.badge}>Mostrando</span>}
+              </button>
+              {!shown && (
+                <Button
+                  variant="primary"
+                  onClick={() =>
+                    void rpc("show_map_scene", {
+                      p_campaign: campaignId,
+                      p_scene: s.id,
+                    }).then((r) => !("error" in r) && setViewId(s.id))
+                  }
+                >
+                  Mostrar
+                </Button>
+              )}
+              {confirm === s.id ? (
+                <Button
+                  variant="danger"
+                  onClick={() =>
+                    void rpc("delete_map_scene", { p_scene: s.id }).then(
+                      () => (
+                        setConfirm(null),
+                        viewId === s.id && setViewId(null)
+                      ),
+                    )
+                  }
+                >
+                  Apagar?
+                </Button>
+              ) : (
+                <IconButton
+                  icon="trash"
+                  variant="ghost"
+                  label={`Apagar a cena ${s.name}`}
+                  onClick={() => setConfirm(s.id)}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {data.activeId && (
+        <Button
+          icon="close"
+          onClick={() =>
+            void rpc("show_map_scene", {
+              p_campaign: campaignId,
+              p_scene: null,
+            }).then(() => setViewId(null))
+          }
+        >
+          Tirar o mapa do palco
+        </Button>
+      )}
+      <div className={styles.sep} />
+      <p className={styles.title}>Nova cena</p>
+      <input
+        className={styles.input}
+        value={name}
+        maxLength={60}
+        placeholder="Castelo, Cripta, Floresta…"
+        aria-label="Nome da nova cena"
+        onChange={(e) => setName(e.target.value)}
+      />
+      <div className={styles.row}>
+        <ImagePick
+          label="Com imagem"
+          folder={folder}
+          kind="map"
+          variant="primary"
+          onDone={(url) => void create(url)}
+        />
+        <Button loading={busy} onClick={() => void create(null)}>
+          Em branco
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Ajustar a cena (nome, imagem e grade) -----------------------------------------------------------------------
+
+export function SceneSettingsPanel({
+  api,
+  scene,
+  folder,
+  onPreview,
+}: {
+  api: MapApi;
+  scene: MapScene;
+  folder: string;
+  onPreview: (g: GridSpec | null) => void;
+}) {
+  const [name, setName] = useState(scene.name);
+  const [url, setUrl] = useState(scene.url);
+  const [g, setG] = useState<GridSpec>({
+    cell: scene.grid_cell,
+    x: scene.grid_x,
+    y: scene.grid_y,
+    show: scene.grid_show,
+  });
+  const [imgW, setImgW] = useState(1600);
+  const [detecting, setDetecting] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Prévia ao vivo no mapa enquanto o painel está aberto.
+  useEffect(() => {
+    onPreview(g);
+  }, [g, onPreview]);
+  useEffect(() => () => onPreview(null), [onPreview]);
+
+  useEffect(() => {
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => setImgW(img.naturalWidth || 1600);
+    img.src = url;
+  }, [url]);
+
+  const cellPx = g.cell ? g.cell * imgW : 0;
+  const columns = g.cell ? 1 / g.cell : 0;
+
+  async function detect() {
+    if (!url) return;
+    setDetecting(true);
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      await new Promise((ok, fail) => {
+        img.onload = ok;
+        img.onerror = fail;
+        img.src = url;
+      });
+      const scale = Math.min(1, 1400 / img.naturalWidth);
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      ctx.drawImage(img, 0, 0, w, h);
+      const px = ctx.getImageData(0, 0, w, h).data;
+      const gray = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++)
+        gray[i] =
+          0.299 * px[i * 4]! + 0.587 * px[i * 4 + 1]! + 0.114 * px[i * 4 + 2]!;
+      const r = detectGrid(gray, w, h);
+      if (!r || r.confidence < 0.15)
+        return void toast.info(
+          "Não achei uma grade nesta imagem.",
+          "Ajuste o tamanho do quadrado à mão.",
+        );
+      setG({ cell: r.cell / w, x: r.offsetX, y: r.offsetY, show: g.show });
+      toast.success(
+        "Grade encontrada",
+        `${Math.round(w / r.cell)} quadrados de largura. Confira e ajuste se precisar.`,
+      );
+    } catch {
+      toast.error("Não foi possível ler a imagem para achar a grade.");
+    } finally {
+      setDetecting(false);
+    }
+  }
+
+  async function save() {
+    setSaving(true);
+    await api.rpc("update_map_scene", {
+      p_scene: scene.id,
+      p_name: name,
+      p_url: url,
+      p_grid_cell: g.cell,
+      p_grid_x: g.x,
+      p_grid_y: g.y,
+      p_grid_show: g.show,
+    });
+    setSaving(false);
+    toast.success("Cena salva");
+  }
+
+  return (
+    <div className={styles.panel}>
+      <input
+        className={styles.input}
+        value={name}
+        maxLength={60}
+        aria-label="Nome da cena"
+        onChange={(e) => setName(e.target.value)}
+      />
+      <div className={styles.row}>
+        <ImagePick
+          label={url ? "Trocar imagem" : "Pôr imagem"}
+          folder={folder}
+          kind="map"
+          onDone={setUrl}
+        />
+        {url && (
+          <IconButton
+            icon="trash"
+            variant="ghost"
+            label="Tirar a imagem"
+            onClick={() => setUrl(null)}
+          />
+        )}
+      </div>
+      <div className={styles.sep} />
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={!!g.cell}
+          onChange={(e) =>
+            setG({ ...g, cell: e.target.checked ? 1 / 20 : null })
+          }
+        />{" "}
+        Usar grade (as fichas encaixam nos quadrados)
+      </label>
+      {g.cell && (
+        <>
+          <Button
+            icon="grid"
+            loading={detecting}
+            loadingLabel="Procurando…"
+            disabled={!url}
+            onClick={() => void detect()}
+          >
+            Achar a grade na imagem
+          </Button>
+          <label className={styles.field}>
+            <span>Quadrados de largura</span>
+            <input
+              className={styles.input}
+              type="number"
+              min={2}
+              max={250}
+              step={0.1}
+              value={Number(columns.toFixed(2))}
+              onChange={(e) =>
+                Number(e.target.value) >= 2 &&
+                setG({ ...g, cell: 1 / Number(e.target.value) })
+              }
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Tamanho do quadrado: {cellPx.toFixed(1)} px</span>
+            <input
+              type="range"
+              min={Math.max(4, imgW * 0.004)}
+              max={Math.min(400, imgW * 0.5)}
+              step={0.25}
+              value={cellPx}
+              onChange={(e) =>
+                setG({ ...g, cell: Number(e.target.value) / imgW })
+              }
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Mover na horizontal</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.005}
+              value={g.x}
+              onChange={(e) => setG({ ...g, x: Number(e.target.value) })}
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Mover na vertical</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.005}
+              value={g.y}
+              onChange={(e) => setG({ ...g, y: Number(e.target.value) })}
+            />
+          </label>
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={g.show}
+              onChange={(e) => setG({ ...g, show: e.target.checked })}
+            />{" "}
+            Desenhar as linhas (desligue se o mapa já tem grade)
+          </label>
+        </>
+      )}
+      <Button
+        variant="primary"
+        loading={saving}
+        loadingLabel="Salvando…"
+        onClick={() => void save()}
+      >
+        Salvar cena
+      </Button>
+    </div>
+  );
+}
+
+// Fichas: pôr, biblioteca e lista -----------------------------------------------------------------------------
+
+export function TokensPanel({
+  api,
+  scene,
+  onAdd,
+  onEdit,
+}: {
+  api: MapApi;
+  scene: MapScene;
+  onAdd: () => void;
+  onEdit: (t: MapToken) => void;
+}) {
+  const { data, rpc } = api;
+  const tokens = data.tokens.filter((t) => t.scene_id === scene.id);
+  return (
+    <div className={styles.panel}>
+      <div className={styles.row}>
+        <Button variant="primary" icon="plus" onClick={onAdd}>
+          Nova ficha
+        </Button>
+        <Button
+          icon="users"
+          onClick={() =>
+            void rpc<number>("add_character_tokens", {
+              p_scene: scene.id,
+              p_x: 0.5,
+              p_y: 0.5,
+            }).then(
+              (r) =>
+                r.data === 0 &&
+                toast.info("Todos os personagens já estão nesta cena."),
+            )
+          }
+        >
+          Personagens
+        </Button>
+      </div>
+      <p className={styles.help}>
+        Dica: arraste uma imagem do computador para o mapa para criar uma ficha,
+        ou sobre uma ficha para trocar a imagem.
+      </p>
+      {data.presets.length > 0 && (
+        <>
+          <p className={styles.title}>Biblioteca</p>
+          <ul className={styles.presets}>
+            {data.presets.map((p) => (
+              <PresetChip
+                key={p.id}
+                preset={p}
+                onAdd={() => void addPreset(rpc, scene.id, p, 0.5, 0.5)}
+                onDelete={() =>
+                  void rpc("delete_token_preset", { p_preset: p.id })
+                }
+              />
+            ))}
+          </ul>
+        </>
+      )}
+      {tokens.length > 0 && (
+        <>
+          <p className={styles.title}>Nesta cena</p>
+          <ul className={styles.list}>
+            {tokens.map((t) => (
+              <li key={t.id} className={styles.tokenRow}>
+                <span
+                  className={styles.dot}
+                  style={{
+                    background: t.color,
+                    ...(t.image_url
+                      ? { backgroundImage: `url("${t.image_url}")` }
+                      : {}),
+                  }}
+                />
+                <button
+                  type="button"
+                  className={styles.tokenName}
+                  onClick={() => onEdit(t)}
+                >
+                  {t.label}
+                  {t.kind === "objeto" && (
+                    <span className={styles.muted}> · objeto</span>
+                  )}
+                </button>
+                <IconButton
+                  icon={t.hidden ? "eyeOff" : "eye"}
+                  variant="ghost"
+                  label={
+                    t.hidden
+                      ? `Mostrar ${t.label} aos jogadores`
+                      : `Esconder ${t.label} dos jogadores`
+                  }
+                  aria-pressed={t.hidden}
+                  onClick={() =>
+                    void rpc("update_map_token", {
+                      p_token: t.id,
+                      p_label: t.label,
+                      p_color: t.color,
+                      p_image: t.image_url,
+                      p_size: t.size,
+                      p_hidden: !t.hidden,
+                    })
+                  }
+                />
+                <IconButton
+                  icon="close"
+                  variant="ghost"
+                  label={`Tirar ${t.label} do mapa`}
+                  onClick={() =>
+                    void rpc("remove_map_token", { p_token: t.id })
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function PresetChip({
+  preset,
+  onAdd,
+  onDelete,
+}: {
+  preset: TokenPreset;
+  onAdd: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <li className={styles.preset}>
+      <button
+        type="button"
+        onClick={onAdd}
+        title={`Pôr ${preset.label} no centro`}
+      >
+        <span
+          className={styles.dot}
+          style={{
+            background: preset.color,
+            ...(preset.image_url
+              ? { backgroundImage: `url("${preset.image_url}")` }
+              : {}),
+          }}
+        />
+        {preset.label}
+      </button>
+      <IconButton
+        icon="close"
+        variant="ghost"
+        label={`Apagar ${preset.label} da biblioteca`}
+        onClick={onDelete}
+      />
+    </li>
+  );
+}
+
+// Diálogos ----------------------------------------------------------------------------------------------------
+
+const SIZES = [
+  [0.5, "Miúda (½)"],
+  [1, "Média (1×1)"],
+  [2, "Grande (2×2)"],
+  [3, "Enorme (3×3)"],
+  [4, "Imensa (4×4)"],
+] as const;
+
+/** Nova ficha (no centro ou onde o mestre clicou) ou edição de uma existente. */
+export function TokenModal({
+  api,
+  scene,
+  folder,
+  token,
+  at,
+  open,
+  onOpenChange,
+}: {
+  api: MapApi;
+  scene: MapScene;
+  folder: string;
+  token: MapToken | null;
+  at: { x: number; y: number } | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [label, setLabel] = useState("");
+  const [color, setColor] = useState("#8a1a1a");
+  const [image, setImage] = useState<string | null>(null);
+  const [size, setSize] = useState(1);
+  const [kind, setKind] = useState<"ficha" | "objeto">("ficha");
+  const [hidden, setHidden] = useState(false);
+  const [hpMax, setHpMax] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [lastOpen, setLastOpen] = useState(false);
+  if (open !== lastOpen) {
+    setLastOpen(open);
+    if (open) {
+      setLabel(token?.label ?? "");
+      setColor(token?.color ?? "#8a1a1a");
+      setImage(token?.image_url ?? null);
+      setSize(token?.size ?? 1);
+      setKind(token?.kind ?? "ficha");
+      setHidden(token?.hidden ?? false);
+      setHpMax("");
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!label.trim()) return;
+    setBusy(true);
+    if (token) {
+      await api.rpc("update_map_token", {
+        p_token: token.id,
+        p_label: label,
+        p_color: color,
+        p_image: image,
+        p_size: size,
+        p_hidden: hidden,
+      });
+    } else {
+      const r = await api.rpc<string>("add_map_token", {
+        p_scene: scene.id,
+        p_label: label,
+        p_color: color,
+        p_image: image,
+        p_kind: kind,
+        p_size: size,
+        p_x: at?.x ?? 0.5,
+        p_y: at?.y ?? 0.5,
+        p_hidden: hidden,
+      });
+      if ("data" in r && r.data && Number(hpMax) > 0)
+        await api.rpc("set_token_notes", {
+          p_token: r.data,
+          p_notes: "",
+          p_hp: Number(hpMax),
+          p_hp_max: Number(hpMax),
+        });
+    }
+    setBusy(false);
+    onOpenChange(false);
+  }
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={token ? `Editar ${token.label}` : "Nova ficha"}
+    >
+      <form className={styles.panel} onSubmit={submit}>
+        <input
+          className={styles.input}
+          autoFocus
+          value={label}
+          maxLength={40}
+          placeholder="Lobo, Guarda, Baú…"
+          aria-label="Nome"
+          onChange={(e) => setLabel(e.target.value)}
+        />
+        {!token && (
+          <div className={styles.row} role="radiogroup" aria-label="Tipo">
+            {(["ficha", "objeto"] as const).map((k) => (
+              <Button
+                key={k}
+                type="button"
+                variant={kind === k ? "primary" : "secondary"}
+                icon={k === "ficha" ? "users" : "box"}
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+              >
+                {k === "ficha" ? "Ficha" : "Objeto"}
+              </Button>
+            ))}
+          </div>
+        )}
+        <div className={styles.row}>
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={image} alt="" className={styles.preview} />
+          ) : (
+            <span className={styles.preview} style={{ background: color }}>
+              <Icon name={kind === "objeto" ? "box" : "users"} size={20} />
+            </span>
+          )}
+          <ImagePick
+            label={image ? "Trocar imagem" : "Imagem"}
+            folder={folder}
+            kind="token"
+            onDone={setImage}
+          />
+          {image && (
+            <IconButton
+              type="button"
+              icon="trash"
+              variant="ghost"
+              label="Tirar a imagem"
+              onClick={() => setImage(null)}
+            />
+          )}
+        </div>
+        <label className={styles.field}>
+          <span>Tamanho</span>
+          <select
+            className={styles.input}
+            value={size}
+            onChange={(e) => setSize(Number(e.target.value))}
+          >
+            {SIZES.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        {(token?.kind ?? kind) === "ficha" && (
+          <ColorPicker label="Cor da borda" value={color} onChange={setColor} />
+        )}
+        {!token && (
+          <label className={styles.field}>
+            <span>Vida máxima (opcional, só você vê)</span>
+            <input
+              className={styles.input}
+              type="number"
+              min={0}
+              max={99999}
+              value={hpMax}
+              onChange={(e) => setHpMax(e.target.value)}
+            />
+          </label>
+        )}
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={hidden}
+            onChange={(e) => setHidden(e.target.checked)}
+          />{" "}
+          Escondida dos jogadores
+        </label>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={busy}
+          loadingLabel="Salvando…"
+        >
+          {token ? "Salvar" : "Pôr no mapa"}
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
+/** Notas e vida de uma ficha (só o mestre vê). */
+export function NotesModal({
+  api,
+  token,
+  open,
+  onOpenChange,
+}: {
+  api: MapApi;
+  token: MapToken | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const note = token ? api.data.notes[token.id] : undefined;
+  const [notes, setNotes] = useState("");
+  const [hp, setHp] = useState("");
+  const [hpMax, setHpMax] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [lastOpen, setLastOpen] = useState(false);
+  if (open !== lastOpen) {
+    setLastOpen(open);
+    if (open) {
+      setNotes(note?.notes ?? "");
+      setHp(note?.hp != null ? String(note.hp) : "");
+      setHpMax(note?.hp_max != null ? String(note.hp_max) : "");
+    }
+  }
+  const bump = (d: number) =>
+    setHp(String((Number(hp) || Number(hpMax) || 0) + d));
+  return (
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={token ? `Notas: ${token.label}` : "Notas"}
+      description="Só você (mestre) vê."
+    >
+      <form
+        className={styles.panel}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!token) return;
+          setBusy(true);
+          await api.rpc("set_token_notes", {
+            p_token: token.id,
+            p_notes: notes,
+            p_hp: hp === "" ? null : Number(hp),
+            p_hp_max: hpMax === "" ? null : Number(hpMax),
+          });
+          setBusy(false);
+          onOpenChange(false);
+        }}
+      >
+        <div className={styles.row}>
+          <label className={styles.field}>
+            <span>Vida</span>
+            <input
+              className={styles.input}
+              type="number"
+              value={hp}
+              onChange={(e) => setHp(e.target.value)}
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Máxima</span>
+            <input
+              className={styles.input}
+              type="number"
+              min={0}
+              value={hpMax}
+              onChange={(e) => setHpMax(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className={styles.row}>
+          {[-10, -5, -1, 1, 5, 10].map((d) => (
+            <Button
+              key={d}
+              type="button"
+              variant={d < 0 ? "danger" : "secondary"}
+              onClick={() => bump(d)}
+            >
+              {d > 0 ? `+${d}` : d}
+            </Button>
+          ))}
+        </div>
+        <textarea
+          className={cx(styles.input, styles.textarea)}
+          value={notes}
+          maxLength={2000}
+          rows={5}
+          placeholder="Ataques, fraquezas, o que ele sabe…"
+          aria-label="Notas"
+          onChange={(e) => setNotes(e.target.value)}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          loading={busy}
+          loadingLabel="Salvando…"
+        >
+          Salvar
+        </Button>
+      </form>
+    </Modal>
+  );
+}

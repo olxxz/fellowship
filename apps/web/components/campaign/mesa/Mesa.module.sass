@@ -365,3 +365,172 @@
   width: 10px
   height: 10px
   border-radius: 50%
+
+// ── Mapa: o palco inteiro é o mapa; câmeras, ferramentas e controles flutuam por cima ──
+.mapMode
+  grid-template-rows: minmax(0, 1fr)
+  grid-template-areas: "stage chat"
+  &.noChat
+    @include desktop
+      grid-template-areas: "stage"
+
+.stageMap
+  overflow: hidden
+  padding: 0
+  gap: 0
+  @include mobile
+    padding: 0
+
+%hudGlass
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent)
+  background: color-mix(in srgb, var(--bg-content) 82%, transparent)
+  backdrop-filter: blur(10px)
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.3)
+
+// Topo: cena e câmeras (retratos/vídeo), à esquerda; não bloqueia o mapa fora dos cards.
+.hudTop
+  position: absolute
+  top: var(--space-3)
+  left: calc(var(--space-3) + 56px)
+  right: var(--space-3)
+  z-index: 6
+  display: flex
+  align-items: flex-start
+  gap: var(--space-3)
+  pointer-events: none
+  > *
+    pointer-events: auto
+  @include mobile
+    left: var(--space-2)
+    right: var(--space-2)
+    top: var(--space-2)
+    flex-direction: column
+    gap: var(--space-2)
+
+.hudScene
+  @extend %hudGlass
+  flex: none
+  display: flex
+  flex-direction: column
+  padding: var(--space-2) var(--space-3)
+  border-radius: var(--radius-lg)
+  max-width: 220px
+
+.hudSceneName
+  @include text-label
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+
+.hudSeats
+  min-width: 0
+  max-width: min(100%, 720px)
+  > div
+    display: flex
+    gap: var(--space-2)
+    overflow-x: auto
+    scrollbar-width: none
+    > *
+      flex: none
+      width: 92px
+  @include mobile
+    max-width: 100%
+    > div > *
+      width: 64px
+
+// Preparando uma cena que os jogadores não veem.
+.preparing
+  @extend %hudGlass
+  position: absolute
+  left: 50%
+  bottom: calc(var(--space-3) + 64px)
+  transform: translateX(-50%)
+  z-index: 6
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  justify-content: center
+  gap: var(--space-2)
+  max-width: calc(100% - 2 * var(--space-3))
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4)
+  border-color: var(--mesa-gold)
+  border-radius: var(--radius-lg)
+  @include text-body-sm
+
+// Ferramentas do mestre: coluna à esquerda.
+.hudTools
+  @extend %hudGlass
+  position: absolute
+  top: var(--space-3)
+  left: var(--space-3)
+  z-index: 7
+  display: flex
+  flex-direction: column
+  gap: 2px
+  padding: 4px
+  border-radius: var(--radius-lg)
+  @include mobile
+    top: auto
+    bottom: calc(var(--space-2) + 64px)
+    left: var(--space-2)
+
+.hudToolsSep
+  height: 1px
+  margin: 2px 4px
+  background: var(--border)
+
+// Ações do jogo: embaixo, no centro, sobre o mapa.
+.hudControls
+  @extend %hudGlass
+  position: absolute
+  left: 50%
+  bottom: var(--space-3)
+  transform: translateX(-50%)
+  z-index: 6
+  width: max-content
+  max-width: calc(100% - 2 * var(--space-3) - 200px)
+  padding: var(--space-2)
+  border-radius: var(--radius-xl)
+  @include mobile
+    max-width: calc(100% - 2 * var(--space-2))
+    bottom: var(--space-2)
+    padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom))
+
+// Modo imersivo: encostar o mouse no topo mostra a barra (só aparece, sem crescer nem pular).
+.immersiveZone
+  position: fixed
+  top: 0
+  left: 0
+  right: 0
+  z-index: 40
+  height: 10px
+  display: flex
+  justify-content: center
+  &:hover, &:focus-within
+    height: auto
+    .immersiveBar
+      opacity: 1
+      pointer-events: auto
+
+.immersiveBar
+  @extend %hudGlass
+  display: flex
+  align-items: center
+  gap: var(--space-1)
+  margin-top: var(--space-2)
+  padding: 4px 4px 4px var(--space-4)
+  border-radius: var(--radius-lg)
+  opacity: 0
+  pointer-events: none
+  transition: opacity 160ms ease-out
+  @include reduced-motion
+    transition: none
+
+.immersiveTitle
+  max-width: 40vw
+  margin-right: var(--space-2)
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+  @include text-body-sm
+  color: var(--text-muted)

@@ -1,0 +1,799 @@
+"use client";
+
+import type {
+  Character,
+  MapScene,
+  MapToken,
+  TokenPreset,
+} from "@fellowship/db";
+import { ContextMenu, IconButton, Menu, cx, toast } from "@fellowship/ui";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { prepareImage, uploadPublic } from "@/lib/upload";
+import type { MapApi } from "./useMapData";
+import styles from "./MapBoard.module.sass";
+
+export interface GridSpec {
+  cell: number | null;
+  x: number;
+  y: number;
+  show: boolean;
+}
+
+interface View {
+  x: number;
+  y: number;
+  z: number;
+}
+
+type CtxTarget =
+  | { kind: "token"; token: MapToken; x: number; y: number }
+  | { kind: "map"; x: number; y: number }
+  | null;
+
+const DEFAULT_SIZE = { w: 1600, h: 1000 };
+const MIN_Z = 0.1;
+const MAX_Z = 6;
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+/**
+ * Tabuleiro do mapa: ocupa o palco inteiro. Roda do mouse ou pinça dão zoom, arrastar o fundo move a vista.
+ * O mestre arrasta qualquer ficha; o jogador, as dos personagens dele. Alt+clique chama atenção num ponto.
+ * Soltar uma imagem sobre uma ficha troca a imagem dela; no mapa, cria uma ficha ali (mestre).
+ */
+export function MapBoard({
+  api,
+  scene,
+  grid,
+  characters,
+  meId,
+  myColor,
+  isMaster,
+  uploadFolder,
+  onOpenSheet,
+  onEditToken,
+  onNotes,
+  onAddHere,
+}: {
+  api: MapApi;
+  scene: MapScene;
+  grid: GridSpec;
+  characters: Character[];
+  meId: string;
+  myColor: string;
+  isMaster: boolean;
+  uploadFolder: string;
+  onOpenSheet: (characterId: string) => void;
+  onEditToken: (token: MapToken) => void;
+  onNotes: (token: MapToken) => void;
+  onAddHere: (x: number, y: number) => void;
+}) {
+  const { data, pings, rpc, ping, dragRef, moveLocal } = api;
+  const viewport = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(DEFAULT_SIZE);
+  const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [panning, setPanning] = useState(false);
+  const [ctx, setCtx] = useState<CtxTarget>(null);
+  const [dropTarget, setDropTarget] = useState(false);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{
+    dist: number;
+    z: number;
+    mid: { x: number; y: number };
+    view: View;
+  } | null>(null);
+  const fitted = useRef<string | null>(null);
+
+  const byChar = new Map(characters.map((c) => [c.id, c]));
+  const tokens = data.tokens.filter((t) => t.scene_id === scene.id);
+  const objects = tokens.filter((t) => t.kind === "objeto");
+  const fichas = tokens.filter((t) => t.kind !== "objeto");
+
+  const cellPx = grid.cell ? grid.cell * size.w : null;
+  const tokenPx = (t: MapToken) => (cellPx ?? size.w / 24) * t.size;
+
+  // Encaixa o mapa na tela (ao abrir a cena e no botão).
+  const fit = useCallback(() => {
+    const vp = viewport.current;
+    if (!vp) return;
+    const r = vp.getBoundingClientRect();
+    const z = Math.min(
+      MAX_Z,
+      Math.max(MIN_Z, Math.min(r.width / size.w, r.height / size.h) * 0.96),
+    );
+    setView({
+      z,
+      x: (r.width - size.w * z) / 2,
+      y: (r.height - size.h * z) / 2,
+    });
+  }, [size]);
+
+  useLayoutEffect(() => {
+    const key = `${scene.id}:${size.w}x${size.h}`;
+    if (fitted.current === key) return;
+    fitted.current = key;
+    fit();
+  }, [scene.id, size, fit]);
+
+  // Reencaixa se o palco mudar muito de tamanho (chat aberto/fechado, modo imersivo) e o mapa estiver encaixado.
+  useEffect(() => {
+    const vp = viewport.current;
+    if (!vp) return;
+    let last = vp.getBoundingClientRect();
+    const ro = new ResizeObserver(() => {
+      const r = vp.getBoundingClientRect();
+      if (
+        Math.abs(r.width - last.width) > 40 ||
+        Math.abs(r.height - last.height) > 40
+      )
+        fit();
+      last = r;
+    });
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, [fit]);
+
+  function zoomAt(factor: number, cx: number, cy: number) {
+    setView((v) => {
+      const z = Math.min(MAX_Z, Math.max(MIN_Z, v.z * factor));
+      const k = z / v.z;
+      return { z, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k };
+    });
+  }
+
+  function zoomCenter(factor: number) {
+    const r = viewport.current!.getBoundingClientRect();
+    zoomAt(factor, r.width / 2, r.height / 2);
+  }
+
+  // Roda do mouse: zoom em volta do cursor (precisa de ouvinte não passivo para impedir a rolagem da página).
+  useEffect(() => {
+    const vp = viewport.current;
+    if (!vp) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = vp.getBoundingClientRect();
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomAt(
+        Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)),
+        e.clientX - r.left,
+        e.clientY - r.top,
+      );
+    };
+    vp.addEventListener("wheel", onWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onWheel);
+  }, []);
+
+  /** Ponto da tela → posição relativa no mapa (0 a 1). */
+  function toMap(clientX: number, clientY: number) {
+    const r = board.current!.getBoundingClientRect();
+    return {
+      x: clamp01((clientX - r.left) / r.width),
+      y: clamp01((clientY - r.top) / r.height),
+    };
+  }
+
+  function snap(t: MapToken, p: { x: number; y: number }, free: boolean) {
+    if (!grid.cell || free) return p;
+    const cw = grid.cell;
+    const ch = (grid.cell * size.w) / size.h;
+    const ox = grid.x * cw;
+    const oy = grid.y * ch;
+    const even = Math.round(t.size) % 2 === 0;
+    const f = (v: number, o: number, c: number) =>
+      even
+        ? o + Math.round((v - o) / c) * c
+        : o + (Math.floor((v - o) / c) + 0.5) * c;
+    return { x: clamp01(f(p.x, ox, cw)), y: clamp01(f(p.y, oy, ch)) };
+  }
+
+  const canMove = (t: MapToken) =>
+    isMaster ||
+    (t.kind !== "objeto" &&
+      !!t.character_id &&
+      byChar.get(t.character_id)?.owner_id === meId);
+
+  async function drop(id: string, x: number, y: number) {
+    const { getBrowserClient } = await import("@/lib/supabase/client");
+    const { error } = await getBrowserClient().rpc("move_map_token", {
+      p_token: id,
+      p_x: x,
+      p_y: y,
+    });
+    if (error) toast.error("Não foi possível mover a ficha.");
+  }
+
+  // Fundo: arrastar move a vista; dois dedos dão zoom; Alt+clique chama atenção.
+  function onBackgroundDown(e: React.PointerEvent) {
+    if (e.button === 2) return;
+    if (e.altKey && e.button === 0) {
+      const p = toMap(e.clientX, e.clientY);
+      ping({ ...p, color: myColor, sceneId: scene.id });
+      return;
+    }
+    viewport.current!.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()] as [
+        { x: number; y: number },
+        { x: number; y: number },
+      ];
+      const r = viewport.current!.getBoundingClientRect();
+      gesture.current = {
+        dist: Math.hypot(a.x - b.x, a.y - b.y),
+        z: viewRef.current.z,
+        mid: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top },
+        view: viewRef.current,
+      };
+    }
+    setPanning(true);
+  }
+
+  function onBackgroundMove(e: React.PointerEvent) {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2 && gesture.current) {
+      const [a, b] = [...pointers.current.values()] as [
+        { x: number; y: number },
+        { x: number; y: number },
+      ];
+      const g = gesture.current;
+      const r = viewport.current!.getBoundingClientRect();
+      const z = Math.min(
+        MAX_Z,
+        Math.max(MIN_Z, (g.z * Math.hypot(a.x - b.x, a.y - b.y)) / g.dist),
+      );
+      const mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+      const k = z / g.view.z;
+      setView({
+        z,
+        x: mid.x - (g.mid.x - g.view.x) * k,
+        y: mid.y - (g.mid.y - g.view.y) * k,
+      });
+      return;
+    }
+    setView((v) => ({
+      ...v,
+      x: v.x + e.clientX - prev.x,
+      y: v.y + e.clientY - prev.y,
+    }));
+  }
+
+  function onBackgroundUp(e: React.PointerEvent) {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) gesture.current = null;
+    if (pointers.current.size === 0) setPanning(false);
+  }
+
+  // Soltar imagem: sobre uma ficha troca a imagem; no mapa cria uma ficha ali.
+  async function onDropFile(e: React.DragEvent) {
+    setDropTarget(false);
+    const file = [...e.dataTransfer.files].find((f) =>
+      f.type.startsWith("image/"),
+    );
+    if (!file || !isMaster) return;
+    e.preventDefault();
+    const tokenEl = (e.target as HTMLElement).closest<HTMLElement>(
+      "[data-token-id]",
+    );
+    const p = toMap(e.clientX, e.clientY);
+    toast.info("Enviando imagem…");
+    try {
+      const blob = await prepareImage(file, "square");
+      const url = await uploadPublic("cenarios", uploadFolder, "ficha", blob);
+      const target = tokenEl
+        ? data.tokens.find((t) => t.id === tokenEl.dataset.tokenId)
+        : null;
+      if (target)
+        await rpc("update_map_token", {
+          p_token: target.id,
+          p_label: target.label,
+          p_color: target.color,
+          p_image: url,
+          p_size: target.size,
+          p_hidden: target.hidden,
+        });
+      else {
+        const label = file.name.replace(/\.[^.]+$/, "").slice(0, 40) || "Ficha";
+        await rpc("add_map_token", {
+          p_scene: scene.id,
+          p_label: label,
+          p_color: "#9b9ba5",
+          p_image: url,
+          p_kind: "ficha",
+          p_size: 1,
+          p_x: p.x,
+          p_y: p.y,
+          p_hidden: false,
+        });
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível enviar a imagem.",
+      );
+    }
+  }
+
+  function tokenProps(t: MapToken) {
+    const movable = canMove(t);
+    const px = tokenPx(t);
+    return {
+      "data-token-id": t.id,
+      style: { left: t.x * size.w, top: t.y * size.h, width: px, height: px },
+      onPointerDown: (e: React.PointerEvent) => {
+        e.stopPropagation();
+        if (e.button !== 0) return;
+        if (e.altKey)
+          return ping({ x: t.x, y: t.y, color: myColor, sceneId: scene.id });
+        if (!movable) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragRef.current = t.id;
+        setDragging(t.id);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (dragRef.current !== t.id) return;
+        const p = toMap(e.clientX, e.clientY);
+        moveLocal(t.id, p.x, p.y);
+      },
+      onPointerUp: (e: React.PointerEvent) => {
+        if (dragRef.current !== t.id) return;
+        const p = snap(t, toMap(e.clientX, e.clientY), e.altKey);
+        moveLocal(t.id, p.x, p.y);
+        dragRef.current = null;
+        setDragging(null);
+        void drop(t.id, p.x, p.y);
+      },
+      onDoubleClick: () => {
+        if (t.character_id) onOpenSheet(t.character_id);
+        else if (isMaster) onNotes(t);
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === "Enter" && t.character_id)
+          return onOpenSheet(t.character_id);
+        if (isMaster && (e.key === "Delete" || e.key === "Backspace")) {
+          e.preventDefault();
+          return void rpc("remove_map_token", { p_token: t.id });
+        }
+        if (!movable) return;
+        const cw = grid.cell ?? 0.02;
+        const ch = grid.cell ? (grid.cell * size.w) / size.h : 0.02;
+        const d = {
+          ArrowLeft: [-cw, 0],
+          ArrowRight: [cw, 0],
+          ArrowUp: [0, -ch],
+          ArrowDown: [0, ch],
+        }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        const x = clamp01(t.x + d[0]!);
+        const y = clamp01(t.y + d[1]!);
+        moveLocal(t.id, x, y);
+        void drop(t.id, x, y);
+      },
+      onContextMenuCapture: () =>
+        setCtx({ kind: "token", token: t, x: t.x, y: t.y }),
+    };
+  }
+
+  const ctxToken =
+    ctx?.kind === "token"
+      ? (data.tokens.find((t) => t.id === ctx.token.id) ?? ctx.token)
+      : null;
+  const ctxChar = ctxToken?.character_id
+    ? byChar.get(ctxToken.character_id)
+    : undefined;
+
+  return (
+    <div className={styles.wrap}>
+      <ContextMenu.Root>
+        <ContextMenu.Trigger
+          render={<div />}
+          ref={viewport}
+          className={cx(
+            styles.viewport,
+            panning && styles.panning,
+            dropTarget && styles.dropTarget,
+          )}
+          style={{ ["--z" as string]: view.z }}
+          onPointerDown={onBackgroundDown}
+          onPointerMove={onBackgroundMove}
+          onPointerUp={onBackgroundUp}
+          onPointerCancel={onBackgroundUp}
+          onContextMenuCapture={(e: React.MouseEvent) => {
+            if ((e.target as HTMLElement).closest("[data-token-id]")) return;
+            setCtx({ kind: "map", ...toMap(e.clientX, e.clientY) });
+          }}
+          onDragOver={(e: React.DragEvent) => {
+            if (!isMaster || ![...e.dataTransfer.types].includes("Files"))
+              return;
+            e.preventDefault();
+            setDropTarget(true);
+          }}
+          onDragLeave={() => setDropTarget(false)}
+          onDrop={(e: React.DragEvent) => void onDropFile(e)}
+          aria-label={`Mapa: ${scene.name}. Roda do mouse para zoom, arraste o fundo para mover.`}
+        >
+          <div
+            ref={board}
+            className={styles.board}
+            style={{
+              width: size.w,
+              height: size.h,
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`,
+            }}
+          >
+            {scene.url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className={styles.image}
+                src={scene.url}
+                alt=""
+                draggable={false}
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (
+                    img.naturalWidth &&
+                    (img.naturalWidth !== size.w ||
+                      img.naturalHeight !== size.h)
+                  )
+                    setSize({ w: img.naturalWidth, h: img.naturalHeight });
+                }}
+              />
+            ) : (
+              <div className={styles.blank} />
+            )}
+            {cellPx && grid.show && (
+              <div
+                className={styles.grid}
+                aria-hidden="true"
+                style={{
+                  backgroundSize: `${cellPx}px ${cellPx}px`,
+                  backgroundPosition: `${grid.x * cellPx}px ${grid.y * cellPx}px`,
+                  ["--line" as string]: `${Math.max(1, 1 / view.z)}px`,
+                }}
+              />
+            )}
+
+            {objects.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={cx(
+                  styles.object,
+                  canMove(t) && styles.movable,
+                  dragging === t.id && styles.dragging,
+                  t.hidden && styles.hidden,
+                )}
+                aria-label={t.label}
+                title={t.label}
+                {...tokenProps(t)}
+              >
+                {t.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={t.image_url} alt="" draggable={false} />
+                ) : (
+                  <span className={styles.objectLabel}>{t.label}</span>
+                )}
+              </button>
+            ))}
+
+            {fichas.map((t) => {
+              const c = t.character_id ? byChar.get(t.character_id) : undefined;
+              const img = t.image_url ?? c?.portrait_url ?? null;
+              const movable = canMove(t);
+              const note = isMaster ? data.notes[t.id] : undefined;
+              const hp = note?.hp_max
+                ? Math.max(
+                    0,
+                    Math.min(1, (note.hp ?? note.hp_max) / note.hp_max),
+                  )
+                : null;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={cx(
+                    styles.token,
+                    movable && styles.movable,
+                    dragging === t.id && styles.dragging,
+                    c?.owner_id === meId && styles.mine,
+                    t.hidden && styles.hidden,
+                  )}
+                  aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", arraste para mover (setas também)" : ""}`}
+                  title={t.label}
+                  {...tokenProps(t)}
+                >
+                  <span
+                    className={styles.face}
+                    style={{
+                      ["--token-color" as string]: t.color,
+                      ...(img ? { backgroundImage: `url("${img}")` } : {}),
+                    }}
+                  >
+                    {!img && (
+                      <span className={styles.initial}>
+                        {t.label.charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                  </span>
+                  {hp !== null && (
+                    <span
+                      className={styles.hp}
+                      aria-label={`Vida ${note!.hp ?? note!.hp_max} de ${note!.hp_max}`}
+                    >
+                      <span
+                        style={{ width: `${hp * 100}%` }}
+                        data-low={hp <= 0.3 ? "" : undefined}
+                      />
+                    </span>
+                  )}
+                  <span className={styles.label}>{t.label}</span>
+                </button>
+              );
+            })}
+
+            {pings
+              .filter((p) => p.sceneId === scene.id)
+              .map((p) => (
+                <span
+                  key={p.id}
+                  className={styles.ping}
+                  style={{
+                    left: p.x * size.w,
+                    top: p.y * size.h,
+                    ["--ping" as string]: p.color,
+                  }}
+                  aria-hidden="true"
+                />
+              ))}
+          </div>
+        </ContextMenu.Trigger>
+        <ContextMenu.Popup>
+          {ctxToken ? (
+            <>
+              {ctxChar && (
+                <Menu.Item icon="sheet" onClick={() => onOpenSheet(ctxChar.id)}>
+                  Abrir a ficha de {ctxChar.name}
+                </Menu.Item>
+              )}
+              <Menu.Item
+                icon="bell"
+                onClick={() =>
+                  ping({
+                    x: ctxToken.x,
+                    y: ctxToken.y,
+                    color: myColor,
+                    sceneId: scene.id,
+                  })
+                }
+              >
+                Chamar atenção aqui
+              </Menu.Item>
+              {isMaster && (
+                <>
+                  <Menu.Separator />
+                  <Menu.Item
+                    icon="pencil"
+                    onClick={() => onEditToken(ctxToken)}
+                  >
+                    Editar ficha…
+                  </Menu.Item>
+                  <Menu.Item icon="book" onClick={() => onNotes(ctxToken)}>
+                    Notas e vida…
+                  </Menu.Item>
+                  <Menu.Item
+                    icon={ctxToken.hidden ? "eye" : "eyeOff"}
+                    onClick={() =>
+                      void rpc("update_map_token", {
+                        p_token: ctxToken.id,
+                        p_label: ctxToken.label,
+                        p_color: ctxToken.color,
+                        p_image: ctxToken.image_url,
+                        p_size: ctxToken.size,
+                        p_hidden: !ctxToken.hidden,
+                      })
+                    }
+                  >
+                    {ctxToken.hidden
+                      ? "Mostrar aos jogadores"
+                      : "Esconder dos jogadores"}
+                  </Menu.Item>
+                  {!ctxToken.character_id && (
+                    <Menu.Item
+                      icon="copy"
+                      onClick={() =>
+                        void rpc("add_map_token", {
+                          p_scene: scene.id,
+                          p_label: ctxToken.label,
+                          p_color: ctxToken.color,
+                          p_image: ctxToken.image_url,
+                          p_kind: ctxToken.kind,
+                          p_size: ctxToken.size,
+                          p_x: clamp01(ctxToken.x + (grid.cell ?? 0.03)),
+                          p_y: ctxToken.y,
+                          p_hidden: ctxToken.hidden,
+                        })
+                      }
+                    >
+                      Duplicar
+                    </Menu.Item>
+                  )}
+                  {!ctxToken.character_id && (
+                    <Menu.Item
+                      icon="bookmark"
+                      onClick={() =>
+                        void rpc("save_token_preset", {
+                          p_token: ctxToken.id,
+                        }).then(
+                          (r) =>
+                            !("error" in r) &&
+                            toast.success(
+                              `${ctxToken.label} salva na biblioteca`,
+                            ),
+                        )
+                      }
+                    >
+                      Salvar na biblioteca
+                    </Menu.Item>
+                  )}
+                  <Menu.Separator />
+                  <Menu.Item
+                    icon="trash"
+                    tone="danger"
+                    onClick={() =>
+                      void rpc("remove_map_token", { p_token: ctxToken.id })
+                    }
+                  >
+                    Tirar do mapa
+                  </Menu.Item>
+                </>
+              )}
+            </>
+          ) : ctx?.kind === "map" ? (
+            <>
+              <Menu.Item
+                icon="bell"
+                onClick={() =>
+                  ping({
+                    x: ctx.x,
+                    y: ctx.y,
+                    color: myColor,
+                    sceneId: scene.id,
+                  })
+                }
+              >
+                Chamar atenção aqui
+              </Menu.Item>
+              {isMaster && (
+                <>
+                  <Menu.Item
+                    icon="plus"
+                    onClick={() => onAddHere(ctx.x, ctx.y)}
+                  >
+                    Pôr ficha aqui…
+                  </Menu.Item>
+                  <Menu.Item
+                    icon="users"
+                    onClick={() =>
+                      void rpc<number>("add_character_tokens", {
+                        p_scene: scene.id,
+                        p_x: ctx.x,
+                        p_y: ctx.y,
+                      }).then(
+                        (r) =>
+                          r.data === 0 &&
+                          toast.info(
+                            "Todos os personagens já estão nesta cena.",
+                          ),
+                      )
+                    }
+                  >
+                    Pôr os personagens aqui
+                  </Menu.Item>
+                  {data.presets.length > 0 && (
+                    <Menu.Group label="Da biblioteca">
+                      {data.presets.slice(0, 6).map((p) => (
+                        <PresetItem
+                          key={p.id}
+                          preset={p}
+                          onPick={() =>
+                            void addPreset(rpc, scene.id, p, ctx.x, ctx.y)
+                          }
+                        />
+                      ))}
+                    </Menu.Group>
+                  )}
+                </>
+              )}
+              <Menu.Separator />
+              <Menu.Item icon="fullscreen" onClick={fit}>
+                Encaixar o mapa na tela
+              </Menu.Item>
+            </>
+          ) : null}
+        </ContextMenu.Popup>
+      </ContextMenu.Root>
+
+      <div className={styles.zoom} role="group" aria-label="Zoom do mapa">
+        <IconButton
+          icon="plus"
+          variant="ghost"
+          label="Aproximar"
+          onClick={() => zoomCenter(1.25)}
+        />
+        <span className={styles.zoomValue}>{Math.round(view.z * 100)}%</span>
+        <IconButton
+          icon="minus"
+          variant="ghost"
+          label="Afastar"
+          onClick={() => zoomCenter(0.8)}
+        />
+        <IconButton
+          icon="fullscreen"
+          variant="ghost"
+          label="Encaixar o mapa na tela"
+          onClick={fit}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PresetItem({
+  preset,
+  onPick,
+}: {
+  preset: TokenPreset;
+  onPick: () => void;
+}) {
+  return (
+    <Menu.Item
+      icon={preset.kind === "objeto" ? "box" : "plus"}
+      onClick={onPick}
+    >
+      {preset.label}
+    </Menu.Item>
+  );
+}
+
+/** Põe uma ficha da biblioteca na cena (com as notas e a vida cheia). */
+export async function addPreset(
+  rpc: MapApi["rpc"],
+  sceneId: string,
+  p: TokenPreset,
+  x: number,
+  y: number,
+) {
+  const r = await rpc<string>("add_map_token", {
+    p_scene: sceneId,
+    p_label: p.label,
+    p_color: p.color,
+    p_image: p.image_url,
+    p_kind: p.kind,
+    p_size: p.size,
+    p_x: x,
+    p_y: y,
+    p_hidden: false,
+  });
+  if ("data" in r && r.data && (p.notes || p.hp_max))
+    await rpc("set_token_notes", {
+      p_token: r.data,
+      p_notes: p.notes,
+      p_hp: p.hp_max,
+      p_hp_max: p.hp_max,
+    });
+}

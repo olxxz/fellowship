@@ -68,6 +68,32 @@ export async function prepareImage(file: File, shape: ImageShape, crop?: CropRec
   return blob;
 }
 
+/** Mapa: mantém a proporção da imagem (sem recorte), até 3200 px no lado maior; reduz mais se passar de 4 MB. */
+export async function prepareMapImage(file: File): Promise<Blob> {
+  if (!file.type.startsWith("image/")) throw new Error("Escolha uma imagem (JPG, PNG, WebP ou GIF).");
+  if (file.type === "image/gif") {
+    if (file.size > MAX_PUBLIC) throw new Error("GIF de até 4 MB.");
+    return file;
+  }
+  const bitmap = await createImageBitmap(file);
+  for (const [max, quality] of [[3200, 0.86], [2400, 0.8], [1800, 0.75]] as const) {
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await encode(canvas, quality);
+    if (blob.size <= MAX_PUBLIC) {
+      bitmap.close();
+      return blob;
+    }
+  }
+  bitmap.close();
+  throw new Error("A imagem ficou grande demais. Tente outra.");
+}
+
 /** Sobe para um bucket público e devolve o endereço da imagem. */
 export async function uploadPublic(bucket: "perfis" | "cenarios", folder: string, name: string, blob: Blob) {
   const supabase = getBrowserClient();

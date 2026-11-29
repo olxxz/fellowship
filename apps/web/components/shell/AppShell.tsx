@@ -18,6 +18,7 @@ export function AppShell({ rail, sidebar, panel, children }: { rail: ReactNode; 
   const [drawerOpen, setDrawerOpen] = useState(takeKeepDrawer);
   const [membersOpen, setMembersOpen] = useFlag("membros", true);
   const [mobileMembersOpen, setMobileMembersOpen] = useState(false);
+  const [immersive, setImmersive] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -79,13 +80,15 @@ export function AppShell({ rail, sidebar, panel, children }: { rail: ReactNode; 
       setMembersOpen,
       mobileMembersOpen,
       setMobileMembersOpen,
+      immersive,
+      setImmersive,
     }),
-    [drawerOpen, membersOpen, setMembersOpen, mobileMembersOpen],
+    [drawerOpen, membersOpen, setMembersOpen, mobileMembersOpen, immersive],
   );
 
   return (
     <ShellContext.Provider value={state}>
-      <div ref={rootRef} className={styles.shell} data-app-shell="">
+      <div ref={rootRef} className={cx(styles.shell, immersive && styles.immersive)} data-app-shell="">
         <div ref={trackRef} className={cx(styles.track, drawerOpen && styles.trackNav, mobileMembersOpen && styles.trackMembers)}>
           <nav ref={navRef} className={cx(styles.nav, panel ? styles.navWithPanel : undefined)} aria-label="Navegação" inert={mobile && !drawerOpen ? true : undefined}>
             {rail}
