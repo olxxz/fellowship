@@ -507,3 +507,16 @@
 .status
   @include mobile
     grid-template-areas: "life" "attrs" "items" "npcs"
+
+// Arte de qualquer largura: a letra encolhe para caber (até 14px), então dá para usar 80–100 colunas com detalhe.
+.artFit
+  container-type: inline-size
+  width: 100%
+
+.artFit .cover
+  font-size: min(14px, calc(100cqw / (var(--cols) * 0.61)))
+  overflow: hidden
+
+.artFit .art
+  font-size: min(13px, calc((100cqw - 2 * var(--space-3)) / (var(--cols) * 0.61)))
+  overflow: hidden

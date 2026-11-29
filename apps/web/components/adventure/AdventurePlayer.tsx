@@ -13,6 +13,9 @@ function rollD20() {
   return 1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 20);
 }
 
+/** Largura da arte em colunas: a letra encolhe para ela caber inteira na largura disponível. */
+const artCols = (art: string) => Math.max(20, ...art.split("\n").map((l) => l.length));
+
 const ENDING = {
   vitoria: { title: "Vitória", text: "Você chegou ao melhor final." },
   parcial: { title: "Fim, por enquanto", text: "Há um final melhor. Que tal tentar outro caminho?" },
@@ -90,9 +93,11 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
     <main className={styles.wrap}>
       <section className={styles.intro}>
         {a.capa && (
-          <pre className={styles.cover} aria-hidden="true">
-            {a.capa}
-          </pre>
+          <div className={styles.artFit}>
+            <pre className={styles.cover} aria-hidden="true" style={{ ["--cols" as string]: artCols(a.capa) }}>
+              {a.capa}
+            </pre>
+          </div>
         )}
         <h1 className={styles.introTitle}>{a.titulo}</h1>
         <p className={styles.introMeta}>
@@ -212,9 +217,11 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
           <img className={styles.sceneImage} src={scene.imagem} alt="" />
         )}
         {scene.arte && (
-          <pre className={styles.art} aria-hidden="true">
-            {scene.arte}
-          </pre>
+          <div className={styles.artFit}>
+            <pre className={styles.art} aria-hidden="true" style={{ ["--cols" as string]: artCols(scene.arte) }}>
+              {scene.arte}
+            </pre>
+          </div>
         )}
         {check && (
           <p className={styles.check}>
