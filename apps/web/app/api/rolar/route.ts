@@ -73,6 +73,8 @@ export async function POST(request: Request) {
       kind: "rolagem",
       content: JSON.stringify(payload),
       visibility: body.hidden ? "mestre" : "todos",
+      // Quem rolou é o personagem (aparece com o nome e o retrato dele no chat da Mesa).
+      ...(character ? { character_id: character.id } : {}),
     })
     .select(COLUMNS)
     .single();

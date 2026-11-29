@@ -55,6 +55,15 @@ export function MesaFeed({
 
   function who(m: FeedMsg): Who {
     const p = profiles[m.author_id];
+    // Rolagem feita com um personagem (mesmo antigas, sem character_id): o personagem rolou.
+    if (m.kind === "rolagem" && !m.character_id) {
+      try {
+        const r = JSON.parse(m.content) as RollPayload;
+        if (r.character) return { name: r.character.name, avatar: byChar.get(r.character.id)?.portrait_url ?? r.character.portrait_url, color: r.character.color };
+      } catch {
+        // sem dados: segue abaixo
+      }
+    }
     if (m.scope === "outgame") return { name: p?.display_name ?? "Alguém", avatar: p?.avatar_url, color: p?.color ?? "#9b9ba5" };
     const c = (m.character_id && byChar.get(m.character_id)) || (!masterIds.has(m.author_id) ? pcOf(m.author_id) : undefined);
     if (c) return { name: c.name, avatar: c.portrait_url, color: c.color };

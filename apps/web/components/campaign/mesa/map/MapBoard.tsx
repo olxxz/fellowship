@@ -46,6 +46,7 @@ export function MapBoard({
   onOpenSheet,
   onPinSheet,
   onSpeakAs,
+  onRollAs,
   onEditToken,
   onNotes,
   onAddHere,
@@ -63,6 +64,8 @@ export function MapBoard({
   onPinSheet: (characterId: string) => void;
   /** Mestre: falar no ingame como este personagem. */
   onSpeakAs?: (c: { id: string; name: string }) => void;
+  /** Rolar dados com este personagem (mestre: qualquer um; jogador: o dele). */
+  onRollAs?: (c: { id: string; name: string }) => void;
   onEditToken: (token: MapToken) => void;
   onNotes: (token: MapToken) => void;
   onAddHere: (x: number, y: number) => void;
@@ -530,6 +533,11 @@ export function MapBoard({
                   <Menu.Item icon="pin" onClick={() => onPinSheet(ctxChar.id)}>
                     Fixar a ficha de {ctxChar.name} na mesa
                   </Menu.Item>
+                  {onRollAs && (isMaster || ctxChar.owner_id === meId) && (
+                    <Menu.Item icon="dice" onClick={() => onRollAs({ id: ctxChar.id, name: ctxChar.name })}>
+                      Rolar dados com {ctxChar.name}
+                    </Menu.Item>
+                  )}
                   {onSpeakAs && (
                     <Menu.Item icon="chat" onClick={() => onSpeakAs({ id: ctxChar.id, name: ctxChar.name })}>
                       Falar como {ctxChar.name}

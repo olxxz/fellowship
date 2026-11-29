@@ -254,7 +254,7 @@ export function MesaRoom(props: {
     });
   });
 
-  async function postRoll(formula: string, hidden: boolean, label?: string) {
+  async function postRoll(formula: string, hidden: boolean, label?: string, characterId?: string | null) {
     if (!ingame) return;
     const res = await fetch("/api/rolar", {
       method: "POST",
@@ -264,7 +264,7 @@ export function MesaRoom(props: {
         formula,
         label,
         hidden,
-        characterId: isMaster ? undefined : myCharacter?.id,
+        characterId: characterId !== undefined ? characterId : isMaster ? undefined : myCharacter?.id,
       }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -277,7 +277,7 @@ export function MesaRoom(props: {
   useHotkey("c", () => setChatOpen(!chatOpen));
   useHotkey("i", () => setImmersive((v) => !v));
   // Ctrl/⌘ D: rolagem rápida (fórmula); Ctrl/⌘ Shift D: oculta (só o mestre vê). O D sozinho abre a bandeja.
-  const [quickRoll, setQuickRoll] = useState<{ hidden: boolean } | null>(null);
+  const [quickRoll, setQuickRoll] = useState<{ hidden: boolean; character?: { id: string; name: string } } | null>(null);
   useHotkey("mod+d", () => props.canPlay && ingame && setQuickRoll({ hidden: false }));
   useHotkey("mod+shift+d", () => props.canPlay && ingame && setQuickRoll({ hidden: isMaster }));
   useHotkey("escape", () => immersive && setImmersive(false), immersive);
@@ -574,6 +574,7 @@ export function MesaRoom(props: {
                 onOpenSheet={openSheetFor}
                 onPinSheet={(id) => !pinned.includes(id) && setPinned([...pinned, id])}
                 onSpeakAs={isMaster ? (c) => setSpeakAs(c) : undefined}
+                onRollAs={props.canPlay && ingame ? (c) => setQuickRoll({ hidden: false, character: c }) : undefined}
                 onEditToken={(t) => setTokenModal({ token: t, at: null })}
                 onNotes={setNotesFor}
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
@@ -734,8 +735,9 @@ export function MesaRoom(props: {
         state={quickRoll}
         onClose={() => setQuickRoll(null)}
         onRoll={(f, hidden) => {
+          const c = quickRoll?.character;
           setQuickRoll(null);
-          void postRoll(f, hidden, hidden ? "Rolagem oculta" : undefined);
+          void postRoll(f, hidden, hidden ? "Rolagem oculta" : undefined, c?.id);
         }}
       />
       {pinned.map((id, i) => {
@@ -758,11 +760,11 @@ export function MesaRoom(props: {
 }
 
 /** Rolagem rápida (Ctrl/⌘ D) ou oculta (Ctrl/⌘ Shift D): escreve a fórmula e Enter. Lembra a última. */
-function QuickRollModal({ state, onClose, onRoll }: { state: { hidden: boolean } | null; onClose: () => void; onRoll: (formula: string, hidden: boolean) => void }) {
+function QuickRollModal({ state, onClose, onRoll }: { state: { hidden: boolean; character?: { id: string; name: string } } | null; onClose: () => void; onRoll: (formula: string, hidden: boolean) => void }) {
   const [formula, setFormula] = useState("1d20");
   const [error, setError] = useState<string | null>(null);
   return (
-    <Modal open={!!state} onOpenChange={(o) => !o && onClose()} title={state?.hidden ? "Rolagem oculta" : "Rolagem rápida"} description={state?.hidden ? "Só você (mestre) vê o resultado." : "Todos veem os dados caírem na mesa."}>
+    <Modal open={!!state} onOpenChange={(o) => !o && onClose()} title={state?.character ? `Rolar com ${state.character.name}` : state?.hidden ? "Rolagem oculta" : "Rolagem rápida"} description={state?.hidden ? "Só você (mestre) vê o resultado." : "Todos veem os dados caírem na mesa."}>
       <form
         className={styles.sceneForm}
         onSubmit={(e) => {
