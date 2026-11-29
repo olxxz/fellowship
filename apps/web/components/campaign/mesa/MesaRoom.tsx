@@ -11,7 +11,7 @@ import { DiceTray } from "@/components/mesa/DiceTray";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { CharacterSheet } from "@/components/sheet/CharacterSheet";
 import type { SheetModel } from "@/lib/sheets/template";
-import { endSessionAction, reopenSessionAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
+import { callSessionAction, cancelCallAction, endSessionAction, reopenSessionAction, setNextSessionAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
 import type { ChatAuthor, ChatMsg } from "@/lib/chat/source";
 import { useVoice } from "@/lib/livekit/VoiceProvider";
 import { useFlag } from "@/lib/prefs";
@@ -26,6 +26,7 @@ import { MapBoard, type GridSpec } from "./map/MapBoard";
 import { NotesModal, SceneSettingsPanel, ScenesPanel, TokenModal, TokensPanel } from "./map/MapPanels";
 import { useMapData, type MapApi, type MapData } from "./map/useMapData";
 import { useShell } from "@/components/shell/ShellContext";
+import { setCurrentMesa } from "@/lib/currentMesa";
 import { useHotkey } from "@/lib/hotkeys";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
@@ -130,6 +131,21 @@ export function MesaRoom(props: {
     }
   }
   const uploadFolder = `${spaceId}/personagens/${me.id}`;
+
+  // Mesa atual no painel da conta (acima do perfil), enquanto a sessão está aberta.
+  useEffect(() => {
+    if (session) {
+      setCurrentMesa({ spaceId, campaignId: campaign.id, name: campaign.name, session: session.number, color: campaign.color, voiceChannelId: voiceChannel?.id ?? null });
+    } else {
+      // Sessão encerrada: tira do painel se era esta.
+      try {
+        const cur = JSON.parse(sessionStorage.getItem("fellowship:mesa-atual") ?? "null") as { campaignId?: string } | null;
+        if (cur?.campaignId === campaign.id) setCurrentMesa(null);
+      } catch {
+        // sem armazenamento
+      }
+    }
+  }, [session, spaceId, campaign.id, campaign.name, campaign.color, voiceChannel?.id]);
 
   // Modo imersivo: esconde as barras do app (encostar no topo mostra a barra para sair).
   const shell = useShell();
@@ -382,13 +398,22 @@ export function MesaRoom(props: {
       ) : null}
     </>
   );
+  // Na voz: sair só da voz (continua na Mesa) e sair da sessão (sai de tudo).
   const leaveControl = (
     <>
-      {live ? (
-        <IconButton className={styles.leave} icon="leave" label="Sair da voz" variant="danger" onClick={voice.leave} />
-      ) : (
-        <IconButton className={styles.leave} icon="leave" label="Sair da Mesa" variant="danger" loading={leaving} onClick={() => startLeaving(() => router.push(appSpaceHref(spaceId)))} />
-      )}
+      {live && <IconButton icon="leave" label="Sair da voz (continua na Mesa)" variant="secondary" onClick={voice.leave} />}
+      <IconButton
+        className={styles.leave}
+        icon="doorOpen"
+        label="Sair da sessão"
+        variant="danger"
+        loading={leaving}
+        onClick={() => {
+          setCurrentMesa(null);
+          if (live) voice.leave();
+          startLeaving(() => router.push(appSpaceHref(spaceId)));
+        }}
+      />
     </>
   );
   const tableControls = (
@@ -749,6 +774,13 @@ function SessionButton({ spaceId, campaign, session, compact }: { spaceId: strin
   const [pending, start] = useTransition();
   const [title, setTitle] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [now] = useState(() => Date.now());
+  const calling = !!campaign.calling_at && now - new Date(campaign.calling_at).getTime() < 3 * 3600_000;
+  const toLocal = (iso: string) => {
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+  const [nextAt, setNextAt] = useState(campaign.next_session_at ? toLocal(campaign.next_session_at) : "");
   useEffect(() => {
     if (!confirming) return;
     const t = setTimeout(() => setConfirming(false), 4000);
@@ -809,6 +841,49 @@ function SessionButton({ spaceId, campaign, session, compact }: { spaceId: strin
           <Button type="submit" variant="primary" loading={pending} loadingLabel="Abrindo…">
             Abrir nova sessão
           </Button>
+          <div className={styles.mapSep} />
+          {calling ? (
+            <Button type="button" variant="secondary" icon="close" disabled={pending} onClick={() => start(async () => {
+              const r = await cancelCallAction(spaceId, campaign.id);
+              if (r.error) return void toast.error(r.error);
+              router.refresh();
+            })}>
+              Chamando o grupo… cancelar
+            </Button>
+          ) : (
+            <Button type="button" variant="mesa" icon="bell" disabled={pending} title="Avisa todos (notificação e Início) que a sessão está começando, sem abrir ainda: nada conta nem é gravado." onClick={() => start(async () => {
+              const r = await callSessionAction(spaceId, campaign.id);
+              if (r.error) return void toast.error(r.error);
+              void fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "chamada", campaignId: campaign.id }) });
+              toast.success("Grupo chamado", "Todos receberam o aviso. Abra a sessão quando chegarem.");
+              router.refresh();
+            })}>
+              Chamar o grupo (ainda sem abrir)
+            </Button>
+          )}
+          <label className={styles.mapRow}>
+            Próxima sessão
+            <input className={styles.sceneInput} type="datetime-local" value={nextAt} onChange={(e) => setNextAt(e.target.value)} aria-label="Data e hora da próxima sessão" />
+          </label>
+          <div className={styles.mapRow}>
+            <Button type="button" variant="secondary" disabled={pending || !nextAt} onClick={() => start(async () => {
+              const r = await setNextSessionAction(spaceId, campaign.id, new Date(nextAt).toISOString());
+              if (r.error) return void toast.error(r.error);
+              toast.success("Sessão marcada", "Aparece no Início de todos da campanha.");
+              router.refresh();
+            })}>
+              Marcar
+            </Button>
+            {campaign.next_session_at && (
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => start(async () => {
+                await setNextSessionAction(spaceId, campaign.id, null);
+                setNextAt("");
+                router.refresh();
+              })}>
+                Desmarcar
+              </Button>
+            )}
+          </div>
           <Button
             type="button"
             variant="ghost"

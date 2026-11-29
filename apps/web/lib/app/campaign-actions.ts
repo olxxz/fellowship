@@ -139,6 +139,27 @@ export async function reopenSessionAction(spaceId: string, campaignId: string): 
   return error ? { error: message(error, "Não foi possível reabrir a sessão.") } : { number: data as number };
 }
 
+export async function callSessionAction(spaceId: string, campaignId: string): Promise<Result> {
+  const { supabase } = await requireAccount();
+  const { error } = await supabase.rpc("call_session", { p_campaign: campaignId });
+  revalidatePath("/", "layout");
+  return error ? { error: message(error, "Não foi possível chamar o grupo.") } : {};
+}
+
+export async function cancelCallAction(spaceId: string, campaignId: string): Promise<Result> {
+  const { supabase } = await requireAccount();
+  const { error } = await supabase.rpc("cancel_call", { p_campaign: campaignId });
+  revalidatePath("/", "layout");
+  return error ? { error: message(error, "Não foi possível cancelar a chamada.") } : {};
+}
+
+export async function setNextSessionAction(spaceId: string, campaignId: string, at: string | null): Promise<Result> {
+  const { supabase } = await requireAccount();
+  const { error } = await supabase.rpc("set_next_session", { p_campaign: campaignId, p_at: at });
+  revalidatePath("/", "layout");
+  return error ? { error: message(error, "Não foi possível marcar a sessão.") } : {};
+}
+
 // ── Ficha da campanha (modelos) ──
 export async function setCampaignTemplateAction(spaceId: string, campaignId: string, system: CampaignSystem, templateId: string | null): Promise<Result> {
   const { supabase } = await requireAccount();

@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, ColorPicker, playerColorStyle , toast } from "@fellowship/ui";
+import { Button, ColorPicker, Icon, playerColorStyle, toast, type IconName } from "@fellowship/ui";
+import { SPACE_SYMBOLS } from "@/lib/symbols";
 import type { Space } from "@fellowship/db";
 import { useActionState, useEffect, useState } from "react";
 import { updateSpaceAction, type FormState } from "@/lib/app/space-actions";
@@ -20,12 +21,14 @@ export function SpaceSettingsForm({ space }: { space: Space }) {
   const [color, setColor] = useState(space.color);
   const [icon, setIcon] = useState(space.icon_url ?? "");
   const [banner, setBanner] = useState(space.banner_url ?? "");
+  const [symbol, setSymbol] = useState(space.icon_symbol ?? "");
+  const face = symbol ? <Icon name={symbol as IconName} size={22} /> : short || "?";
 
   return (
     <form className={styles.form} action={action}>
       <div className={styles.preview} style={playerColorStyle(color)}>
         <span className={styles.previewIcon} aria-hidden="true" style={icon ? { backgroundImage: `url("${icon}")`, backgroundSize: "cover", color: "transparent" } : undefined}>
-          {short || "?"}
+          {face}
         </span>
         <span className={styles.previewName}>{name || "Nome do Cenário"}</span>
       </div>
@@ -51,11 +54,28 @@ export function SpaceSettingsForm({ space }: { space: Space }) {
           help="Na barra de Cenários e nos convites. Sem imagem, usa as iniciais."
           preview={(url) => (
             <span className={styles.iconPreview} style={{ ...playerColorStyle(color), ...(url ? { backgroundImage: `url("${url}")`, color: "transparent" } : {}) }}>
-              {short || "?"}
+              {face}
             </span>
           )}
         />
       </div>
+      {!icon && (
+        <div className={styles.field}>
+          <span className={styles.label}>Símbolo no ícone</span>
+          <input type="hidden" name="icon_symbol" value={symbol} />
+          <div className={styles.symbols} role="radiogroup" aria-label="Símbolo no ícone">
+            <button type="button" role="radio" aria-checked={!symbol} className={styles.symbol} title="Usar as iniciais" onClick={() => setSymbol("")}>
+              {short || "?"}
+            </button>
+            {SPACE_SYMBOLS.map(([name, title]) => (
+              <button key={name} type="button" role="radio" aria-checked={symbol === name} className={styles.symbol} title={title} aria-label={title} onClick={() => setSymbol(name)}>
+                <Icon name={name} size={20} />
+              </button>
+            ))}
+          </div>
+          <span className={styles.help}>Sem imagem de ícone, mostra o símbolo (ou as iniciais) na barra de Cenários.</span>
+        </div>
+      )}
       <ImageUploadField
         label="Banner"
         name="banner_url"

@@ -4,7 +4,7 @@ import { Menu } from "@fellowship/ui";
 import { usePref } from "@/lib/prefs";
 import { applyTheme, type ThemeChoice } from "@/lib/theme";
 
-/** Escolha de tema (escuro, claro, sistema), salva no navegador. Usada nos menus dos painéis. */
+/** Escolha de tema (escuro, claro, sistema), salva no navegador e aplicada recarregando o app. Usada nos menus dos painéis. */
 export function ThemeMenuGroup() {
   const [theme, setTheme] = usePref<ThemeChoice>("tema", "system");
   return (
@@ -14,6 +14,9 @@ export function ThemeMenuGroup() {
         onValueChange={(value: ThemeChoice) => {
           setTheme(value);
           applyTheme(value);
+          // Recarrega o app inteiro (barras laterais e a barra do navegador/Safari incluídas): sem isso, o iPhone
+          // continuava com a barra de cima na cor do tema antigo até reabrir.
+          setTimeout(() => window.location.reload(), 120);
         }}
       >
         <Menu.RadioItem value="dark" icon="moon">

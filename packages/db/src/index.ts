@@ -81,6 +81,8 @@ export interface Space {
   is_public: boolean;
   icon_url?: string | null;
   banner_url?: string | null;
+  /** Símbolo no ícone (quando não há imagem), no lugar das iniciais. */
+  icon_symbol?: string | null;
 }
 
 export interface Role {
@@ -137,6 +139,10 @@ export interface Campaign {
   scene_url: string | null;
   /** Cena do mapa que os jogadores veem (null = sem mapa no palco). */
   map_scene_id: string | null;
+  /** Próxima sessão marcada pelo mestre. */
+  next_session_at: string | null;
+  /** Quando o mestre chamou o grupo ("a sessão está começando"); vale por 3 horas ou até abrir a sessão. */
+  calling_at: string | null;
 }
 
 /** Cena do mapa: imagem e grade. O mestre vê todas; os jogadores, só a mostrada. */

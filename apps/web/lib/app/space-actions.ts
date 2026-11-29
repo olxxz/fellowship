@@ -81,6 +81,8 @@ export async function updateSpaceAction(spaceId: string, _prev: FormState, form:
   const description = String(form.get("description") ?? "").trim();
   const color = String(form.get("color") ?? "").trim().toLowerCase();
   const is_public = form.get("is_public") === "on";
+  const symbolRaw = String(form.get("icon_symbol") ?? "").trim();
+  const icon_symbol = /^[a-zA-Z]{1,24}$/.test(symbolRaw) ? symbolRaw : null;
   const { data: current } = await supabase.from("spaces").select("icon_url, banner_url").eq("id", spaceId).maybeSingle<{ icon_url: string | null; banner_url: string | null }>();
   const icon_url = imageUrl(form, "icon_url", "cenarios", spaceId, current?.icon_url);
   const banner_url = imageUrl(form, "banner_url", "cenarios", spaceId, current?.banner_url);
@@ -92,7 +94,7 @@ export async function updateSpaceAction(spaceId: string, _prev: FormState, form:
 
   const { data, error } = await supabase
     .from("spaces")
-    .update({ name, short, description: description || null, color, is_public, icon_url, banner_url })
+    .update({ name, short, description: description || null, color, is_public, icon_url, banner_url, icon_symbol })
     .eq("id", spaceId)
     .select("id");
   if (error) return { error: dbMessage(error, "Não foi possível salvar agora.") };

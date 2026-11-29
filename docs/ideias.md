@@ -64,3 +64,44 @@ Anotações para não esquecer. Nada aqui está decidido.
   `pillow` + mapa de caracteres; fora do Python: `jp2a`, `img2txt` do libcaca, `ascii-image-converter`). O melhor
   resultado em telas pequenas costuma ser ASCII desenhado à mão ou braille (⣿) gerado de uma imagem com contraste alto.
   Fluxo sugerido: criar a ilustração, converter num script, revisar à mão e colar em `arte`.
+
+## Aventuras, sagas e pacotes (conversa de 29/11)
+
+**Ideia central:** uma aventura é um pacote. Ela junta história (cenas), personagens, locais, itens e, mais tarde, mapas e assets.
+
+**Pacotes avulsos:** podem existir pacotes só de itens, só de personagens, só de criaturas ou só de história. Uma aventura é um pacote que tem história.
+
+**Modos de uma aventura:**
+1. **Jogar sozinho:** como o Farol de Vel hoje. Cada pessoa tem a sua cópia.
+2. **Mestrar para os amigos, criando um Cenário novo com a história embutida.** É o caminho mais simples para jogar em grupo: Cenário, campanha, personagens da história, locais e mapas já prontos.
+3. **Levar para um Cenário que já existe.**
+   - Funciona bem com histórias "esqueleto", que não dependem de um universo fechado. O Farol de Vel serve: só pede um litoral e um farol.
+   - O mestre escolhe o que entra: a história, os personagens, os locais, um item só.
+   - Depois edita à vontade: troca nomes, tira e põe personagens.
+   - O que for único da ficha do sistema fica em branco para preencher.
+   - Histórias presas a um universo (ex.: Senhor dos Anéis) ficam só nos modos 1 e 2.
+
+**Sagas:** aventuras conectadas. Exemplo: um prelúdio do Farol de Vel no tempo do *Santa Ifigênia*, explicando o que afundou o navio, por que o sino badala no fundo do mar e por que o farol tem que responder.
+- Quando sai uma aventura nova da mesma saga, quem jogou a anterior recebe um aviso: "Uma aventura conectada foi lançada. Adicionar ao seu Cenário?"
+- A pessoa escolhe o Cenário em que jogou a primeira ou um que já tinha.
+
+**Comunidade:**
+- uma vitrine visual (com capas) de pacotes, aventuras e sagas;
+- dá para pegar só uma espada que alguém criou e pôr na sua campanha.
+
+**Editor de aventuras:** criar e editar aventuras no app, com banner, capa e ícone (como os Cenários e as campanhas), cenas, escolhas, testes, itens e personagens.
+
+**Assets globais:** ao pôr um "lobo" na mesa sem ter um na campanha, o app oferece um lobo compatível com a ficha do sistema da campanha. Se não houver, oferece:
+- pôr sem ficha;
+- copiar o que já existe e deixar em branco o que é único.
+
+**Símbolos:** aventuras também ganham símbolos no ícone (os Cenários já têm).
+
+## Sessões
+
+- **Chamar o grupo** (feito): avisa todo mundo que a sessão está começando, sem abrir a sessão. Nada conta nem é gravado até o mestre abrir.
+  - Ideia para a transcrição: opção de gravar também esse "antes" (conversas e risadas de lembrança), desligada por padrão.
+- **Sessões presenciais:**
+  - um celular na mesa ouve e transcreve;
+  - depois alguém refina a transcrição;
+  - durante a sessão dá para escrever notas, e as transcrições são editáveis.

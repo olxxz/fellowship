@@ -48,7 +48,7 @@ async function send(admin: SupabaseClient<any>, targets: Target[]) {
 
 export async function POST(request: Request) {
   if (!authEnabled || missing().length) return Response.json({ sent: 0, disabled: true, missing: missing() });
-  const body = (await request.json().catch(() => ({}))) as { kind?: string; messageId?: string };
+  const body = (await request.json().catch(() => ({}))) as { kind?: string; messageId?: string; campaignId?: string };
   // Teste: manda um aviso para os aparelhos da própria conta e diz o que deu errado.
   if (body.kind === "teste") {
     const supabase = await createClient();
@@ -61,6 +61,25 @@ export async function POST(request: Request) {
     const targets = ((subs ?? []) as Target[]).map((s) => ({ ...s, title: "Notificações ligadas", body: "É assim que os avisos vão chegar.", url: "/inicio" }));
     if (!targets.length) return Response.json({ sent: 0, devices: 0 });
     return Response.json({ ...(await send(admin, targets)), devices: targets.length });
+  }
+  // Chamada do mestre ("a sessão está começando"): só o mestre, logo depois de chamar.
+  if (body.kind === "chamada") {
+    if (!body.campaignId || !/^[0-9a-f-]{36}$/i.test(body.campaignId)) return Response.json({ error: "Pedido inválido." }, { status: 400 });
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return Response.json({ error: "Entre na sua conta." }, { status: 401 });
+    const [{ data: member }, { data: camp }] = await Promise.all([
+      supabase.from("campaign_members").select("role").eq("campaign_id", body.campaignId).eq("user_id", user.id).maybeSingle<{ role: string }>(),
+      supabase.from("campaigns").select("calling_at").eq("id", body.campaignId).maybeSingle<{ calling_at: string | null }>(),
+    ]);
+    if (member?.role !== "mestre" || !camp?.calling_at || Date.now() - new Date(camp.calling_at).getTime() > 120_000) {
+      return Response.json({ error: "Chamada não encontrada." }, { status: 404 });
+    }
+    const admin = createServiceClient(url!, service!, { auth: { persistSession: false } });
+    const { data: targets } = await admin.rpc("session_call_targets", { p_campaign: body.campaignId, p_caller: user.id });
+    return Response.json(await send(admin, (targets ?? []) as Target[]));
   }
   if ((body.kind !== "canal" && body.kind !== "dm") || !body.messageId || !/^[0-9a-f-]{36}$/i.test(body.messageId)) {
     return Response.json({ error: "Pedido inválido." }, { status: 400 });

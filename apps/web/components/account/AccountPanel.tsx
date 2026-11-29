@@ -2,7 +2,10 @@
 
 import { Avatar, IconButton, Menu } from "@fellowship/ui";
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { readPref } from "@/lib/prefs";
+import { syncThemeColor, type ThemeChoice } from "@/lib/theme";
+import { MesaDock } from "./MesaDock";
 import styles from "@/components/shell/UserPanel.module.sass";
 import { ThemeMenuGroup } from "@/components/shell/ThemeMenuGroup";
 import { useOptionalVoice } from "@/lib/livekit/VoiceProvider";
@@ -21,8 +24,28 @@ export function AccountPanel({ profile }: { profile: AccountProfile }) {
   const logout = useRef<HTMLFormElement>(null);
   const voice = useOptionalVoice();
   const inVoice = voice?.current;
+  const inVoiceRef = useRef(false);
+  useEffect(() => {
+    inVoiceRef.current = !!inVoice;
+  }, [inVoice]);
+
+  // O sistema trocou entre claro e escuro (tema "seguir o sistema"): recarrega o app inteiro para a barra do
+  // Safari acompanhar. Na voz não recarrega (cairia a chamada): só ajusta a cor da barra.
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      const choice = (readPref("tema") as ThemeChoice | null) ?? "system";
+      if (choice !== "system") return;
+      syncThemeColor("system");
+      if (!inVoiceRef.current) window.location.reload();
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
   return (
     <div className={styles.dock}>
+      <MesaDock />
       {inVoice && (
         <div className={styles.voiceBar}>
           <div className={styles.who}>

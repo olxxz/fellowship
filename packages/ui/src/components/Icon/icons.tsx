@@ -278,6 +278,27 @@ export const icons = {
       <path d="M12 14v7" />
     </>
   ),
+  // Símbolos para o ícone de Cenários e aventuras.
+  heart: <path d="M12 20s-7.5-4.6-9.3-9.2C1.5 7.6 3.6 4.5 7 4.5c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3.4 0 5.5 3.1 4.3 6.3C19.5 15.4 12 20 12 20z" />,
+  star: <path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4l-5.5 2.9 1-6.2L3 9.7l6.2-.9z" />,
+  mountain: (
+    <>
+      <path d="m2 20 7-12 4 6 2-3 7 9z" />
+      <path d="m7.5 10.5 1.5 1.5 1.5-1.5" />
+    </>
+  ),
+  anchor: (
+    <>
+      <circle cx="12" cy="5" r="2" />
+      <path d="M12 7v14M8 11h8M4 13a8 8 0 0 0 16 0" />
+    </>
+  ),
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.5 8.5-2 5-5 2 2-5z" />
+    </>
+  ),
   // Camadas: cenas do mapa.
   layers: (
     <>

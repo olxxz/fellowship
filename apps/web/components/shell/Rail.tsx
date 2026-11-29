@@ -1,6 +1,6 @@
 "use client";
 
-import { cx, Icon, playerColorStyle, type AccentColor } from "@fellowship/ui";
+import { cx, Icon, playerColorStyle, type AccentColor, type IconName } from "@fellowship/ui";
 import { PendingIconLink } from "@/components/nav/PendingLink";
 import styles from "./Rail.module.sass";
 import { keepDrawerOpen, useShell } from "./ShellContext";
@@ -12,6 +12,8 @@ export interface RailSpace {
   color: AccentColor;
   href: string;
   iconUrl?: string | null;
+  /** Símbolo no lugar das iniciais (sem imagem). */
+  iconSymbol?: string | null;
   /** Há mensagens não lidas. */
   unread?: boolean;
   /** Menções a você ainda não lidas. */
@@ -60,7 +62,7 @@ export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHr
                 title={space.name}
                 onClick={keepDrawerOpen}
               >
-                {!space.iconUrl && space.short}
+                {!space.iconUrl && (space.iconSymbol ? <Icon name={space.iconSymbol as IconName} size={22} /> : space.short)}
                 {!active && !!space.mentions && (
                   <span className={styles.badge} aria-hidden="true">
                     {space.mentions > 99 ? "99+" : space.mentions}

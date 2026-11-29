@@ -23,7 +23,7 @@ export const requireAccount = cache(async (next: string = "/inicio", { welcome =
 });
 
 export const getMySpaces = cache(async (supabase: SupabaseClient) => {
-  const { data } = await supabase.from("spaces").select("id, kind, name, short, description, color, owner_id, is_public, icon_url, banner_url").order("created_at");
+  const { data } = await supabase.from("spaces").select("id, kind, name, short, description, color, owner_id, is_public, icon_url, banner_url, icon_symbol").order("created_at");
   return (data ?? []) as Space[];
 });
 
@@ -35,7 +35,7 @@ export interface SpaceMemberView {
 
 export const getSpaceView = cache(async (supabase: SupabaseClient, spaceId: string) => {
   const [space, categories, channels, roles, members, memberRoles, perms] = await Promise.all([
-    supabase.from("spaces").select("id, kind, name, short, description, color, owner_id, is_public, icon_url, banner_url").eq("id", spaceId).maybeSingle<Space>(),
+    supabase.from("spaces").select("id, kind, name, short, description, color, owner_id, is_public, icon_url, banner_url, icon_symbol").eq("id", spaceId).maybeSingle<Space>(),
     supabase.from("categories").select("id, space_id, name, position").eq("space_id", spaceId).order("position"),
     supabase.from("channels").select("id, space_id, category_id, kind, name, topic, icon, position, campaign_id").eq("space_id", spaceId).is("campaign_id", null).order("position"),
     supabase.from("roles").select("id, space_id, name, color, position, permissions, is_default").eq("space_id", spaceId).order("position", { ascending: false }),
@@ -159,7 +159,7 @@ export async function getGallery(supabase: SupabaseClient, channelId: string, li
   return { posts, counts };
 }
 
-export const CAMPAIGN_COLUMNS = "id, space_id, name, description, color, banner_url, system, open_to_join, position, created_by, template_id, scene_name, scene_url, map_scene_id";
+export const CAMPAIGN_COLUMNS = "id, space_id, name, description, color, banner_url, system, open_to_join, position, created_by, template_id, scene_name, scene_url, map_scene_id, next_session_at, calling_at";
 export const CHARACTER_COLUMNS = "id, campaign_id, owner_id, kind, name, portrait_url, color, template, sheet, revealed, updated_at";
 
 /** Campanhas do Cenário, o papel da conta, os canais (só de quem joga) e a sessão aberta (para a barra). */
