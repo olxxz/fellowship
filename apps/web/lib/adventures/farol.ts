@@ -61,27 +61,74 @@ export const farol: Adventure = {
     "~~~ ~~~ ~~ ~~~~ ~~~ ~~ ~~~~ ~~~ ~~~ ~~~ ~~~ ~~ ~~",
     " ~~ ~~~~ ~~~ ~~ ~~~~~ ~~ ~~~ ~~~~ ~~ ~~~~ ~~~ ~~~",
   ].join("\n"),
+  personagens: {
+    bento: {
+      nome: "Bento",
+      descricao: "O pescador mais velho do cais de Vel. Barba branca de sal, mãos que tremem e cospe no mar antes de responder, para afastar azar.",
+      arte: [
+        "   _______",
+        "  /       \\",
+        " |  o   o  |",
+        " |    >    |",
+        " |  \\___/  |",
+        "  \\_______/",
+        "   barba de sal",
+      ].join("\n"),
+    },
+    ilda: {
+      nome: "Ilda",
+      descricao: "Faroleira de Vel há trinta anos. Nunca deixou o farol apagar, nem com tempestade. Cabelos brancos, voz baixa, e uma canção que ela não sabe que canta.",
+      arte: [
+        "   .~~~~~~~.",
+        "  / ~ ~ ~ ~ \\",
+        " |  o     o  |",
+        " |     .     |",
+        " |    ---    |",
+        "  \\  ~~~~~  /",
+        "   cabelos brancos",
+      ].join("\n"),
+    },
+  },
   itens: {
     lanterna: {
       nome: "Lanterna com óleo",
       descricao: "Lanterna de latão do Bento, cheia de óleo de peixe. Ilumina o escuro e, quem sabe, alimenta outra chama.",
+      arte: [
+        "     _",
+        "    (_)",
+        "   .-|-.",
+        "  | ( ) |",
+        "  |  |  |",
+        "  |__|__|",
+      ].join("\n"),
     },
     badalo: {
       nome: "Badalo de bronze",
       descricao: "Grande como um braço, verde de tempo, com um elo partido na ponta. Não foi o mar que o trouxe: caiu do alto da torre.",
+      arte: [
+        "    o",
+        "    |",
+        "    |",
+        "   (_)",
+        "  (___)",
+        " (_____)",
+      ].join("\n"),
     },
   },
   cenas: {
     cais: {
       titulo: "O cais",
+      efeitos: [{ conhece: "bento" }],
       arte: [
-        "          /\\",
-        "         /__\\",
-        "         |[]|      ~  ~",
-        "         |  |   ~       ~",
-        "        /|  |\\",
-        " ~~~~~~~/____\\~~~~~~~~~~~~~",
-        "  ~~ ~~~ ~~ ~~~~ ~~~ ~~ ~~~",
+        "        _..                    /\\",
+        "   ~  .'   '.  ~           ___/__\\___",
+        "     :  ( )  :            |  |    |  |",
+        "      '.___.'      ~      |__|____|__|",
+        " _____________________________|_|_______",
+        "|__|__|__|__|__|__|__|__|__|__|__|__|__|",
+        "  |    |    |    |    |    |    |    |",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        " ~~ ~~~ ~~~~ ~~ ~~~ ~~~~ ~~ ~~~ ~~~ ~~",
       ].join("\n"),
       texto:
         "O sol afunda atrás das casas de Vel e leva o calor junto. O cais cheira a sal, a corda molhada e a peixe esquecido no sol. A névoa já engoliu metade da baía: os barcos ancorados lá fora são só sombras, e as gaivotas, que deviam estar gritando, estão quietas nos telhados.\n\nNo alto do penhasco, o farol está escuro pela segunda noite seguida. Parece um dente morto contra o céu.\n\n" +
@@ -94,6 +141,17 @@ export const farol: Adventure = {
     },
     bento: {
       titulo: "O que Bento sabe",
+      arte: [
+        "          _______",
+        "         /       \\",
+        "        |  .---.  |",
+        "        | ( o o ) |",
+        "        |  \\ ~ /  |",
+        "         \\__'-'__/",
+        "       ___/  |  \\___",
+        "      /   \\__|__/   \\",
+        "     |  |  rede  |  |",
+      ].join("\n"),
       texto:
         "Bento cospe no mar, como quem afasta azar. \"A Ilda cuida daquele farol há trinta anos. Nunca deixou apagar, nem com tempestade. Semana passada ela me contou que ouvia um sino tocando debaixo d'água. Eu ri. Ontem o barco do Tico bateu nas pedras, no escuro. Hoje ninguém ri.\"\n\nEle tira do fundo do barco uma lanterna de latão, já cheia de óleo, e a estende para você. \"O óleo do farol estava no fim, ela ia buscar mais comigo. Se você vai subir, leva isso. E cuidado: ela anda trancando a porta por dentro.\"",
       escolhas: [
@@ -104,6 +162,16 @@ export const farol: Adventure = {
     },
     "bento-sino": {
       titulo: "O Santa Ifigênia",
+      arte: [
+        "   ~ ~  ~ ~ ~  ~ ~ ~  ~ ~ ~  ~ ~  ~",
+        "          __|__",
+        "         /  |  \\        .  o",
+        "        /___|___\\          .  o",
+        "        \\_______/    o  .",
+        "   ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+        "      __/^^^^\\__  SANTA IFIGÊNIA",
+        "   ~ /__________\\ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+      ].join("\n"),
       texto:
         "Bento olha para a névoa por um tempo antes de responder. \"Meu avô contava do Santa Ifigênia. Um navio que afundou aqui na baía, faz uns cem anos, levando o sino de uma igreja nova lá do sul. Dizem que o sino nunca parou de tocar lá embaixo. Que só se cala quando o farol está aceso.\"\n\nEle ri, mas é um riso curto, sem vontade. \"Coisa de velho. Mas o farol apagou, e agora a gente escuta.\" A lanterna continua na mão estendida dele.",
       escolhas: [
@@ -113,6 +181,17 @@ export const farol: Adventure = {
     },
     trilha: {
       titulo: "A trilha do penhasco",
+      arte: [
+        "  |\\                         ~  ~",
+        "  | \\___                  ~",
+        "  |     \\___  ___      ___",
+        "  |         \\/   \\    /",
+        "  |    .--.       \\__/      ~ ~",
+        "  |   /    \\    vão",
+        "  |  /      \\     |    |",
+        "  | /        \\    v    v    ~",
+        "  |/   ~~ ~~~ \\~~~ ~~~ ~~~~ ~~~",
+      ].join("\n"),
       texto:
         "A trilha sobe colada à rocha, estreita, úmida, com o vento empurrando você contra a pedra e depois puxando, como se não decidisse o que quer. Lá embaixo, o mar quebra branco e o barulho sobe pelas suas pernas.\n\nNa metade do caminho, um pedaço da trilha desabou. Sobrou um vão de quase dois metros, e no fundo dele, as pedras e a espuma.\n\nA badalada vem de novo, mais perto agora. Você sente o som nos dentes.",
       escolhas: [
@@ -122,12 +201,34 @@ export const farol: Adventure = {
     },
     queda: {
       titulo: "Por pouco",
+      arte: [
+        "        \\   |   /",
+        "     ___ \\  |  / ___",
+        "         .  |  .",
+        "  _______'  |  '________",
+        " |      \\___|__/        |",
+        " |    (raiz)  \\\\         |",
+        " |            \\\\  o     |",
+        " |             \\\\/|\\    |",
+        " |_____________/_/ \\____|",
+      ].join("\n"),
       texto:
         "Seu pé acerta a borda, mas a borda não fica. A pedra se desfaz debaixo da bota e você cai de frente contra a rocha. Uma raiz. Seus dedos se fecham nela por instinto.\n\nVocê se arrasta para cima com o joelho sangrando e o coração batendo nos ouvidos, do outro lado do vão. Fica um momento deitado, respirando sal.",
       escolhas: [{ texto: "Levantar e seguir até o farol", ir: "porta" }],
     },
     pedras: {
       titulo: "As pedras da maré",
+      arte: [
+        "                     |#|",
+        "       ~   .         |#|   escada",
+        "    ~       o        |#|   de ferro",
+        "       ____/ \\____   |#|",
+        "      /  o    _   \\  |#|",
+        "  ___/  (__)=====O__\\|#|___",
+        " /  .  badalo     .   \\    \\",
+        "/__~~__~~___~~___~~___~\\~~__\\",
+        " ~~ ~~~ ~~ ~~~~ ~~ ~~~ ~~ ~~~",
+      ].join("\n"),
       texto:
         "Você desce de costas, agarrado na pedra, até as poças que a maré deixou ao pé da torre. Aqui embaixo o ar é mais frio e o cheiro de alga é tão forte que dá para sentir o gosto.\n\nEntre as algas, algo brilha fosco: um badalo de bronze, grande como um braço, verde de tempo, com um elo partido na ponta. Ele não foi trazido pelo mar. Caiu lá de cima.\n\nUma escada de ferro, presa à rocha com pinos enferrujados, sobe até a porta do farol.",
       escolhas: [
@@ -137,6 +238,18 @@ export const farol: Adventure = {
     },
     porta: {
       titulo: "A porta do farol",
+      arte: [
+        "             _________",
+        "            |  _   _  |   ~",
+        "            | | | | | |      ~",
+        "    ________|_|_|_|_|_|________",
+        "   |   _______________________ |",
+        "   |  |  ___________________  ||",
+        "   |  | |=======|=======|  |  ||",
+        "   |  | |       |       |  |  ||",
+        "   |  | |   o   |   o   |  |  ||",
+        "   |__|_|_______|_______|__|__||",
+      ].join("\n"),
       texto:
         "De perto, o farol é maior e mais triste. A tinta branca descasca em tiras, e o sal desenhou mapas nas paredes. A porta de carvalho não se mexe: está trancada por dentro. Mais acima, a janela do térreo está entreaberta, batendo de leve com o vento.\n\nDe dentro da torre, uma voz canta. Baixinho, sem palavras, no mesmo ritmo lento das badaladas que vêm do mar.",
       escolhas: [
@@ -147,6 +260,17 @@ export const farol: Adventure = {
     },
     "porta-falha": {
       titulo: "A torre resiste",
+      arte: [
+        "        .  *  .",
+        "      *  \\ | /  *",
+        "   . -- ( ai!! ) -- .",
+        "      *  / | \\  *",
+        "        .  *  .",
+        "     ____________________",
+        "    |  |=======|=======|  |",
+        "    |  |       |       |  |",
+        "    |__|_______|_______|__|",
+      ].join("\n"),
       texto:
         "A torre não cede. Você bate contra a madeira, ou contra a pedra, e a dor sobe pelo ombro até o pescoço. A canção lá dentro não para nem por um instante, como se quem canta nem tivesse percebido você.\n\nA janela continua lá, entreaberta, um pouco mais alta do que parecia.",
       escolhas: [
@@ -157,6 +281,17 @@ export const farol: Adventure = {
     },
     "porao-achado": {
       titulo: "A portinhola",
+      arte: [
+        "            ,----.",
+        "       .   /      \\   luz",
+        "         ./  (  )  \\.",
+        "        .'   (__)   '.",
+        "       /               \\",
+        "   ___/   ____________  \\___",
+        "  /      |  ________  |     \\",
+        " /  sal  | |___()___| |  sal \\",
+        "/________|____________|_______\\",
+      ].join("\n"),
       texto:
         "A luz amarela da lanterna treme nas paredes enquanto você contorna a torre. Do lado do mar, onde o vento é pior, a luz encontra no chão uma portinhola de madeira meio enterrada em crosta de sal. Uma argola de ferro serve de puxador.\n\nPor uma fresta, sobe um cheiro de óleo velho e de escuro guardado.",
       escolhas: [
@@ -166,6 +301,17 @@ export const farol: Adventure = {
     },
     porao: {
       titulo: "O porão",
+      arte: [
+        "  _____________________________",
+        " |  |  _     _     _      |    |",
+        " |  | (_)   (_)   (_)     |  ~ |",
+        " |  | | |   | |   | |  .--|--. |",
+        " |  | |_|   |_|   |_|  |#####| |",
+        " |  |  barris vazios   |#####| |",
+        " |__|__________________|_____|_|",
+        " |  |    //  //  //  //  //    |",
+        " |__|__//__//__//__//__//______|",
+      ].join("\n"),
       texto:
         "A escada range a cada degrau. O porão é baixo, frio, e cheira a óleo rançoso e a pedra molhada. Barris vazios se empilham contra a parede, todos secos. Sua lanterna é a única luz.\n\nNuma prateleira, entre latas de pavio e cordas, há um caderno com capa de couro inchada de umidade. Na capa, a mão cuidadosa de alguém escreveu: \"Ilda\".\n\nLá em cima, a canção continua.",
       escolhas: [
@@ -175,6 +321,17 @@ export const farol: Adventure = {
     },
     "porao-diario": {
       titulo: "O diário de Ilda",
+      arte: [
+        "      ___________ ___________",
+        "     /           Y           \\",
+        "    /  \"Ele toca  |  O sino do \\",
+        "   /   toda vez   |  farol tem  \\",
+        "  /    que a luz  |  que         \\",
+        " /     falha.\"    |  responder.\" \\",
+        "/________________ | ______________\\",
+        "`-----------------'---------------'",
+        "            ~ ILDA ~",
+      ].join("\n"),
       texto:
         "As primeiras páginas falam do tempo, do óleo, dos navios que passaram. As últimas, não. A letra vai ficando torta, apressada.\n\n\"Ele toca toda vez que a luz falha. O sino do Santa Ifigênia. Chama. Eu sinto a água subindo dentro de mim quando ele chama.\"\n\n\"O sino do farol tem que responder. Foi o que meu pai disse um dia e eu achei que era história.\"\n\n\"Tentei. O badalo velho se partiu na primeira badalada e caiu pela janela, nas pedras. Agora ele chama mais alto. Vou trancar a porta. Não quero descer até o mar.\"",
       efeitos: [{ flag: "diario" }],
@@ -182,6 +339,17 @@ export const farol: Adventure = {
     },
     terreo: {
       titulo: "O térreo",
+      arte: [
+        "  ______________________________",
+        " |   _   |      ___      |  _   |",
+        " |  | |  |     /   \\     | | |  |",
+        " |  |_|  |    | x x |    | |_|  |",
+        " |_______|____|_____|____|______|",
+        " |   ___      ,      ,    ___   |",
+        " |  /___\\    (  mesa  )  |===|  |",
+        " |   | |      `------'    |  |  |",
+        " |___|_|_____ . . . ._____|__|__|",
+      ].join("\n"),
       texto:
         "Você cai para dentro de uma sala que já foi arrumada. A mesa está virada, uma xícara quebrada no chão, o fogão frio. A tranca de madeira atravessa a porta por dentro: foi a própria Ilda quem se fechou aqui.\n\nPegadas molhadas, de pés descalços, cruzam o chão e sobem a escada em espiral. Perto do fogão, folhas soltas de um caderno estão espalhadas, como se tivessem sido arrancadas com pressa.",
       escolhas: [
@@ -191,6 +359,17 @@ export const farol: Adventure = {
     },
     "terreo-folhas": {
       titulo: "Folhas soltas",
+      arte: [
+        "     ____        ____",
+        "    |~~~~|  __  |~~~~|      ____",
+        "    |~~~ | |~~| |~~  |     |~~~~|",
+        "    |~~~~| |~~| |~~~~|     | ~~ |",
+        "    |____| |__| |____|     |____|",
+        "       ____",
+        "      |~~~~|  \"não descer",
+        "      |~~  |   até o mar\"",
+        "      |____|",
+      ].join("\n"),
       texto:
         "São páginas de um diário, com a letra cada vez mais torta.\n\n\"Ele toca toda vez que a luz falha. O sino do Santa Ifigênia. Chama.\"\n\n\"O sino do farol tem que responder. Tentei. O badalo velho se partiu e caiu pela janela, nas pedras. Agora ele chama mais alto.\"\n\nA última folha só tem uma frase, escrita muitas vezes: \"não descer até o mar\".",
       efeitos: [{ flag: "diario" }],
@@ -198,6 +377,17 @@ export const farol: Adventure = {
     },
     escada: {
       titulo: "A escada em espiral",
+      arte: [
+        "          ___|___",
+        "         /   |   \\__",
+        "        /____|____\\ \\__",
+        "         \\   |   /\\    \\__",
+        "          \\__|__/  \\______\\",
+        "          /  |  \\    \\",
+        "         /___|___\\    \\  112",
+        "          \\  |  /\\     \\",
+        "           \\_|_/  \\_____\\",
+      ].join("\n"),
       texto:
         "São cento e doze degraus de ferro em volta de uma coluna de pedra. A cada volta o ar fica mais úmido, como se a névoa tivesse entrado na torre antes de você. A canção desce pela escada, e agora você ouve que ela não é só de uma voz: por baixo dela, vindo das paredes, das pedras, do mar, a badalada afogada acompanha cada nota.\n\nSua mão no corrimão está molhada, e não é de suor.",
       escolhas: [
@@ -207,6 +397,15 @@ export const farol: Adventure = {
     },
     "escada-chamou": {
       titulo: "Silêncio",
+      arte: [
+        "        \"  I L D A  ! \"",
+        "             .  .",
+        "           .      .",
+        "         .   ...    .",
+        "           .      .",
+        "             .  .",
+        "          (  silêncio  )",
+      ].join("\n"),
       texto:
         "\"Ilda!\" Sua voz sobe a escada e volta, pequena.\n\nA canção para. Por um instante, só existe o vento e o seu coração. Então ela recomeça, mais alta, mais perto da janela lá de cima, como se tivesse pressa.",
       efeitos: [{ flag: "chamou" }],
@@ -214,7 +413,18 @@ export const farol: Adventure = {
     },
     topo: {
       titulo: "A sala da lâmpada",
-      arte: ["      _____", "     /     \\", "    |       |", "    |       |", "    |_______|", "        |"].join("\n"),
+      efeitos: [{ conhece: "ilda" }],
+      arte: [
+        "            ___",
+        "          /_____\\",
+        "         | ||| ||  <- sino mudo",
+        "     ____|_______|____",
+        "    |    _________    |",
+        "    |   |  ( o )  |   |   o",
+        "    |   |  lâmpada|   |  /|\\",
+        "    |___|__apagada|___|  / \\",
+        "    |=================|  Ilda",
+      ].join("\n"),
       texto:
         "A sala no alto da torre é toda de vidro, e o vidro está cinza de névoa. A grande lâmpada no centro está apagada e seca, o espelho atrás dela refletindo só escuro. Pendurado numa trave, o sino do farol balança sem badalo, mudo.\n\nIlda está na janela aberta. Cabelos brancos colados no rosto, camisola encharcada, os pés descalços na borda. Ela canta de olhos abertos para o mar, e o mar responde: lá embaixo, a badalada do Santa Ifigênia sobe tão alta que faz o vidro vibrar.\n\nIlda dá um passo à frente.",
       escolhas: [
@@ -225,18 +435,50 @@ export const farol: Adventure = {
     },
     luta: {
       titulo: "O transe",
+      arte: [
+        "        \\  |  /",
+        "     --  \\ | /  --",
+        "          \\|/",
+        "     o  -- * --  o",
+        "    /|\\_  /|\\  _/|\\",
+        "     |  \\/ | \\/  |",
+        "    / \\   / \\   / \\",
+        "   ~~~~~ janela ~~~~~",
+      ].join("\n"),
       texto:
         "Você a segura pelos ombros e ela se vira com uma força que não cabe naquele corpo. Os olhos dela não veem você: veem através, até o fundo da baía. Unhas arranham seu braço. Ela se debate em direção à janela, e o mar lá embaixo parece mais perto do que devia.",
       escolhas: [{ texto: "Segurá-la longe da janela, custe o que custar", teste: { stat: "forca", cd: 12, sucesso: "acorda", falha: "luta-ferido", efeitosFalha: [{ dano: "1d6+1" }] } }],
     },
     "luta-ferido": {
       titulo: "O preço",
+      arte: [
+        "      ______________",
+        "     |  \\    |    / |",
+        "     |   \\   |   /  |",
+        "     |    \\  |  /   |   ///",
+        "     |_____\\_|_/____|  ///",
+        "     |   (vidro)    | ///",
+        "     |      o       |",
+        "     |     /|\\  ...sangue",
+        "     |_____/_\\______|",
+      ].join("\n"),
       texto:
         "Ela é mais forte do que você. Ilda gira o corpo e te joga contra a armação de ferro da janela; o vidro estala nas suas costas e o ar some dos seus pulmões. As unhas dela abrem três riscos quentes no seu braço, e o cheiro de sal se mistura com o de sangue.\n\nPor um instante, o mar inteiro parece puxar vocês dois para fora. Você crava os pés no chão, fecha os braços em volta dela e não solta. Não solta.\n\nE então, tão de repente quanto começou, o corpo dela amolece contra o seu.",
       escolhas: [{ texto: "Respirar e olhar para ela", ir: "acorda" }],
     },
     acorda: {
       titulo: "Ilda volta",
+      arte: [
+        "          _______",
+        "         /  ~~~  \\",
+        "        |  -   -  |",
+        "        |    .    |",
+        "        |   ___   |",
+        "         \\_______/",
+        "        ___/   \\___",
+        "       /   ILDA    \\",
+        "      |  (respira)  |",
+      ].join("\n"),
       texto:
         "Ilda pisca, como quem sobe de um mergulho fundo demais, e cai sentada no chão de ferro, tremendo. Ela olha para você como se você tivesse aparecido do nada.\n\n\"O sino do Santa Ifigênia\", ela sussurra. \"Ele chama quando a luz apaga. Eu tentei responder, mas o badalo se partiu e caiu nas pedras.\" Ela aponta o sino mudo na trave. Lá fora, a badalada continua.",
       escolhas: [
@@ -247,6 +489,17 @@ export const farol: Adventure = {
     },
     acesa: {
       titulo: "Luz",
+      arte: [
+        "   \\  \\  \\     |     /  /  /",
+        "    \\  \\  \\    |    /  /  /",
+        "  ---___  \\ .--+--. /  ___---",
+        "        ---|  ( * )  |---",
+        "  ---___  /'--+--' \\  ___---",
+        "    /  /  /    |    \\  \\  \\",
+        "   /  /  /     |     \\  \\  \\",
+        "          _____|_____",
+        "         |___________|",
+      ].join("\n"),
       texto:
         "O óleo da lanterna escorre para a lâmpada, o pavio pega, e o espelho multiplica a chama até ela virar um facho. A luz gira e corta a névoa como uma lâmina. Lá embaixo, no cais, alguém grita de alegria. Ilda cobre os olhos contra a claridade, e o chamado nela parece afrouxar.\n\nMas o sino afundado não para. Ele toca mais forte, mais rápido, quase com raiva, e onde o facho não alcança a névoa volta a se fechar, devagar, paciente.",
       escolhas: [
@@ -256,24 +509,66 @@ export const farol: Adventure = {
     },
     resposta: {
       titulo: "A resposta",
+      arte: [
+        "              __|__",
+        "            /       \\",
+        "           /  DONG!  \\",
+        "          /___________\\",
+        "                O",
+        "     )  )  )         (  (  (",
+        "  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+        "       .  * barcos *  .",
+        "   _/\\_     _/\\_     _/\\_",
+      ].join("\n"),
       texto:
         "O elo partido ainda encaixa. Você prende o badalo de bronze, segura a corda e puxa.\n\nO sino do farol toca, claro, seco, um som de terra firme, e ele atravessa a baía inteira. Lá embaixo, o sino do Santa Ifigênia responde uma vez, mais fraco, como quem reconhece uma voz antiga. E se cala.\n\nA névoa começa a se desfazer como fumaça soprada. Uma a uma, as luzes dos barcos aparecem no escuro, voltando para casa. Ilda, enfim livre do chamado, se encolhe no chão de ferro e chora baixinho. Pela primeira vez em duas noites, não é de medo.",
       fim: "vitoria",
     },
     parcial: {
       titulo: "Até a próxima noite",
+      arte: [
+        "         .-------.",
+        "        ( chá     )",
+        "         `-------'",
+        "        __|__  __|__",
+        "       ( Ilda)(Bento)",
+        "        |   |  |   |",
+        "  _______________________",
+        " ~ ~ ~  ... dong ... ~ ~ ~",
+        "  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+      ].join("\n"),
       texto:
         "Ilda está a salvo, enrolada num cobertor no cais, com uma caneca de chá entre as mãos e Bento ao lado dela. Os pescadores agradecem, apertam sua mão, oferecem peixe e cachaça.\n\nMas, por baixo do barulho das ondas, o sino do Santa Ifigênia continua tocando. A névoa não foi embora.\n\n\"O sino do farol tem que responder\", Ilda repete, olhando para a torre. Alguém vai precisar voltar lá.",
       fim: "parcial",
     },
     desistencia: {
       titulo: "A volta",
+      arte: [
+        "      /\\                  ~",
+        "     /  \\      ~",
+        "    |    |         ~",
+        "    |    |   escuro",
+        "    |____|",
+        "  ___________________",
+        "       o",
+        "      /|\\   ...",
+        "      / \\",
+      ].join("\n"),
       texto:
         "Você desce a trilha com a canção nas costas. No cais, Bento não pergunta nada; só olha a torre escura e balança a cabeça.\n\nNaquela noite ninguém sai para o mar. E a badalada afogada toca até o amanhecer, como se esperasse alguém.",
       fim: "derrota",
     },
     nevoa: {
       titulo: "A névoa",
+      arte: [
+        "  . . . . . . . . . . . . . . .",
+        " . . . . . . . . . . . . . . . .",
+        "  . . . . . . . . . . . . . . .",
+        " . . . . .   ~ dong ~  . . . . .",
+        "  . . . . . . . . . . . . . . .",
+        " . . . . . . . . . . . . . . . .",
+        "  . . . . . . . . . . . . . . .",
+      ].join("\n"),
       texto:
         "Os ferimentos pesam mais do que você aguenta. O mundo fica branco, molhado, distante, e a última coisa que você ouve é o sino, muito perto, quase dentro da sua cabeça.\n\nVocê acorda no cais, enrolado num cobertor, com Bento ao seu lado. Ele e outros pescadores subiram atrás de você quando viram que você não voltava. O farol continua apagado.",
       fim: "derrota",

@@ -1,6 +1,6 @@
 "use client";
 
-import { choose, itemInfo, startAdventure, visibleChoices, type Adventure, type AdventureChoice } from "@fellowship/core";
+import { choose, itemInfo, knownNpcs, startAdventure, visibleChoices, type Adventure, type AdventureChoice } from "@fellowship/core";
 import { Button, Icon, Popover } from "@fellowship/ui";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -167,6 +167,11 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                       {info.nome}
                     </Popover.Trigger>
                     <Popover.Popup side="bottom" title={info.nome}>
+                      {info.arte && (
+                        <pre className={styles.miniArt} aria-hidden="true">
+                          {info.arte}
+                        </pre>
+                      )}
                       <p className={styles.itemText}>{info.descricao ?? "Sem descrição."}</p>
                     </Popover.Popup>
                   </Popover.Root>
@@ -175,6 +180,29 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
             </span>
           )}
         </div>
+        {knownNpcs(a, state).length > 0 && (
+          <div className={`${styles.inventory} ${styles.npcs}`}>
+            <span className={styles.statusLabel}>Quem você conheceu</span>
+            <span className={styles.items}>
+              {knownNpcs(a, state).map((n) => (
+                <Popover.Root key={n.id}>
+                  <Popover.Trigger className={`${styles.itemCard} ${styles.npcCard}`} aria-label={`${n.nome}: ver ficha`}>
+                    <Icon name="users" size={14} />
+                    {n.nome}
+                  </Popover.Trigger>
+                  <Popover.Popup side="bottom" title={n.nome}>
+                    {n.arte && (
+                      <pre className={styles.miniArt} aria-hidden="true">
+                        {n.arte}
+                      </pre>
+                    )}
+                    <p className={styles.itemText}>{n.descricao}</p>
+                  </Popover.Popup>
+                </Popover.Root>
+              ))}
+            </span>
+          </div>
+        )}
       </div>
 
       <section className={styles.scene} key={`${state.cena}-${state.caminho.length}`} aria-live="polite">

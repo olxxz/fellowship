@@ -10,7 +10,7 @@ export interface AdventureStat {
 }
 
 /** `vida`: soma fixa (cura ou dano). `dano`: fórmula rolada nos dados e mostrada ao jogador (ex.: "1d4+1"). */
-export type AdventureEffect = { flag: string } | { item: string } | { tirarItem: string } | { vida: number } | { dano: string };
+export type AdventureEffect = { flag: string } | { item: string } | { tirarItem: string } | { vida: number } | { dano: string } | { conhece: string };
 
 /** Um dano rolado: a fórmula, os dados e quanto tirou. */
 export interface AdventureDamage {
@@ -66,6 +66,15 @@ export interface AdventureItem {
   nome: string;
   /** O que é, de onde veio, para que pode servir (sem entregar a solução). */
   descricao?: string;
+  /** Desenho em texto (ASCII), pequeno. */
+  arte?: string;
+}
+
+/** Personagem que o jogador encontra (aparece em "Quem você conheceu" depois do efeito { conhece }). */
+export interface AdventureNpc {
+  nome: string;
+  descricao: string;
+  arte?: string;
 }
 
 /** Quem o jogador é: pode ser "você" sem rosto (mais imersivo) ou alguém com nome e passado. */
@@ -95,6 +104,8 @@ export interface Adventure {
   /** Abertura antes da primeira cena: capa (ASCII), quem você é e o tom. */
   capa?: string;
   personagem?: AdventureCharacter;
+  /** Personagens da história (chave → ficha). */
+  personagens?: Record<string, AdventureNpc>;
   prologo?: string;
   cenas: Record<string, AdventureScene>;
 }
@@ -118,6 +129,7 @@ function apply(a: Adventure, s: AdventureState, effects: AdventureEffect[] = [],
     if ("flag" in e && !next.flags.includes(e.flag)) next.flags.push(e.flag);
     if ("item" in e && !next.itens.includes(e.item)) next.itens.push(e.item);
     if ("tirarItem" in e) next.itens = next.itens.filter((i) => i !== e.tirarItem);
+    if ("conhece" in e && !next.flags.includes(`conhece:${e.conhece}`)) next.flags.push(`conhece:${e.conhece}`);
     if ("vida" in e) next.vida = Math.min(a.vida, next.vida + e.vida);
     if ("dano" in e) {
       const r = ctx.rolar(e.dano);
@@ -207,6 +219,7 @@ export function validateAdventure(a: Adventure): string[] {
     });
     for (const e of [...(scene.efeitos ?? []), ...choices.flatMap((c) => [...(c.efeitos ?? []), ...(c.teste?.efeitosFalha ?? [])])]) {
       if ("item" in e && !(e.item in a.itens)) errors.push(`"${id}": o item "${e.item}" não tem nome em "itens".`);
+      if ("conhece" in e && !a.personagens?.[e.conhece]) errors.push(`"${id}": o personagem "${e.conhece}" não existe em "personagens".`);
       if ("dano" in e) {
         try {
           rollDice(e.dano);
@@ -237,4 +250,9 @@ export function validateAdventure(a: Adventure): string[] {
 export function itemInfo(a: Adventure, key: string): AdventureItem {
   const it = a.itens[key];
   return typeof it === "string" ? { nome: it } : (it ?? { nome: key });
+}
+
+/** Personagens que o jogador já conheceu, na ordem em que apareceram. */
+export function knownNpcs(a: Adventure, s: AdventureState): Array<AdventureNpc & { id: string }> {
+  return s.flags.filter((f) => f.startsWith("conhece:")).map((f) => f.slice(8)).filter((id) => a.personagens?.[id]).map((id) => ({ id, ...a.personagens![id]! }));
 }

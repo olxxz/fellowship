@@ -481,3 +481,29 @@
   border-radius: var(--radius-md)
   background: color-mix(in srgb, var(--mesa-text) 6%, transparent)
   @include text-body
+
+.npcCard
+  border-color: var(--border)
+  background: var(--bg-raised)
+  color: var(--text)
+
+.miniArt
+  margin: 0 0 var(--space-2)
+  color: var(--mesa-text)
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace
+  font-size: 12px
+  line-height: 1.2
+  white-space: pre
+
+// Itens e personagens ocupam cada um sua linha no painel.
+.status
+  grid-template-areas: "life attrs" "items items" "npcs npcs"
+
+.npcs
+  grid-area: npcs
+  @include mobile
+    grid-area: auto
+
+.status
+  @include mobile
+    grid-template-areas: "life" "attrs" "items" "npcs"
