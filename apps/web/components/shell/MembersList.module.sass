@@ -95,13 +95,19 @@
     -webkit-user-select: none
     -webkit-touch-callout: none
 
-// Cartão de perfil no menu de contexto (celular): sem o recuo do menu, o banner encosta nas bordas.
-.profileMenu
-  width: min(320px, calc(100vw - 32px))
+// Cartão de perfil no menu de contexto (celular): o menu some (sem fundo, borda nem sombra) e só o cartão aparece.
+.profileMenu.profileMenu
+  width: auto
   padding: 0
-  overflow: hidden
+  border: none
+  background: transparent
+  box-shadow: none
+  overflow: visible
+  > article
+    width: min(300px, calc(100vw - 32px))
 
 .profileMenuButton
   justify-content: center
+  width: 100%
   border: 1px solid var(--border)
   background: var(--bg-raised)
