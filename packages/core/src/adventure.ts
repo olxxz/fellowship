@@ -55,6 +55,8 @@ export interface AdventureScene {
   imagem?: string;
   /** Desenho em texto (ASCII), mostrado em fonte monoespaçada. Fica a critério de quem escreve. */
   arte?: string;
+  /** Segunda camada da arte, do mesmo tamanho: "1" pinta o caractere na cor forte (contornos), "0" na suave. */
+  arteCamadas?: string;
   /** Efeitos ao entrar na cena. */
   efeitos?: AdventureEffect[];
   escolhas?: AdventureChoice[];
@@ -68,6 +70,7 @@ export interface AdventureItem {
   descricao?: string;
   /** Desenho em texto (ASCII), pequeno. */
   arte?: string;
+  arteCamadas?: string;
   /** Ilustração (endereço); tem preferência sobre a arte em texto. */
   imagem?: string;
 }
@@ -77,6 +80,7 @@ export interface AdventureNpc {
   nome: string;
   descricao: string;
   arte?: string;
+  arteCamadas?: string;
   imagem?: string;
 }
 
@@ -106,6 +110,7 @@ export interface Adventure {
   itens: Record<string, string | AdventureItem>;
   /** Abertura antes da primeira cena: capa (ASCII), quem você é e o tom. */
   capa?: string;
+  capaCamadas?: string;
   /** Ilustração da abertura; tem preferência sobre a capa em texto. */
   capaImagem?: string;
   personagem?: AdventureCharacter;

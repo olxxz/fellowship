@@ -559,3 +559,29 @@
     :global(:root:not([data-theme])) &
       filter: none
       mix-blend-mode: multiply
+
+// Arte em texto de duas camadas: contorno na cor forte, sombra na suave.
+.ascii
+  width: fit-content
+  max-width: 100%
+  margin: 0 auto
+  padding: var(--space-2)
+  overflow: hidden
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace
+  line-height: 1.15
+  white-space: pre
+  color: var(--art-soft)
+  --art-soft: color-mix(in srgb, var(--mesa-text) 68%, transparent)
+  --art-strong: var(--mesa-text)
+  b
+    font-weight: 400
+    color: var(--art-strong)
+
+.ascii_scene
+  font-size: min(7px, calc((100cqw - 2 * var(--space-2)) / (var(--cols) * 0.61)))
+
+.ascii_cover
+  font-size: min(8px, calc((100cqw - 2 * var(--space-2)) / (var(--cols) * 0.61)))
+
+.ascii_mini
+  font-size: 6px

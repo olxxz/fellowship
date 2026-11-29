@@ -7,14 +7,13 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/DiceStage";
 import { adventuresVersion, loadSave, storeSave, subscribeAdventures, type AdventureSave } from "@/lib/adventures/progress";
 import styles from "./Adventure.module.sass";
+import { AsciiArt } from "./AsciiArt";
 
 /** d20 do navegador (aventura solo: não há com quem trapacear, então não precisa do servidor). */
 function rollD20() {
   return 1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 20);
 }
 
-/** Largura da arte em colunas: a letra encolhe para ela caber inteira na largura disponível. */
-const artCols = (art: string) => Math.max(20, ...art.split("\n").map((l) => l.length));
 
 /** Endereço de imagem da aventura: arquivos de public/ ganham o prefixo do site estático. */
 const asset = (src: string) => (src.startsWith("/") ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${src}` : src);
@@ -98,13 +97,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
         {a.capaImagem ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className={styles.coverImage} src={asset(a.capaImagem)} alt="" />
-        ) : a.capa && (
-          <div className={styles.artFit}>
-            <pre className={styles.cover} aria-hidden="true" style={{ ["--cols" as string]: artCols(a.capa) }}>
-              {a.capa}
-            </pre>
-          </div>
-        )}
+        ) : a.capa && <AsciiArt art={a.capa} layers={a.capaCamadas} size="cover" />}
         <h1 className={styles.introTitle}>{a.titulo}</h1>
         <p className={styles.introMeta}>
           {a.genero} · solo · ~{a.duracao} min · {a.autor}
@@ -181,11 +174,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                       {info.imagem ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img className={styles.popImage} src={asset(info.imagem)} alt="" />
-                      ) : info.arte && (
-                        <pre className={styles.miniArt} aria-hidden="true">
-                          {info.arte}
-                        </pre>
-                      )}
+                      ) : info.arte && <AsciiArt art={info.arte} layers={info.arteCamadas} size="mini" />}
                       <p className={styles.itemText}>{info.descricao ?? "Sem descrição."}</p>
                     </Popover.Popup>
                   </Popover.Root>
@@ -208,11 +197,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                     {n.imagem ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className={styles.popImage} src={asset(n.imagem)} alt="" />
-                    ) : n.arte && (
-                      <pre className={styles.miniArt} aria-hidden="true">
-                        {n.arte}
-                      </pre>
-                    )}
+                    ) : n.arte && <AsciiArt art={n.arte} layers={n.arteCamadas} size="mini" />}
                     <p className={styles.itemText}>{n.descricao}</p>
                   </Popover.Popup>
                 </Popover.Root>
@@ -228,13 +213,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
           // eslint-disable-next-line @next/next/no-img-element
           <img className={styles.sceneImage} src={asset(scene.imagem)} alt="" />
         )}
-        {!scene.imagem && scene.arte && (
-          <div className={styles.artFit}>
-            <pre className={styles.art} aria-hidden="true" style={{ ["--cols" as string]: artCols(scene.arte) }}>
-              {scene.arte}
-            </pre>
-          </div>
-        )}
+        {!scene.imagem && scene.arte && <AsciiArt art={scene.arte} layers={scene.arteCamadas} />}
         {check && (
           <p className={styles.check}>
             Teste de {statName(check.stat)}: <strong className={check.ok ? styles.ok : styles.fail}>{check.total}</strong>
