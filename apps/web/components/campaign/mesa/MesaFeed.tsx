@@ -89,7 +89,6 @@ export function MesaFeed({
             <span className={styles.feedBody}>
               <span className={styles.feedName}>
                 {w.name}
-                {m.scope === "outgame" && <span className={styles.feedTag}>fora do jogo</span>}
               </span>
               <span className={styles.feedText}>{t}</span>
             </span>
