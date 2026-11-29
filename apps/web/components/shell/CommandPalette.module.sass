@@ -1,0 +1,124 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.backdrop
+  position: fixed
+  inset: 0
+  z-index: 80
+  background: rgb(0 0 0 / 0.45)
+  transition: opacity 120ms ease-out
+  &[data-starting-style], &[data-ending-style]
+    opacity: 0
+
+.popup
+  position: fixed
+  z-index: 81
+  top: max(10vh, calc(env(safe-area-inset-top) + 16px))
+  left: 50%
+  transform: translateX(-50%)
+  width: min(560px, calc(100vw - 32px))
+  max-height: min(70vh, 560px)
+  display: flex
+  flex-direction: column
+  overflow: hidden
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-content)
+  box-shadow: var(--shadow-popover)
+  transition: opacity 120ms ease-out
+  &[data-starting-style], &[data-ending-style]
+    opacity: 0
+  @include reduced-motion
+    transition: none
+
+.search
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  padding: var(--space-3) var(--space-4)
+  border-bottom: 1px solid var(--border)
+  color: var(--text-muted)
+
+.input
+  flex: 1
+  min-width: 0
+  border: none
+  background: transparent
+  color: var(--text)
+  font: inherit
+  font-size: 16px
+  outline: none
+
+.kbd
+  display: inline-block
+  padding: 1px 6px
+  border: 1px solid var(--border)
+  border-bottom-width: 2px
+  border-radius: var(--radius-sm)
+  background: var(--bg-raised)
+  @include text-caption
+  font-family: inherit
+  color: var(--text-muted)
+  white-space: nowrap
+
+.list
+  overflow-y: auto
+  padding: var(--space-1)
+
+.group
+  margin: var(--space-2) var(--space-3) var(--space-1)
+  @include text-overline
+  text-transform: uppercase
+  color: var(--text-muted)
+
+.item
+  @include reset-interactive
+  display: flex
+  align-items: center
+  gap: var(--space-3)
+  width: 100%
+  min-height: 40px
+  padding: 0 var(--space-3)
+  border-radius: var(--radius-md)
+  color: var(--text)
+  text-align: left
+  &[aria-selected="true"]
+    background: var(--bg-raised)
+
+.label
+  flex: 1
+  min-width: 0
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+  @include text-body
+
+.hint
+  flex: none
+  max-width: 45%
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+  @include text-caption
+  color: var(--text-muted)
+
+.empty
+  padding: var(--space-4)
+  text-align: center
+  @include text-body-sm
+  color: var(--text-muted)
+
+.shortcuts
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0
+
+.shortcut
+  display: grid
+  grid-template-columns: 130px 1fr
+  align-items: baseline
+  gap: var(--space-3)
+  dd
+    margin: 0
+    @include text-body-sm

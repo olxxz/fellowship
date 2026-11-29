@@ -589,3 +589,16 @@
 // Uma camada só: tudo na cor forte.
 .asciiMono
   color: var(--art-strong)
+
+// Número da opção (atalho 1–9), só onde há teclado.
+.choiceKey
+  display: none
+  margin-right: var(--space-2)
+  padding: 0 5px
+  border: 1px solid var(--border)
+  border-radius: var(--radius-sm)
+  @include text-caption
+  color: var(--text-muted)
+  font-family: inherit
+  @media (hover: hover) and (pointer: fine)
+    display: inline-block

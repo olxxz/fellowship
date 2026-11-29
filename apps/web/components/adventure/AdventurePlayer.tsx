@@ -8,6 +8,7 @@ import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/Dice
 import { adventuresVersion, loadSave, storeSave, subscribeAdventures, type AdventureSave } from "@/lib/adventures/progress";
 import styles from "./Adventure.module.sass";
 import { AsciiArt } from "./AsciiArt";
+import { useHotkey } from "@/lib/hotkeys";
 
 /** d20 do navegador (aventura solo: não há com quem trapacear, então não precisa do servidor). */
 function rollD20() {
@@ -88,6 +89,12 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
       setRolling(false);
     })();
   }
+
+  // 1–9 escolhem a opção da cena; Enter começa na abertura.
+  useHotkey(["1", "2", "3", "4", "5", "6", "7", "8", "9"], (e) => {
+    const c = choices[Number(e.key) - 1];
+    if (c && !scene.fim && !rolling) pick(c);
+  });
 
   // Abertura: aparece antes da primeira cena de quem ainda não começou esta aventura.
   const showIntro = !stored && !introDone;
@@ -261,7 +268,10 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
           )}
           {choices.map((c, i) => (
             <button key={i} type="button" className={styles.choice} disabled={!!rolling} onClick={() => pick(c)}>
-              <span>{c.texto}</span>
+              <span>
+                <kbd className={styles.choiceKey} aria-hidden="true">{i + 1}</kbd>
+                {c.texto}
+              </span>
               {c.teste && (
                 <span className={styles.choiceHint}>
                   <Icon name="dice" size={14} /> {statName(c.teste.stat)} · CD {c.teste.cd}

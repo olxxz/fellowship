@@ -3,6 +3,7 @@ import { AccountPanel } from "@/components/account/AccountPanel";
 import { AccountRail } from "@/components/account/AccountRail";
 import { toRailSpaces } from "@/components/account/railSpaces";
 import { AppShell } from "@/components/shell/AppShell";
+import { CommandPalette } from "@/components/shell/CommandPalette";
 import { getMySpaces, getSpaceUnread, requireAccount } from "@/lib/app/queries";
 import { appHomeHref, createSpaceHref } from "@/lib/routes";
 
@@ -17,6 +18,7 @@ export default async function AppLayout({ children, sidebar }: { children: React
   return (
     <AppShell rail={<AccountRail homeHref={appHomeHref} createHref={createSpaceHref} spaces={toRailSpaces(spaces)} initial={spaceUnread} />} sidebar={sidebar} panel={<AccountPanel profile={profile} />}>
       {children}
+      <CommandPalette />
     </AppShell>
   );
 }

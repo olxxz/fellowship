@@ -44,7 +44,7 @@ function ChannelRowBase({ icon, name, active, unread, meta, metaTone = "faint", 
   return (
     <div className={cx(styles.row, active && styles.active, unread && !active && styles.unread)}>
       {href ? (
-        <LinkAs className={styles.main} href={href} aria-current={active ? "page" : undefined} onClick={onClick}>
+        <LinkAs className={styles.main} href={href} aria-current={active ? "page" : undefined} onClick={onClick} data-row-link="">
           {content}
         </LinkAs>
       ) : (

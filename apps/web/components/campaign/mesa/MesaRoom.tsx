@@ -22,6 +22,7 @@ import { DiceStage, type DiceStageHandle } from "./DiceStage";
 import { MesaCards, type MesaSeat, type SeatPresence } from "./MesaCards";
 import styles from "./Mesa.module.sass";
 import { useMesaFeed } from "./useMesaFeed";
+import { useHotkey } from "@/lib/hotkeys";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
 
@@ -68,6 +69,7 @@ export function MesaRoom(props: {
   const [chatTab, setChatTab] = useState<string>("ingame");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [diceOpen, setDiceOpen] = useState(false);
   const mesaRef = useRef<HTMLDivElement>(null);
   const dice = useRef<DiceStageHandle>(null);
   const [leaving, startLeaving] = useTransition();
@@ -151,6 +153,11 @@ export function MesaRoom(props: {
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) toast.error(data.error ?? "Não foi possível rolar.");
   }
+
+  // Atalhos da Mesa: D dados, F ficha, C chat.
+  useHotkey("d", () => props.canPlay && ingame && setDiceOpen(true));
+  useHotkey("f", () => openSheet());
+  useHotkey("c", () => setChatOpen(!chatOpen));
 
   function openSheet() {
     if (window.matchMedia("(max-width: 767px)").matches) setMobileTab("ficha");
@@ -319,7 +326,7 @@ export function MesaRoom(props: {
             </>
           ) : null}
           {props.canPlay && ingame && (
-            <Popover.Root>
+            <Popover.Root open={diceOpen} onOpenChange={setDiceOpen}>
               <Popover.Trigger render={<Button variant="mesa" icon="dice">Rolar dados</Button>} />
               <Popover.Popup title="Bandeja de dados">
                 <DiceTray master={isMaster} note={isMaster ? "O servidor sorteia; todos veem os dados caírem na mesa." : myCharacter ? `Rola como ${myCharacter.name}.` : null} onRoll={(f, hidden) => void postRoll(f, hidden)} />
