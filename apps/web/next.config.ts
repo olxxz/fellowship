@@ -17,6 +17,8 @@ const config: NextConfig = {
   pageExtensions: staticExport ? ["tsx"] : ["tsx", "ts"],
   env: {
     NEXT_PUBLIC_SITE_URL: siteUrl,
+    // Prefixo dos arquivos de public/ no export estático (GitHub Pages serve o site numa subpasta).
+    NEXT_PUBLIC_BASE_PATH: (staticExport && basePath) || "",
     // A voz só aparece quando há servidor para gerar o token e o endereço do LiveKit está configurado.
     NEXT_PUBLIC_VOICE_ENABLED: !staticExport && process.env.NEXT_PUBLIC_LIVEKIT_URL ? "1" : "",
     // Login e dados reais: precisa de servidor e das chaves públicas do Supabase.

@@ -16,6 +16,9 @@ function rollD20() {
 /** Largura da arte em colunas: a letra encolhe para ela caber inteira na largura disponível. */
 const artCols = (art: string) => Math.max(20, ...art.split("\n").map((l) => l.length));
 
+/** Endereço de imagem da aventura: arquivos de public/ ganham o prefixo do site estático. */
+const asset = (src: string) => (src.startsWith("/") ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${src}` : src);
+
 const ENDING = {
   vitoria: { title: "Vitória", text: "Você chegou ao melhor final." },
   parcial: { title: "Fim, por enquanto", text: "Há um final melhor. Que tal tentar outro caminho?" },
@@ -94,7 +97,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
       <section className={styles.intro}>
         {a.capaImagem ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className={styles.coverImage} src={a.capaImagem} alt="" />
+          <img className={styles.coverImage} src={asset(a.capaImagem)} alt="" />
         ) : a.capa && (
           <div className={styles.artFit}>
             <pre className={styles.cover} aria-hidden="true" style={{ ["--cols" as string]: artCols(a.capa) }}>
@@ -177,7 +180,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                     <Popover.Popup side="bottom" title={info.nome}>
                       {info.imagem ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img className={styles.popImage} src={info.imagem} alt="" />
+                        <img className={styles.popImage} src={asset(info.imagem)} alt="" />
                       ) : info.arte && (
                         <pre className={styles.miniArt} aria-hidden="true">
                           {info.arte}
@@ -204,7 +207,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                   <Popover.Popup side="bottom" title={n.nome}>
                     {n.imagem ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img className={styles.popImage} src={n.imagem} alt="" />
+                      <img className={styles.popImage} src={asset(n.imagem)} alt="" />
                     ) : n.arte && (
                       <pre className={styles.miniArt} aria-hidden="true">
                         {n.arte}
@@ -223,7 +226,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
         <h2 className={styles.sceneTitle}>{scene.titulo}</h2>
         {scene.imagem && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className={styles.sceneImage} src={scene.imagem} alt="" />
+          <img className={styles.sceneImage} src={asset(scene.imagem)} alt="" />
         )}
         {!scene.imagem && scene.arte && (
           <div className={styles.artFit}>

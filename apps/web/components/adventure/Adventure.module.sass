@@ -540,10 +540,10 @@
   border-radius: var(--radius-md)
   mix-blend-mode: multiply
 
-// Tema escuro (padrão): a gravura invertida vira traço claro sobre o escuro, levemente sépia.
+// Tema escuro (padrão): a gravura aparece como impressão em papel envelhecido (sem inverter: luz continua luz).
 .coverImage, .sceneImage, .popImage
-  filter: invert(1) sepia(0.3) saturate(0.8) brightness(0.92)
-  mix-blend-mode: screen
+  filter: sepia(0.25) brightness(0.86) contrast(1.05)
+  mix-blend-mode: normal
   :global([data-theme="light"]) &
     filter: none
     mix-blend-mode: multiply
