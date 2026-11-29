@@ -1,4 +1,5 @@
 import { Permission } from "@fellowship/core";
+import type { MapToken } from "@fellowship/db";
 import type { Metadata } from "next";
 import { MesaRoom } from "@/components/campaign/mesa/MesaRoom";
 import { loadCampaign } from "@/lib/app/campaign-context";
@@ -24,7 +25,12 @@ export default async function MesaPage({ params }: { params: Params }) {
     const reactions = await getReactions(c.supabase, "message_reactions", messages.map((m) => m.id));
     return { channel, messages, reactions, canSend: (perms & Permission.SEND_MESSAGES) !== 0, canManage: (perms & Permission.MANAGE_MESSAGES) !== 0 };
   };
-  const [ingame, outgame, stickers] = await Promise.all([chat(texts[0]), chat(texts[1]), getStickers(c.supabase, space)]);
+  const [ingame, outgame, stickers, tokens] = await Promise.all([
+    chat(texts[0]),
+    chat(texts[1]),
+    getStickers(c.supabase, space),
+    c.supabase.from("map_tokens").select("id, campaign_id, character_id, label, color, x, y").eq("campaign_id", campaign),
+  ]);
   const rollAs = c.characters.filter((ch) => c.isMaster || ch.owner_id === c.profile.id).map((ch) => ({ id: ch.id, name: ch.name }));
   return (
     <MesaRoom
@@ -43,6 +49,7 @@ export default async function MesaPage({ params }: { params: Params }) {
       stickers={stickers}
       rollAs={rollAs}
       model={c.model}
+      mapTokens={(tokens.data ?? []) as MapToken[]}
     />
   );
 }

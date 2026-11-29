@@ -1,0 +1,81 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.map
+  position: relative
+  container-type: inline-size
+  width: 100%
+  border: 1px solid var(--border)
+  border-radius: var(--radius-lg)
+  overflow: hidden
+  background: var(--bg-raised)
+  touch-action: none
+  user-select: none
+  -webkit-user-select: none
+
+.image
+  display: block
+  width: 100%
+  height: auto
+  pointer-events: none
+
+// Grade quadrada: N colunas sobre a largura do mapa (o tamanho da célula vem da largura do contêiner).
+.grid
+  position: absolute
+  inset: 0
+  pointer-events: none
+  background-image: linear-gradient(to right, rgb(0 0 0 / 0.28) 1px, transparent 1px), linear-gradient(to bottom, rgb(0 0 0 / 0.28) 1px, transparent 1px)
+  background-size: calc(100cqw / var(--grid)) calc(100cqw / var(--grid))
+
+.token
+  @include reset-interactive
+  position: absolute
+  width: clamp(26px, calc(100cqw / max(var(--grid), 12) * 0.85), 64px)
+  aspect-ratio: 1
+  transform: translate(-50%, -50%)
+  display: grid
+  place-items: center
+  border: 3px solid var(--token-color)
+  border-radius: 50%
+  background-color: color-mix(in srgb, var(--token-color) 35%, var(--bg-content))
+  background-size: cover
+  background-position: center
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35)
+  transition: left 180ms ease-out, top 180ms ease-out, box-shadow 120ms ease-out
+  &:focus-visible
+    @include focus-ring
+  @include reduced-motion
+    transition: none
+
+.movable
+  cursor: grab
+
+.dragging
+  cursor: grabbing
+  transition: none
+  z-index: 2
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45)
+
+.mine
+  outline: 2px solid var(--bg-content)
+  outline-offset: 1px
+
+.initial
+  font-family: var(--font-display)
+  font-weight: 700
+  font-size: clamp(11px, 2.2cqw, 20px)
+  color: var(--text)
+
+.label
+  position: absolute
+  top: calc(100% + 2px)
+  left: 50%
+  transform: translateX(-50%)
+  padding: 0 4px
+  border-radius: var(--radius-sm)
+  background: color-mix(in srgb, var(--bg-content) 85%, transparent)
+  @include text-caption
+  font-size: 11px
+  white-space: nowrap
+  color: var(--text)
+  pointer-events: none

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, IconButton, Popover, Sheet, Tabs, cx, playerColorStyle, toast } from "@fellowship/ui";
-import type { Campaign, CampaignMember, CampaignSession, Channel, Character, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
+import type { Campaign, CampaignMember, CampaignSession, Channel, Character, MapToken, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -11,7 +11,7 @@ import { DiceTray } from "@/components/mesa/DiceTray";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { CharacterSheet } from "@/components/sheet/CharacterSheet";
 import type { SheetModel } from "@/lib/sheets/template";
-import { endSessionAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
+import { addCharacterTokensAction, addMapTokenAction, endSessionAction, removeMapTokenAction, setMapAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
 import type { ChatAuthor, ChatMsg } from "@/lib/chat/source";
 import { useVoice } from "@/lib/livekit/VoiceProvider";
 import { useFlag } from "@/lib/prefs";
@@ -22,6 +22,7 @@ import { DiceStage, type DiceStageHandle } from "./DiceStage";
 import { MesaCards, type MesaSeat, type SeatPresence } from "./MesaCards";
 import styles from "./Mesa.module.sass";
 import { useMesaFeed } from "./useMesaFeed";
+import { MesaMap } from "./MesaMap";
 import { useHotkey } from "@/lib/hotkeys";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
@@ -59,6 +60,7 @@ export function MesaRoom(props: {
   stickers: Sticker[];
   rollAs: Array<{ id: string; name: string }>;
   model: SheetModel;
+  mapTokens: MapToken[];
 }) {
   const { spaceId, campaign, session, me, isMaster, members, profiles, characters, ingame, outgame, voiceChannel, model } = props;
   const voice = useVoice();
@@ -258,13 +260,17 @@ export function MesaRoom(props: {
               )}
               <span className={styles.sceneName}>{campaign.scene_name ?? campaign.name}</span>
             </div>
-            {isMaster && <MasterTools spaceId={spaceId} campaign={campaign} session={session} meId={me.id} onHiddenRoll={() => void postRoll("1d20", true, "Rolagem oculta")} />}
+            {isMaster && <MasterTools spaceId={spaceId} campaign={campaign} session={session} meId={me.id} tokens={props.mapTokens} onHiddenRoll={() => void postRoll("1d20", true, "Rolagem oculta")} />}
           </div>
 
+          {campaign.map_on && campaign.map_url && (
+            <MesaMap campaignId={campaign.id} url={campaign.map_url} grid={campaign.map_grid} initialTokens={props.mapTokens} characters={characters} meId={me.id} isMaster={isMaster} />
+          )}
+          {/* Com o mapa no palco, os cards ficam só com os retratos (menores). */}
           {live ? (
-            <MesaLiveCards room={voice.room!} seats={seats} portraits={portraits} meId={me.id} />
+            <MesaLiveCards room={voice.room!} seats={seats} portraits={portraits || (campaign.map_on && !!campaign.map_url)} meId={me.id} />
           ) : (
-            <MesaCards seats={seats} presence={presence} portraits={portraits} meId={me.id} />
+            <MesaCards seats={seats} presence={presence} portraits={portraits || (campaign.map_on && !!campaign.map_url)} meId={me.id} />
           )}
 
           {voice.enabled && voiceChannel && (
@@ -353,7 +359,7 @@ export function MesaRoom(props: {
 }
 
 /** Ferramentas do mestre na barra da cena: sessão, cena (nome e imagem de fundo) e rolagem oculta. */
-function MasterTools({ spaceId, campaign, session, meId, onHiddenRoll }: { spaceId: string; campaign: Campaign; session: CampaignSession | null; meId: string; onHiddenRoll: () => void }) {
+function MasterTools({ spaceId, campaign, session, meId, tokens, onHiddenRoll }: { spaceId: string; campaign: Campaign; session: CampaignSession | null; meId: string; tokens: MapToken[]; onHiddenRoll: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [sceneName, setSceneName] = useState(campaign.scene_name ?? "");
@@ -436,8 +442,91 @@ function MasterTools({ spaceId, campaign, session, meId, onHiddenRoll }: { space
           </form>
         </Popover.Popup>
       </Popover.Root>
+      <MapTools spaceId={spaceId} campaign={campaign} meId={meId} tokens={tokens} />
       <Button onClick={onHiddenRoll}>Rolagem oculta</Button>
     </div>
+  );
+}
+
+/** Mapa (mestre): imagem, grade, mostrar no palco e as fichas. */
+function MapTools({ spaceId, campaign, meId, tokens }: { spaceId: string; campaign: Campaign; meId: string; tokens: MapToken[] }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [url, setUrl] = useState(campaign.map_url ?? "");
+  const [grid, setGrid] = useState<string>(campaign.map_grid ? String(campaign.map_grid) : "");
+  const [on, setOn] = useState(campaign.map_on);
+  const [label, setLabel] = useState("");
+  const run = (fn: () => Promise<{ error?: string }>, ok: string) =>
+    start(async () => {
+      const r = await fn();
+      if (r.error) return void toast.error(r.error);
+      toast.success(ok);
+      router.refresh();
+    });
+  return (
+    <Popover.Root>
+      <Popover.Trigger render={<Button icon="grid">Mapa</Button>} />
+      <Popover.Popup title="Mapa da Mesa">
+        <div className={styles.sceneForm}>
+          <ImageUploadField
+            label="Imagem do mapa"
+            name="map"
+            value={url}
+            onChange={setUrl}
+            shape="scene"
+            bucket="cenarios"
+            folder={`${spaceId}/personagens/${meId}`}
+            help="Planta, mapa da região ou de uma sala."
+            // eslint-disable-next-line @next/next/no-img-element
+            preview={(u) => (u ? <img src={u} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: "var(--radius-md)" }} /> : null)}
+          />
+          <label className={styles.mapRow}>
+            Grade
+            <select className={styles.sceneInput} value={grid} onChange={(e) => setGrid(e.target.value)}>
+              <option value="">Sem grade</option>
+              {[8, 12, 16, 20, 24, 32].map((n) => (
+                <option key={n} value={n}>
+                  {n} colunas
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.mapRow}>
+            <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> Mostrar o mapa no palco
+          </label>
+          <Button variant="primary" loading={pending} loadingLabel="Salvando…" onClick={() => run(() => setMapAction(spaceId, campaign.id, url, grid ? Number(grid) : null, on), "Mapa salvo")}>
+            Salvar mapa
+          </Button>
+          <hr className={styles.mapSep} />
+          <Button icon="users" disabled={pending} onClick={() => run(() => addCharacterTokensAction(spaceId, campaign.id), "Fichas dos personagens no mapa")}>
+            Pôr as fichas dos personagens
+          </Button>
+          <form
+            className={styles.mapRow}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!label.trim()) return;
+              run(() => addMapTokenAction(spaceId, campaign.id, label, "#8a1a1a"), `${label} no mapa`);
+              setLabel("");
+            }}
+          >
+            <input className={styles.sceneInput} value={label} maxLength={40} placeholder="Ficha avulsa (ex.: Lobo)" aria-label="Nome da ficha avulsa" onChange={(e) => setLabel(e.target.value)} />
+            <IconButton type="submit" icon="plus" label="Pôr ficha" />
+          </form>
+          {tokens.length > 0 && (
+            <ul className={styles.tokenList}>
+              {tokens.map((t) => (
+                <li key={t.id}>
+                  <span className={styles.tokenDot} style={{ background: t.color }} />
+                  {t.label}
+                  <IconButton icon="close" variant="ghost" label={`Tirar ${t.label} do mapa`} disabled={pending} onClick={() => run(() => removeMapTokenAction(spaceId, t.id), `${t.label} saiu do mapa`)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Popover.Popup>
+    </Popover.Root>
   );
 }
 

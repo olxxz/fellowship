@@ -135,6 +135,21 @@ export interface Campaign {
   /** Cena atual da Mesa: nome e imagem de fundo. */
   scene_name: string | null;
   scene_url: string | null;
+  /** Mapa da Mesa: imagem, colunas da grade (null = sem grade) e se aparece no palco. */
+  map_url: string | null;
+  map_grid: number | null;
+  map_on: boolean;
+}
+
+/** Ficha no mapa da Mesa; posição relativa ao mapa (0 a 1). */
+export interface MapToken {
+  id: string;
+  campaign_id: string;
+  character_id: string | null;
+  label: string;
+  color: string;
+  x: number;
+  y: number;
 }
 
 export interface CampaignSession {
