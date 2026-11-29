@@ -2,7 +2,9 @@
 
 import { detectGrid } from "@fellowship/core";
 import type { MapFloor, MapScene, MapToken, TokenPreset } from "@fellowship/db";
-import { Button, ColorPicker, Icon, IconButton, Modal, cx, toast, type IconName } from "@fellowship/ui";
+import { Button, ColorPicker, Icon, IconButton, Modal, Popover, cx, toast, type IconName } from "@fellowship/ui";
+import { TOKEN_SYMBOL_GROUPS } from "@/lib/symbols";
+import { TokenFace } from "./TokenFace";
 import { useEffect, useRef, useState } from "react";
 import { prepareImage, prepareMapImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
 import type { GridSpec } from "./MapBoard";
@@ -104,7 +106,7 @@ export function ScenesPanel({ api, campaignId, viewId, setViewId, folder }: { ap
                   Apagar?
                 </Button>
               ) : (
-                <IconButton icon="trash" variant="ghost" label={`Apagar a cena ${s.name}`} onClick={() => setConfirm(s.id)} />
+                <IconButton icon="trash" variant="danger" label={`Apagar a cena ${s.name}`} onClick={() => setConfirm(s.id)} />
               )}
             </li>
           );
@@ -232,7 +234,7 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
       <input className={styles.input} value={name} maxLength={60} aria-label="Nome da cena" onChange={(e) => setName(e.target.value)} />
       <div className={styles.row}>
         <ImagePick label={url ? "Trocar imagem" : "Pôr imagem"} folder={folder} kind="map" onDone={setUrl} />
-        {url && <IconButton icon="trash" variant="ghost" label="Tirar a imagem" onClick={() => setUrl(null)} />}
+        {url && <IconButton icon="trash" variant="danger" label="Tirar a imagem" onClick={() => setUrl(null)} />}
       </div>
       {!url && (
         <div className={styles.field}>
@@ -257,7 +259,7 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
       )}
       <div className={styles.sep} />
       <label className={styles.check}>
-        <input type="checkbox" checked={!!g.cell} onChange={(e) => setG({ ...g, cell: e.target.checked ? 1 / 20 : null })} /> Usar grade (as fichas encaixam nos quadrados)
+        <input type="checkbox" role="switch" checked={!!g.cell} onChange={(e) => setG({ ...g, cell: e.target.checked ? 1 / 20 : null })} /> Usar grade (as fichas encaixam nos quadrados)
       </label>
       {g.cell && (
         <>
@@ -289,7 +291,7 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
             <input type="range" min={0} max={1} step={0.005} value={g.y} onChange={(e) => setG({ ...g, y: Number(e.target.value) })} />
           </label>
           <label className={styles.check}>
-            <input type="checkbox" checked={g.show} onChange={(e) => setG({ ...g, show: e.target.checked })} /> Desenhar as linhas (desligue se o mapa já tem grade)
+            <input type="checkbox" role="switch" checked={g.show} onChange={(e) => setG({ ...g, show: e.target.checked })} /> Desenhar as linhas (desligue se o mapa já tem grade)
           </label>
         </>
       )}
@@ -399,32 +401,6 @@ function PresetChip({ preset, onAdd, onDelete }: { preset: TokenPreset; onAdd: (
 
 // Diálogos ----------------------------------------------------------------------------------------------------
 
-/** Símbolos para fichas e objetos sem imagem. */
-export const TOKEN_ICONS: Array<[IconName, string]> = [
-  ["sword", "Guerreiro"],
-  ["bow", "Arqueiro"],
-  ["dagger", "Ladino"],
-  ["sparkle", "Mago"],
-  ["shield", "Guarda"],
-  ["claw", "Fera"],
-  ["skull", "Morto-vivo"],
-  ["crown", "Nobre, chefe"],
-  ["users", "Grupo"],
-  ["flag", "Marcador"],
-];
-export const OBJECT_ICONS: Array<[IconName, string]> = [
-  ["box", "Baú, caixa"],
-  ["doorOpen", "Porta"],
-  ["flame", "Fogueira, fogo"],
-  ["tree", "Árvore"],
-  ["key", "Chave"],
-  ["potion", "Poção"],
-  ["coins", "Tesouro"],
-  ["lock", "Tranca, armadilha"],
-  ["skull", "Perigo"],
-  ["flag", "Marcador"],
-];
-
 const SIZES = [
   [0.5, "Miúda (½)"],
   [1, "Média (1×1)"],
@@ -432,6 +408,44 @@ const SIZES = [
   [3, "Enorme (3×3)"],
   [4, "Imensa (4×4)"],
 ] as const;
+
+/** Um botão com o símbolo atual; ao clicar, abre o painel com todos os símbolos, em grupos. */
+function SymbolPicker({ value, initial, onChange }: { value: string | null; initial: string; onChange: (icon: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        render={
+          <button type="button" className={styles.symbolButton} aria-label="Escolher símbolo">
+            {value ? <Icon name={value as IconName} size={22} /> : <span className={styles.previewInitial}>{initial}</span>}
+            <Icon name="chevronDown" size={14} />
+          </button>
+        }
+      />
+      <Popover.Popup side="bottom" align="start" title="Símbolo">
+        <div className={styles.symbolPanel}>
+          <button type="button" className={styles.iconChoice} aria-pressed={!value} title="Inicial do nome" onClick={() => (onChange(null), setOpen(false))}>
+            <span className={styles.previewInitial}>{initial}</span>
+          </button>
+          {TOKEN_SYMBOL_GROUPS.map((g) => (
+            <div key={g.name} className={styles.symbolGroup}>
+              <p className={styles.title}>{g.name}</p>
+              <div className={styles.icons}>
+                {g.items.map(([name, title]) => (
+                  <button key={name} type="button" className={styles.iconChoice} aria-pressed={value === name} title={title} aria-label={title} onClick={() => (onChange(name), setOpen(false))}>
+                    <Icon name={name} size={20} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Popover.Popup>
+    </Popover.Root>
+  );
+}
+
+type FillMode = "auto" | "cor" | "nenhum";
 
 /** Nova ficha (no centro ou onde o mestre clicou) ou edição de uma existente. */
 export function TokenModal({
@@ -458,6 +472,10 @@ export function TokenModal({
   const [kind, setKind] = useState<"ficha" | "objeto">("ficha");
   const [hidden, setHidden] = useState(false);
   const [icon, setIcon] = useState<string | null>(null);
+  const [fillMode, setFillMode] = useState<FillMode>("auto");
+  const [fill, setFill] = useState("#2a2b31");
+  const [iconColor, setIconColor] = useState<string | null>(null);
+  const [iconFill, setIconFill] = useState(false);
   const [hpMax, setHpMax] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -472,89 +490,100 @@ export function TokenModal({
       setKind(token?.kind ?? "ficha");
       setHidden(token?.hidden ?? false);
       setIcon(token?.icon ?? null);
+      setFillMode(token?.fill === "none" ? "nenhum" : token?.fill ? "cor" : "auto");
+      setFill(token?.fill && token.fill !== "none" ? token.fill : "#2a2b31");
+      setIconColor(token?.icon_color ?? null);
+      setIconFill(token?.icon_fill ?? false);
       setHpMax("");
     }
   }
+
+  const k = token?.kind ?? kind;
+  const fillValue = fillMode === "nenhum" ? "none" : fillMode === "cor" ? fill : null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!label.trim()) return;
     setBusy(true);
+    let id = token?.id ?? null;
     if (token) {
-      await api.rpc("update_map_token", {
-        p_token: token.id,
-        p_label: label,
-        p_color: color,
-        p_image: image,
-        p_size: size,
-        p_hidden: hidden,
-        p_icon: icon,
-      });
+      await api.rpc("update_map_token", { p_token: token.id, p_label: label, p_color: color, p_image: image, p_size: size, p_hidden: hidden, p_icon: icon });
     } else {
-      const r = await api.rpc<string>("add_map_token", {
-        p_scene: scene.id,
-        p_label: label,
-        p_color: color,
-        p_image: image,
-        p_kind: kind,
-        p_size: size,
-        p_x: at?.x ?? 0.5,
-        p_y: at?.y ?? 0.5,
-        p_hidden: hidden,
-        p_icon: icon,
-      });
-      if ("data" in r && r.data && Number(hpMax) > 0)
-        await api.rpc("set_token_notes", {
-          p_token: r.data,
-          p_notes: "",
-          p_hp: Number(hpMax),
-          p_hp_max: Number(hpMax),
-        });
+      const r = await api.rpc<string>("add_map_token", { p_scene: scene.id, p_label: label, p_color: color, p_image: image, p_kind: kind, p_size: size, p_x: at?.x ?? 0.5, p_y: at?.y ?? 0.5, p_hidden: hidden, p_icon: icon });
+      id = "data" in r && r.data ? r.data : null;
+      if (id && Number(hpMax) > 0) await api.rpc("set_token_notes", { p_token: id, p_notes: "", p_hp: Number(hpMax), p_hp_max: Number(hpMax) });
     }
+    if (id) await api.rpc("style_map_token", { p_token: id, p_fill: fillValue, p_icon_color: iconColor, p_icon_fill: iconFill });
     setBusy(false);
     onOpenChange(false);
   }
 
+  const look = { kind: k, label: label || "?", color, image_url: image, icon, fill: fillValue, icon_color: iconColor, icon_fill: iconFill };
+
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={token ? `Editar ${token.label}` : "Nova ficha"}>
       <form className={styles.panel} onSubmit={submit}>
-        <input className={styles.input} autoFocus value={label} maxLength={40} placeholder="Lobo, Guarda, Baú…" aria-label="Nome" onChange={(e) => setLabel(e.target.value)} />
-        {!token && (
-          <div className={styles.row} role="radiogroup" aria-label="Tipo">
-            {(["ficha", "objeto"] as const).map((k) => (
-              <Button key={k} type="button" variant={kind === k ? "primary" : "secondary"} icon={k === "ficha" ? "users" : "box"} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                {k === "ficha" ? "Ficha" : "Objeto"}
-              </Button>
-            ))}
+        <div className={styles.tokenTop}>
+          <span className={styles.facePreview}>
+            <TokenFace look={look} px={64} />
+          </span>
+          <div className={styles.tokenTopFields}>
+            <input className={styles.input} autoFocus value={label} maxLength={40} placeholder="Lobo, Guarda, Baú…" aria-label="Nome" onChange={(e) => setLabel(e.target.value)} />
+            {!token && (
+              <div className={styles.segmented} role="radiogroup" aria-label="Tipo">
+                {(["ficha", "objeto"] as const).map((x) => (
+                  <button key={x} type="button" role="radio" aria-checked={kind === x} onClick={() => setKind(x)}>
+                    <Icon name={x === "ficha" ? "person" : "box"} size={16} /> {x === "ficha" ? "Ficha (redonda)" : "Objeto (quadrado)"}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </div>
         <div className={styles.row}>
-          {image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={image} alt="" className={styles.preview} />
-          ) : (
-            <span className={styles.preview} style={{ background: color }}>
-              {icon ? <Icon name={icon as IconName} size={24} /> : <span className={styles.previewInitial}>{label.charAt(0).toUpperCase() || "?"}</span>}
-            </span>
+          <ImagePick label={image ? "Trocar imagem" : k === "objeto" ? "Imagem (PNG sem fundo)" : "Imagem"} folder={folder} kind={k === "objeto" ? "object" : "token"} onDone={setImage} />
+          {image && <IconButton type="button" icon="trash" variant="danger" label="Tirar a imagem" onClick={() => setImage(null)} />}
+          {!image && (
+            <>
+              <span className={styles.muted}>ou</span>
+              <SymbolPicker value={icon} initial={label.charAt(0).toUpperCase() || "A"} onChange={setIcon} />
+              {icon && (
+                <label className={styles.check}>
+                  <input type="checkbox" role="switch" checked={iconFill} onChange={(e) => setIconFill(e.target.checked)} /> Cheio
+                </label>
+              )}
+            </>
           )}
-          <ImagePick label={image ? "Trocar imagem" : (token?.kind ?? kind) === "objeto" ? "Imagem (PNG sem fundo)" : "Imagem"} folder={folder} kind={(token?.kind ?? kind) === "objeto" ? "object" : "token"} onDone={setImage} />
-          {image && <IconButton type="button" icon="trash" variant="ghost" label="Tirar a imagem" onClick={() => setImage(null)} />}
         </div>
         {!image && (
-          <div className={styles.field}>
-            <span>Ou um símbolo</span>
-            <div className={styles.icons} role="radiogroup" aria-label="Símbolo">
-              <button type="button" role="radio" aria-checked={!icon} className={styles.iconChoice} title="Inicial do nome" onClick={() => setIcon(null)}>
-                <span className={styles.previewInitial}>{label.charAt(0).toUpperCase() || "A"}</span>
-              </button>
-              {((token?.kind ?? kind) === "objeto" ? OBJECT_ICONS : TOKEN_ICONS).map(([name, title]) => (
-                <button key={name} type="button" role="radio" aria-checked={icon === name} className={styles.iconChoice} title={title} aria-label={title} onClick={() => setIcon(name)}>
-                  <Icon name={name} size={20} />
+          <div className={styles.colors}>
+            <ColorPicker label="Borda" value={color} onChange={setColor} />
+            <div className={styles.field}>
+              <span>Fundo</span>
+              <div className={styles.segmented} role="radiogroup" aria-label="Fundo">
+                {(["auto", "cor", "nenhum"] as const).map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={fillMode === m} onClick={() => setFillMode(m)}>
+                    {m === "auto" ? "Automático" : m === "cor" ? "Cor" : "Sem fundo"}
+                  </button>
+                ))}
+              </div>
+              {fillMode === "cor" && <ColorPicker label="Cor do fundo" value={fill} onChange={setFill} />}
+            </div>
+            <div className={styles.field}>
+              <span>Cor do símbolo / letra</span>
+              <div className={styles.segmented} role="radiogroup" aria-label="Cor do símbolo">
+                <button type="button" role="radio" aria-checked={!iconColor} onClick={() => setIconColor(null)}>
+                  Automática
                 </button>
-              ))}
+                <button type="button" role="radio" aria-checked={!!iconColor} onClick={() => setIconColor(iconColor ?? "#ffffff")}>
+                  Escolher
+                </button>
+              </div>
+              {iconColor && <ColorPicker label="Cor do símbolo" value={iconColor} onChange={setIconColor} />}
             </div>
           </div>
         )}
+        {image && k === "ficha" && <ColorPicker label="Cor da borda" value={color} onChange={setColor} />}
         <label className={styles.field}>
           <span>Tamanho</span>
           <select className={styles.input} value={size} onChange={(e) => setSize(Number(e.target.value))}>
@@ -565,7 +594,6 @@ export function TokenModal({
             ))}
           </select>
         </label>
-        {(token?.kind ?? kind) === "ficha" && <ColorPicker label="Cor da borda" value={color} onChange={setColor} />}
         {!token && (
           <label className={styles.field}>
             <span>Vida máxima (opcional, só você vê)</span>
@@ -573,7 +601,7 @@ export function TokenModal({
           </label>
         )}
         <label className={styles.check}>
-          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Escondida dos jogadores
+          <input type="checkbox" role="switch" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Escondida dos jogadores
         </label>
         <Button type="submit" variant="primary" loading={busy} loadingLabel="Salvando…">
           {token ? "Salvar" : "Pôr no mapa"}

@@ -539,7 +539,30 @@
 .hudSeats:empty
   display: none
 
-// Ações do app (voz, sessão, sair): canto inferior esquerdo, apagadas até passar o mouse.
+// No mapa: voz, sessão e sair vão para a barra de cima (cabeçalho ou barra do modo imersivo), apagados até o hover.
+.headerApp
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  margin-right: var(--space-2)
+  padding-right: var(--space-2)
+  border-right: 1px solid var(--border)
+  opacity: 0.6
+  transition: opacity 140ms ease-out
+  &:hover, &:focus-within
+    opacity: 1
+  .leave
+    margin-left: 0
+
+// Ações do jogo e ferramentas do mestre sobre o mapa: apagadas até passar o mouse.
+.hudDim
+  opacity: 0.55
+  transition: opacity 140ms ease-out
+  &:hover, &:focus-within
+    opacity: 1
+  @media (hover: none)
+    opacity: 1
+
 .dim
   display: contents
   > *
@@ -547,30 +570,6 @@
     transition: opacity 140ms ease-out
   &:hover > *, > *:hover, > *:focus-visible, > [aria-pressed="true"]
     opacity: 1
-
-.hudApp
-  @extend %hudGlass
-  position: absolute
-  left: var(--space-3)
-  bottom: var(--space-3)
-  z-index: 6
-  display: flex
-  align-items: center
-  gap: var(--space-1)
-  padding: 4px
-  border-radius: var(--radius-xl)
-  opacity: 0.5
-  transition: opacity 140ms ease-out
-  &:hover, &:focus-within
-    opacity: 1
-  .leave
-    margin-left: 0
-  @include mobile
-    left: auto
-    right: var(--space-2)
-    bottom: auto
-    top: calc(var(--space-2) + 64px)
-    flex-direction: column
 
 // Chat no mapa (desktop): flutua por cima, translúcido, sem roubar área do mapa.
 @include desktop
@@ -586,7 +585,7 @@
       width: min(360px, 34%)
       border: 1px solid color-mix(in srgb, var(--border) 70%, transparent)
       border-radius: var(--radius-xl)
-      background: color-mix(in srgb, var(--bg-content) 62%, transparent)
+      background: color-mix(in srgb, var(--bg-content) 80%, transparent)
       backdrop-filter: blur(12px)
       box-shadow: 0 10px 30px rgb(0 0 0 / 0.35)
       overflow: hidden
@@ -635,3 +634,29 @@
   min-height: 0
   overflow-y: auto
   padding: var(--space-3)
+
+// No mapa, as falas (bolhas) aparecem onde fica o chat: à direita, em cima. Somem sozinhas; C abre o histórico.
+@include desktop
+  .mapMode .bubbles
+    left: auto
+    right: var(--space-3)
+    top: var(--space-3)
+    bottom: auto
+    align-items: flex-end
+    max-width: min(360px, 34%)
+
+// Modo imersivo: um tracinho no topo mostra que ali abre a barra.
+.immersiveZone::before
+  content: ""
+  position: absolute
+  top: 3px
+  left: 50%
+  width: 44px
+  height: 4px
+  margin-left: -22px
+  border-radius: 99px
+  background: var(--text-muted)
+  opacity: 0.45
+  pointer-events: none
+.immersiveZone:hover::before, .immersiveZone:focus-within::before
+  opacity: 0

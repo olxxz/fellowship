@@ -105,3 +105,45 @@ Anotações para não esquecer. Nada aqui está decidido.
   - um celular na mesa ouve e transcreve;
   - depois alguém refina a transcrição;
   - durante a sessão dá para escrever notas, e as transcrições são editáveis.
+
+## Ficha: atributos, itens com efeitos e rolagens rápidas (conversa de 29/11)
+
+- **Atributos como o Bjørn usa:**
+  - valor inicial (distribuição no nível 1);
+  - valor atual (com os pontos ganhos ao subir de nível);
+  - bônus. Ex.: 4 e 4 = nunca pôs ponto ali; 4 e 8 = pôs 4.
+- **Bônus com origem:**
+  - passar o mouse no bônus mostra de onde vem: perícia, item equipado, artefato;
+  - desequipar tira o bônus; subir a perícia aumenta.
+- **Itens e artefatos com efeitos:**
+  - Somam bônus em atributos, valendo enquanto equipados ou só por estarem na mochila.
+  - Ao criar, o app pergunta se já soma.
+  - Podem disparar outro efeito. Ex.: brinco de fogo + martelo. Quando o martelo acerta, o brinco rola a chance de queimar (porcentagem); se queimar, rola 1d4 rodadas e o dano do fogo.
+  - Tudo com os dados 3D.
+  - Pode haver efeitos que disparam mesmo errando.
+- **Armas com fórmula de dano:** um clique rola o dano com os dados aparecendo.
+- **Rolagens rápidas da ficha:**
+  - para o jogador (uma ficha): atalho para os testes de atributo e perícia sem abrir a ficha;
+  - para o mestre, quando houver turnos: a ficha da vez.
+- **Dados com estilo por jogador:**
+  - a biblioteca atual (dice-box-threejs) aceita cor e textura por rolagem;
+  - hoje usa a cor do personagem;
+  - dá para ter "conjuntos de dados" escolhidos por cada um (e mais bonitos depois).
+- **Pegar itens do mapa:** um item solto perto de um personagem pode ser clicado pelo jogador e vai para a mochila.
+
+## Mapa: cenas sem limite de tamanho (conversa de 29/11)
+
+**Hoje** a cena tem o tamanho da imagem e as fichas guardam a posição relativa a ela (0 a 1). Por isso não dá para aumentar a cena nem montar mapas grandes.
+
+**Proposta (próximo passo do mapa):**
+- **Cena = tela infinita.** As posições passam a ser em quadrados, sem limite, e a grade continua para todos os lados.
+- **Imagens de mapa viram peças:**
+  - a cena pode ter várias, cada uma posicionada, redimensionada e girada;
+  - dá para montar uma cidade com vários mapas lado a lado ou um mapa grande de cidade inteira;
+  - ficam numa camada abaixo das fichas e dos objetos, e só o mestre mexe.
+- **Andares e grupo dividido = cenas diferentes,** cada uma só com quem está nela.
+  - O mestre pode mostrar duas cenas ao mesmo tempo, com a tela dividida.
+  - Cada jogador vê a cena onde o personagem dele está.
+- **Iniciativa:**
+  - **por cena:** só quem está naquela briga;
+  - **conjunta:** duas brigas ao mesmo tempo, numa ordem só.

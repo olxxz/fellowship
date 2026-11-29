@@ -21,3 +21,12 @@ export const SPACE_SYMBOLS: Array<[IconName, string]> = [
   ["potion", "Poção"],
   ["claw", "Garra"],
 ];
+
+/** Símbolos para fichas e objetos sem imagem, em grupos (o seletor abre num painel). */
+export const TOKEN_SYMBOL_GROUPS: Array<{ name: string; items: Array<[IconName, string]> }> = [
+  { name: "Pessoas", items: [["person", "Homem"], ["woman", "Mulher"], ["face", "Rosto"], ["users", "Grupo"], ["crown", "Nobre, chefe"]] },
+  { name: "Combate", items: [["sword", "Guerreiro"], ["bow", "Arqueiro"], ["dagger", "Ladino"], ["shield", "Guarda"], ["sparkle", "Mago"]] },
+  { name: "Criaturas", items: [["claw", "Fera"], ["skull", "Morto-vivo"], ["ghost", "Fantasma"], ["spider", "Aranha"]] },
+  { name: "Objetos", items: [["box", "Baú, caixa"], ["doorOpen", "Porta"], ["flame", "Fogo"], ["tree", "Árvore"], ["key", "Chave"], ["potion", "Poção"], ["coins", "Tesouro"], ["lock", "Tranca, armadilha"], ["anchor", "Âncora"], ["mountain", "Rocha"]] },
+  { name: "Marcadores", items: [["flag", "Bandeira"], ["star", "Estrela"], ["heart", "Coração"], ["eye", "Olho"], ["bell", "Alerta"], ["compass", "Direção"]] },
+];

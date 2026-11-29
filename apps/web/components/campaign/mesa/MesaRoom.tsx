@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, Icon, IconButton, Popover, Sheet, Tabs, cx, playerColorStyle, toast } from "@fellowship/ui";
+import { Button, Icon, IconButton, Modal, Popover, Sheet, Tabs, cx, playerColorStyle, toast } from "@fellowship/ui";
+import { roll as parseRoll } from "@fellowship/core";
 import type { Campaign, CampaignMember, CampaignSession, Channel, Character, MapToken, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -258,6 +259,10 @@ export function MesaRoom(props: {
   useHotkey("f", () => openSheet());
   useHotkey("c", () => setChatOpen(!chatOpen));
   useHotkey("i", () => setImmersive((v) => !v));
+  // Ctrl/⌘ D: rolagem rápida (fórmula); Ctrl/⌘ Shift D: oculta (só o mestre vê). O D sozinho abre a bandeja.
+  const [quickRoll, setQuickRoll] = useState<{ hidden: boolean } | null>(null);
+  useHotkey("mod+d", () => props.canPlay && ingame && setQuickRoll({ hidden: false }));
+  useHotkey("mod+shift+d", () => props.canPlay && ingame && setQuickRoll({ hidden: isMaster }));
   useHotkey("escape", () => immersive && setImmersive(false), immersive);
 
   function openSheetFor(characterId: string) {
@@ -276,7 +281,7 @@ export function MesaRoom(props: {
     else void document.documentElement.requestFullscreen?.();
   }
 
-  const topic = [campaign.name, session ? `Sessão ${session.number}${session.title ? `: ${session.title}` : ""}` : null, campaign.scene_name].filter(Boolean).join(" · ");
+  const topic = [campaign.name, session ? `Sessão ${session.number}${session.title ? `: ${session.title}` : ""}` : null, scene?.name ?? campaign.scene_name].filter(Boolean).join(" · ");
 
   const characterSheet = (c: Character) => (
     <CharacterSheet
@@ -431,7 +436,10 @@ export function MesaRoom(props: {
             <DiceTray
               master={isMaster}
               note={isMaster ? "O servidor sorteia; todos veem os dados caírem na mesa." : myCharacter ? `Rola como ${myCharacter.name}.` : null}
-              onRoll={(f, hidden) => void postRoll(f, hidden)}
+              onRoll={(f, hidden) => {
+                setDiceOpen(false);
+                void postRoll(f, hidden);
+              }}
             />
           </Popover.Popup>
         </Popover.Root>
@@ -442,15 +450,19 @@ export function MesaRoom(props: {
       </Button>
     </>
   );
+  // No mapa, voz, sessão e sair ficam na barra de cima (cabeçalho, ou a barra que aparece no modo imersivo).
+  const mapAppControls = mapMode ? (
+    <span className={styles.headerApp} role="group" aria-label="Voz e sessão">
+      {voiceControls}
+      {isMaster && <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact side="bottom" />}
+      {leaveControl}
+    </span>
+  ) : null;
+
   const controls = mapMode ? (
     <>
-      <div className={cx(styles.controls, styles.hudControls)} role="toolbar" aria-label="Jogo">
+      <div className={cx(styles.controls, styles.hudControls, styles.hudDim)} role="toolbar" aria-label="Jogo">
         {tableControls}
-      </div>
-      <div className={styles.hudApp} role="toolbar" aria-label="Voz e sessão">
-        {voiceControls}
-        {isMaster && <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact />}
-        {leaveControl}
       </div>
     </>
   ) : (
@@ -471,11 +483,24 @@ export function MesaRoom(props: {
 
   return (
     <>
-      {!immersive && <ContentHeader icon="dice" title="Mesa" topic={topic} actions={appActions} />}
+      {!immersive && (
+        <ContentHeader
+          icon="dice"
+          title="Mesa"
+          topic={topic}
+          actions={
+            <>
+              {mapAppControls}
+              {appActions}
+            </>
+          }
+        />
+      )}
       {immersive && (
         <div className={styles.immersiveZone}>
           <div className={styles.immersiveBar} role="toolbar" aria-label="Barra da Mesa">
             <span className={styles.immersiveTitle}>{topic}</span>
+            {mapAppControls}
             {appActions}
           </div>
         </div>
@@ -503,20 +528,12 @@ export function MesaRoom(props: {
                 isMaster={isMaster}
                 uploadFolder={uploadFolder}
                 onOpenSheet={openSheetFor}
+                onPinSheet={(id) => !pinned.includes(id) && setPinned([...pinned, id])}
                 onEditToken={(t) => setTokenModal({ token: t, at: null })}
                 onNotes={setNotesFor}
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
               />
               <div className={styles.hudTop}>
-                <div className={styles.hudScene}>
-                  {session ? (
-                    <span className={styles.sessionBadge}>
-                      <span className={styles.liveDot} aria-hidden="true" />
-                      Sessão {session.number}
-                    </span>
-                  ) : null}
-                  <span className={styles.hudSceneName}>{scene.name}</span>
-                </div>
                 <div className={styles.hudSeats}>{seatCards}</div>
               </div>
               {preparing && (
@@ -551,7 +568,6 @@ export function MesaRoom(props: {
                   onPreview={setGridPreview}
                   onAddToken={() => setTokenModal({ token: null, at: null })}
                   onEditToken={(t) => setTokenModal({ token: t, at: null })}
-                  onHiddenRoll={() => void postRoll("1d20", true, "Rolagem oculta")}
                 />
               )}
               {controls}
@@ -588,7 +604,6 @@ export function MesaRoom(props: {
                     api={map}
                     viewId={viewId}
                     setViewId={setViewId}
-                    onHiddenRoll={() => void postRoll("1d20", true, "Rolagem oculta")}
                   />
                 )}
               </div>
@@ -666,6 +681,14 @@ export function MesaRoom(props: {
       >
         {sheet}
       </Sheet>
+      <QuickRollModal
+        state={quickRoll}
+        onClose={() => setQuickRoll(null)}
+        onRoll={(f, hidden) => {
+          setQuickRoll(null);
+          void postRoll(f, hidden, hidden ? "Rolagem oculta" : undefined);
+        }}
+      />
       {pinned.map((id, i) => {
         const c = characters.find((x) => x.id === id);
         if (!c) return null;
@@ -682,6 +705,35 @@ export function MesaRoom(props: {
         </>
       )}
     </>
+  );
+}
+
+/** Rolagem rápida (Ctrl/⌘ D) ou oculta (Ctrl/⌘ Shift D): escreve a fórmula e Enter. Lembra a última. */
+function QuickRollModal({ state, onClose, onRoll }: { state: { hidden: boolean } | null; onClose: () => void; onRoll: (formula: string, hidden: boolean) => void }) {
+  const [formula, setFormula] = useState("1d20");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Modal open={!!state} onOpenChange={(o) => !o && onClose()} title={state?.hidden ? "Rolagem oculta" : "Rolagem rápida"} description={state?.hidden ? "Só você (mestre) vê o resultado." : "Todos veem os dados caírem na mesa."}>
+      <form
+        className={styles.sceneForm}
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            parseRoll(formula);
+          } catch {
+            return setError("Não entendi a fórmula. Exemplos: 1d20+5, 2d20kh1 + 3, 3d6");
+          }
+          setError(null);
+          onRoll(formula, !!state?.hidden);
+        }}
+      >
+        <input className={styles.sceneInput} autoFocus value={formula} onChange={(e) => setFormula(e.target.value)} aria-label="Fórmula" placeholder="1d20+5" onFocus={(e) => e.currentTarget.select()} />
+        {error && <p className={styles.voiceError}>{error}</p>}
+        <Button type="submit" variant="mesa" icon="dice">
+          Rolar
+        </Button>
+      </form>
+    </Modal>
   );
 }
 
@@ -726,7 +778,6 @@ function MapToolbar({
   onPreview,
   onAddToken,
   onEditToken,
-  onHiddenRoll,
 }: {
   api: MapApi;
   campaign: Campaign;
@@ -737,30 +788,29 @@ function MapToolbar({
   onPreview: (g: GridSpec | null) => void;
   onAddToken: () => void;
   onEditToken: (t: MapToken) => void;
-  onHiddenRoll: () => void;
 }) {
   return (
-    <div className={styles.hudTools} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
+    <div className={cx(styles.hudTools, styles.hudDim)} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
       <Popover.Root>
-        <Popover.Trigger render={<IconButton icon="layers" label="Cenas" />} />
+        <Popover.Trigger render={<IconButton icon="layers" label="Cenas" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Cenas">
           <ScenesPanel api={api} campaignId={campaign.id} viewId={viewId} setViewId={setViewId} folder={folder} />
         </Popover.Popup>
       </Popover.Root>
       <Popover.Root>
-        <Popover.Trigger render={<IconButton icon="grid" label="Ajustar cena e grade" />} />
+        <Popover.Trigger render={<IconButton icon="grid" label="Ajustar cena e grade" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Ajustar cena">
           <SceneSettingsPanel key={scene.id} api={api} scene={scene} folder={folder} onPreview={onPreview} />
         </Popover.Popup>
       </Popover.Root>
       <Popover.Root>
-        <Popover.Trigger render={<IconButton icon="users" label="Fichas e biblioteca" />} />
+        <Popover.Trigger render={<IconButton icon="users" label="Fichas e biblioteca" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Fichas">
           <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} />
         </Popover.Popup>
       </Popover.Root>
       <span className={styles.hudToolsSep} />
-      <IconButton icon="eyeOff" label="Rolagem oculta (1d20, só você vê)" onClick={onHiddenRoll} />
+
     </div>
   );
 }
@@ -769,7 +819,7 @@ function MapToolbar({
  * Abrir, encerrar (dois cliques, em vermelho) ou reabrir a última sessão (encerrada sem querer, queda de
  * internet ou de luz). No mapa, um botão de ícone.
  */
-function SessionButton({ spaceId, campaign, session, compact }: { spaceId: string; campaign: Campaign; session: CampaignSession | null; compact?: boolean }) {
+function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { spaceId: string; campaign: Campaign; session: CampaignSession | null; compact?: boolean; side?: "top" | "bottom" }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [title, setTitle] = useState("");
@@ -823,7 +873,7 @@ function SessionButton({ spaceId, campaign, session, compact }: { spaceId: strin
           )
         }
       />
-      <Popover.Popup side="top" title="Abrir sessão">
+      <Popover.Popup side={side} title="Abrir sessão">
         <form
           className={styles.sceneForm}
           onSubmit={(e) => {
@@ -914,7 +964,6 @@ function MasterTools({
   api,
   viewId,
   setViewId,
-  onHiddenRoll,
 }: {
   spaceId: string;
   campaign: Campaign;
@@ -923,7 +972,6 @@ function MasterTools({
   api: MapApi;
   viewId: string | null;
   setViewId: (id: string | null) => void;
-  onHiddenRoll: () => void;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -985,7 +1033,7 @@ function MasterTools({
           <ScenesPanel api={api} campaignId={campaign.id} viewId={viewId} setViewId={setViewId} folder={`${spaceId}/personagens/${meId}`} />
         </Popover.Popup>
       </Popover.Root>
-      <Button onClick={onHiddenRoll}>Rolagem oculta</Button>
+
     </div>
   );
 }

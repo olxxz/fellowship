@@ -92,7 +92,7 @@ export function SpaceSettingsForm({ space }: { space: Space }) {
         <textarea className={styles.textarea} name="description" maxLength={300} defaultValue={space.description ?? ""} />
       </label>
       <label className={styles.switchRow}>
-        <input type="checkbox" name="is_public" defaultChecked={space.is_public} />
+        <input type="checkbox" role="switch" name="is_public" defaultChecked={space.is_public} />
         <span className={styles.field}>
           <span className={styles.label}>Cenário público</span>
           <span className={styles.help}>Aparece em Explorar para todo mundo e qualquer conta entra sem convite. Desligado, só entra quem recebe um convite.</span>

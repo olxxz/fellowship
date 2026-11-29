@@ -60,6 +60,8 @@ describe("mapa da Mesa", () => {
     // Mostrar: o mestre revela o lobo.
     await as(db, ana, () => db.query("select public.update_map_token($1, 'Lobo', '#aa0000', null, 2, false, 'claw')", [lobo]));
     expect(await one(db, "select icon from public.map_tokens where id = $1", [lobo])).toEqual({ icon: "claw" });
+    await as(db, ana, () => db.query("select public.style_map_token($1, 'none', '#FF0000', true)", [lobo]));
+    expect(await one(db, "select fill, icon_color, icon_fill from public.map_tokens where id = $1", [lobo])).toEqual({ fill: "none", icon_color: "#ff0000", icon_fill: true });
     await as(db, ana, () => db.query("select public.rotate_map_token($1, -90)", [lobo]));
     expect(await one(db, "select rotation from public.map_tokens where id = $1", [lobo])).toEqual({ rotation: 270 });
     await expect(as(db, bruno, () => db.query("select public.rotate_map_token($1, 0)", [lobo]))).rejects.toThrow(/Só o mestre/);

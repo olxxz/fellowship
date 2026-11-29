@@ -185,6 +185,9 @@ export interface TokenPreset {
   notes: string;
   hp_max: number | null;
   icon: string | null;
+  fill: string | null;
+  icon_color: string | null;
+  icon_fill: boolean;
 }
 
 /** Ficha no mapa da Mesa; posição relativa ao mapa (0 a 1). */
@@ -206,6 +209,12 @@ export interface MapToken {
   icon: string | null;
   /** Giro em graus (objetos). */
   rotation: number;
+  /** Fundo: hex, "none" (sem fundo) ou null (automático, a partir da cor). */
+  fill: string | null;
+  /** Cor do símbolo (null = automática). */
+  icon_color: string | null;
+  /** Símbolo cheio (true) ou só contorno. */
+  icon_fill: boolean;
   x: number;
   y: number;
 }

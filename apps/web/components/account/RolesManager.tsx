@@ -205,7 +205,7 @@ function RoleEdit({
           const mine = (myPerms & bit) !== 0;
           return (
             <label key={p.key} className={styles.switchRow} style={mine ? undefined : { opacity: 0.5 }}>
-              <input type="checkbox" checked={(perms & bit) !== 0} disabled={!mine} onChange={(e) => setPerms(e.target.checked ? perms | bit : perms & ~bit)} />
+              <input type="checkbox" role="switch" checked={(perms & bit) !== 0} disabled={!mine} onChange={(e) => setPerms(e.target.checked ? perms | bit : perms & ~bit)} />
               <span className={styles.field}>
                 <span className={styles.label}>{p.label}</span>
                 <span className={styles.help}>{mine ? p.help : "Você não tem esta permissão, então não pode dar."}</span>
@@ -216,7 +216,7 @@ function RoleEdit({
       </fieldset>
       {!role.is_default && (
         <label className={styles.switchRow}>
-          <input type="checkbox" checked={join} onChange={(e) => setJoin(e.target.checked)} />
+          <input type="checkbox" role="switch" checked={join} onChange={(e) => setJoin(e.target.checked)} />
           <span className={styles.field}>
             <span className={styles.label}>Dar ao entrar</span>
             <span className={styles.help}>Quem entrar por convite ou em Explorar já recebe este cargo.</span>

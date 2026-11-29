@@ -278,6 +278,38 @@ export const icons = {
       <path d="M12 14v7" />
     </>
   ),
+  // Pessoas e criaturas (fichas sem imagem).
+  person: (
+    <>
+      <circle cx="12" cy="6" r="3" />
+      <path d="M8 21v-6H6.5l1.2-4.6A2 2 0 0 1 9.6 9h4.8a2 2 0 0 1 1.9 1.4L17.5 15H16v6z" />
+    </>
+  ),
+  woman: (
+    <>
+      <circle cx="12" cy="6" r="3" />
+      <path d="M9.6 9h4.8a2 2 0 0 1 1.9 1.4L18 17h-3v4H9v-4H6l1.7-6.6A2 2 0 0 1 9.6 9z" />
+    </>
+  ),
+  face: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9 10h.01M15 10h.01M9 15c1.7 1.3 4.3 1.3 6 0" />
+    </>
+  ),
+  ghost: (
+    <>
+      <path d="M5 21V10a7 7 0 0 1 14 0v11l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2z" />
+      <path d="M10 10h.01M14 10h.01" />
+    </>
+  ),
+  spider: (
+    <>
+      <ellipse cx="12" cy="13" rx="3" ry="4" />
+      <circle cx="12" cy="7.5" r="1.8" />
+      <path d="M9 11 4 8M9 13H3M9 15l-5 3M15 11l5-3M15 13h6M15 15l5 3" />
+    </>
+  ),
   // Símbolos para o ícone de Cenários e aventuras.
   heart: <path d="M12 20s-7.5-4.6-9.3-9.2C1.5 7.6 3.6 4.5 7 4.5c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3.4 0 5.5 3.1 4.3 6.3C19.5 15.4 12 20 12 20z" />,
   star: <path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4l-5.5 2.9 1-6.2L3 9.7l6.2-.9z" />,

@@ -1,7 +1,8 @@
 "use client";
 
 import type { Character, MapScene, MapToken, TokenPreset } from "@fellowship/db";
-import { ContextMenu, Icon, IconButton, Menu, cx, toast, type IconName } from "@fellowship/ui";
+import { ContextMenu, IconButton, Menu, cx, toast } from "@fellowship/ui";
+import { TokenFace } from "./TokenFace";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prepareImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
 import type { MapApi } from "./useMapData";
@@ -42,6 +43,7 @@ export function MapBoard({
   isMaster,
   uploadFolder,
   onOpenSheet,
+  onPinSheet,
   onEditToken,
   onNotes,
   onAddHere,
@@ -55,6 +57,7 @@ export function MapBoard({
   isMaster: boolean;
   uploadFolder: string;
   onOpenSheet: (characterId: string) => void;
+  onPinSheet: (characterId: string) => void;
   onEditToken: (token: MapToken) => void;
   onNotes: (token: MapToken) => void;
   onAddHere: (x: number, y: number) => void;
@@ -166,9 +169,39 @@ export function MapBoard({
     const ox = grid.x * cw;
     const oy = grid.y * ch;
     const even = Math.round(t.size) % 2 === 0;
-    const f = (v: number, o: number, c: number) => (even ? o + Math.round((v - o) / c) * c : o + (Math.floor((v - o) / c) + 0.5) * c);
+    // Miúda (menor que 1 quadrado): encaixa nos cantos, no meio das bordas ou no centro do quadrado.
+    const small = t.size < 1;
+    const half = Math.min(0.5, t.size / 2);
+    const f = (v: number, o: number, c: number) => {
+      if (small) {
+        const n = Math.floor((v - o) / c);
+        const r = (v - o) / c - n;
+        const spots = [half, 0.5, 1 - half];
+        const best = spots.reduce((a, b) => (Math.abs(b - r) < Math.abs(a - r) ? b : a));
+        return o + (n + best) * c;
+      }
+      return even ? o + Math.round((v - o) / c) * c : o + (Math.floor((v - o) / c) + 0.5) * c;
+    };
     return { x: clamp01(f(p.x, ox, cw)), y: clamp01(f(p.y, oy, ch)) };
   }
+
+  // Fichas novas (postas pelo mestre: personagens, biblioteca, nova ficha, imagem solta) já entram encaixadas na grade.
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(data.tokens.map((t) => t.id));
+    const before = known.current;
+    known.current = ids;
+    if (!before || !isMaster || !grid.cell) return;
+    for (const t of data.tokens) {
+      if (before.has(t.id) || t.scene_id !== scene.id) continue;
+      const p = snap(t, { x: t.x, y: t.y }, false);
+      if (Math.abs(p.x - t.x) > 1e-4 || Math.abs(p.y - t.y) > 1e-4) {
+        moveLocal(t.id, p.x, p.y);
+        void drop(t.id, p.x, p.y);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.tokens]);
 
   const canMove = (t: MapToken) => isMaster || (t.kind !== "objeto" && !!t.character_id && byChar.get(t.character_id)?.owner_id === meId);
 
@@ -416,23 +449,16 @@ export function MapBoard({
                 title={t.label}
                 {...tokenProps(t)}
               >
-                {t.image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={t.image_url} alt="" draggable={false} />
-                ) : (
-                  <span className={styles.objectBox} style={{ ["--token-color" as string]: t.color }}>
-                    {t.icon ? <Icon name={t.icon as IconName} size={20} /> : <span className={styles.objectText}>{t.label}</span>}
-                  </span>
-                )}
+                <TokenFace look={t} px={tokenPx(t)} />
               </button>
             ))}
 
             {fichas.map((t) => {
               const c = t.character_id ? byChar.get(t.character_id) : undefined;
-              const img = t.image_url ?? c?.portrait_url ?? null;
               const movable = canMove(t);
               const note = isMaster ? data.notes[t.id] : undefined;
               const hp = note?.hp_max ? Math.max(0, Math.min(1, (note.hp ?? note.hp_max) / note.hp_max)) : null;
+              const px = tokenPx(t);
               return (
                 <button
                   key={t.id}
@@ -441,18 +467,11 @@ export function MapBoard({
                   aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", arraste para mover (setas também)" : ""}`}
                   title={t.label}
                   {...tokenProps(t)}
+                  style={{ ...tokenProps(t).style, ["--ring" as string]: `${Math.max(2, Math.round(px * 0.05))}px` }}
                 >
-                  <span
-                    className={styles.face}
-                    style={{
-                      ["--token-color" as string]: t.color,
-                      ...(img ? { backgroundImage: `url("${img}")` } : {}),
-                    }}
-                  >
-                    {!img && (t.icon ? <Icon name={t.icon as IconName} size={20} className={styles.tokenIcon} /> : <span className={styles.initial}>{t.label.charAt(0).toUpperCase()}</span>)}
-                  </span>
+                  <TokenFace look={t} px={px} portrait={c?.portrait_url} />
                   {hp !== null && (
-                    <span className={styles.hp} aria-label={`Vida ${note!.hp ?? note!.hp_max} de ${note!.hp_max}`}>
+                    <span className={styles.hp} style={{ height: Math.max(3, Math.round(px * 0.09)) }} aria-label={`Vida ${note!.hp ?? note!.hp_max} de ${note!.hp_max}`}>
                       <span style={{ width: `${hp * 100}%` }} data-low={hp <= 0.3 ? "" : undefined} />
                     </span>
                   )}
@@ -481,9 +500,14 @@ export function MapBoard({
           {ctxToken ? (
             <>
               {ctxChar && (
-                <Menu.Item icon="sheet" onClick={() => onOpenSheet(ctxChar.id)}>
-                  Abrir a ficha de {ctxChar.name}
-                </Menu.Item>
+                <>
+                  <Menu.Item icon="sheet" onClick={() => onOpenSheet(ctxChar.id)}>
+                    Abrir a ficha de {ctxChar.name}
+                  </Menu.Item>
+                  <Menu.Item icon="pin" onClick={() => onPinSheet(ctxChar.id)}>
+                    Fixar a ficha de {ctxChar.name} na mesa
+                  </Menu.Item>
+                </>
               )}
               <Menu.Item
                 icon="bell"
@@ -527,7 +551,7 @@ export function MapBoard({
                     <Menu.Item
                       icon="copy"
                       onClick={() =>
-                        void rpc("add_map_token", {
+                        void rpc<string>("add_map_token", {
                           p_scene: scene.id,
                           p_label: ctxToken.label,
                           p_color: ctxToken.color,
@@ -538,6 +562,8 @@ export function MapBoard({
                           p_y: ctxToken.y,
                           p_hidden: ctxToken.hidden,
                           p_icon: ctxToken.icon,
+                        }).then((r) => {
+                          if (r.data) void rpc("style_map_token", { p_token: r.data, p_fill: ctxToken.fill, p_icon_color: ctxToken.icon_color, p_icon_fill: ctxToken.icon_fill });
                         })
                       }
                     >
@@ -662,6 +688,7 @@ export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPre
     p_hidden: false,
     p_icon: p.icon,
   });
+  if ("data" in r && r.data && (p.fill || p.icon_color || p.icon_fill)) await rpc("style_map_token", { p_token: r.data, p_fill: p.fill, p_icon_color: p.icon_color, p_icon_fill: p.icon_fill });
   if ("data" in r && r.data && (p.notes || p.hp_max))
     await rpc("set_token_notes", {
       p_token: r.data,

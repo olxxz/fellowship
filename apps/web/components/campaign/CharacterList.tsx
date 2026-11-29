@@ -134,7 +134,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId
         {isMaster && (
           <>
             <label className={settings.switchRow}>
-              <input type="checkbox" checked={kind === "npc"} onChange={(e) => setKind(e.target.checked ? "npc" : "pc")} />
+              <input type="checkbox" role="switch" checked={kind === "npc"} onChange={(e) => setKind(e.target.checked ? "npc" : "pc")} />
               <span className={settings.field}>
                 <span className={settings.label}>É um NPC</span>
                 <span className={settings.help}>Do mestre, sem jogador.</span>
@@ -142,7 +142,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId
             </label>
             {kind === "npc" && (
               <label className={settings.switchRow}>
-                <input type="checkbox" checked={revealed} onChange={(e) => setRevealed(e.target.checked)} />
+                <input type="checkbox" role="switch" checked={revealed} onChange={(e) => setRevealed(e.target.checked)} />
                 <span className={settings.field}>
                   <span className={settings.label}>Visível para os jogadores</span>
                   <span className={settings.help}>Desligado, só você vê até revelar.</span>

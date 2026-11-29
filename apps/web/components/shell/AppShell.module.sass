@@ -146,7 +146,8 @@
         transition: none
     .content
       border-radius: 0
-    .edge:hover ~ .nav, .nav:hover, .nav:focus-within
+    // Também fica aberta enquanto um menu dela (ex.: configurações do perfil) está aberto.
+    .edge:hover ~ .nav, .nav:hover, .nav:focus-within, .nav:has([data-popup-open])
       transform: translateX(0)
 
 .edge
@@ -160,3 +161,15 @@
       left: 0
       z-index: 44
       width: 10px
+      // Uma faixa fina na borda mostra que ali abre a barra lateral.
+      &::after
+        content: ""
+        position: absolute
+        top: 50%
+        left: 2px
+        width: 4px
+        height: 56px
+        margin-top: -28px
+        border-radius: 99px
+        background: var(--text-muted)
+        opacity: 0.45

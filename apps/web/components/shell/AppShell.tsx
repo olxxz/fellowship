@@ -88,7 +88,7 @@ export function AppShell({ rail, sidebar, panel, children }: { rail: ReactNode; 
 
   return (
     <ShellContext.Provider value={state}>
-      <div ref={rootRef} className={cx(styles.shell, immersive && styles.immersive)} data-app-shell="">
+      <div ref={rootRef} className={cx(styles.shell, immersive && styles.immersive)} data-app-shell="" data-immersive={immersive ? "" : undefined}>
         <div ref={trackRef} className={cx(styles.track, drawerOpen && styles.trackNav, mobileMembersOpen && styles.trackMembers)}>
           {immersive && <div className={styles.edge} aria-hidden="true" />}
           <nav ref={navRef} className={cx(styles.nav, panel ? styles.navWithPanel : undefined)} aria-label="Navegação" inert={mobile && !drawerOpen ? true : undefined}>

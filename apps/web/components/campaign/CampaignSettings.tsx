@@ -55,7 +55,7 @@ export function CampaignSettings({ spaceId, campaign, model, myTemplates }: { sp
           />
           <ColorPicker label="Cor" value={color} onChange={setColor} />
           <label className={settings.switchRow}>
-            <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+            <input type="checkbox" role="switch" checked={open} onChange={(e) => setOpen(e.target.checked)} />
             <span className={settings.field}>
               <span className={settings.label}>Aberta</span>
               <span className={settings.help}>Qualquer membro do Cenário entra como jogador sem pedir.</span>

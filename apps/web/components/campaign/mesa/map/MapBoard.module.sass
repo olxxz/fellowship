@@ -107,49 +107,55 @@
   z-index: 1
   display: grid
   place-items: center
-  img
-    width: 100%
-    height: 100%
-    object-fit: contain
-    pointer-events: none
 
-.object
-  container-type: size
-
-// Objeto sem imagem: quadrado arredondado do tamanho dele, com o símbolo ou o nome.
-.objectBox
-  display: grid
-  place-items: center
+.objectImage
   width: 100%
   height: 100%
-  border: max(2px, 5%) solid color-mix(in srgb, var(--token-color) 70%, #000)
-  border-radius: 18%
-  background: color-mix(in srgb, var(--token-color) 30%, #f4efe4)
-  color: #1b1b1f
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35)
-  svg
-    width: 55cqmin
-    height: 55cqmin
+  object-fit: contain
+  pointer-events: none
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35))
 
-.objectText
-  padding: 0 6%
-  font-size: 22cqmin
-  font-weight: 600
-  line-height: 1.1
-  text-align: center
-  overflow-wrap: anywhere
-
+// Rosto: borda em px (vem do componente) e conteúdo centralizado em grade.
 .face
+  box-sizing: border-box
   display: grid
   place-items: center
   width: 100%
   height: 100%
-  border: max(2px, 6%) solid var(--token-color)
+  border: var(--bw, 3px) solid var(--token-color)
   border-radius: 50%
-  background-color: color-mix(in srgb, var(--token-color) 35%, var(--bg-content))
+  background-color: var(--fill, color-mix(in srgb, var(--token-color) 35%, var(--bg-content)))
   background-size: cover
   background-position: center
+  color: var(--fg, var(--text))
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.45)
+  overflow: hidden
+
+.faceSquare
+  border-radius: 20%
+  border-color: color-mix(in srgb, var(--token-color) 75%, #000)
+  background-color: var(--fill, color-mix(in srgb, var(--token-color) 30%, #f4efe4))
+  color: var(--fg, #1b1b1f)
+
+// Sem fundo: só o símbolo, com sombra para ler sobre o mapa.
+.faceBare
+  border: none
+  background: none
+  box-shadow: none
+  overflow: visible
+  color: var(--fg, var(--token-color))
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7))
+
+.faceIcon
+  display: block
+
+.initial
+  display: block
+  font-family: var(--font-display)
+  font-weight: 700
+  line-height: 1
+  // As maiúsculas da fonte ficam um pouco acima do meio da caixa da linha.
+  transform: translateY(0.04em)
 
 .movable
   cursor: grab
@@ -162,7 +168,7 @@
     box-shadow: 0 8px 18px rgb(0 0 0 / 0.5)
 
 .mine .face
-  outline: max(2px, 4%) solid #fff
+  outline: var(--ring, 2px) solid #fff
   outline-offset: 0
 
 // Escondida dos jogadores: o mestre vê translúcida, com borda tracejada.
@@ -170,20 +176,6 @@
   opacity: 0.45
   .face
     border-style: dashed
-
-.face
-  container-type: size
-
-.tokenIcon
-  width: 55cqh
-  height: 55cqh
-  color: var(--text)
-
-.initial
-  font-family: var(--font-display)
-  font-weight: 700
-  font-size: 45cqh
-  color: var(--text)
 
 .label
   position: absolute
@@ -205,7 +197,6 @@
   left: 10%
   right: 10%
   bottom: -2%
-  height: max(3px, 8%)
   border-radius: 99px
   background: rgb(0 0 0 / 0.6)
   overflow: hidden
