@@ -92,7 +92,10 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
   const intro = (
     <main className={styles.wrap}>
       <section className={styles.intro}>
-        {a.capa && (
+        {a.capaImagem ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.coverImage} src={a.capaImagem} alt="" />
+        ) : a.capa && (
           <div className={styles.artFit}>
             <pre className={styles.cover} aria-hidden="true" style={{ ["--cols" as string]: artCols(a.capa) }}>
               {a.capa}
@@ -172,7 +175,10 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                       {info.nome}
                     </Popover.Trigger>
                     <Popover.Popup side="bottom" title={info.nome}>
-                      {info.arte && (
+                      {info.imagem ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className={styles.popImage} src={info.imagem} alt="" />
+                      ) : info.arte && (
                         <pre className={styles.miniArt} aria-hidden="true">
                           {info.arte}
                         </pre>
@@ -196,7 +202,10 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                     {n.nome}
                   </Popover.Trigger>
                   <Popover.Popup side="bottom" title={n.nome}>
-                    {n.arte && (
+                    {n.imagem ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className={styles.popImage} src={n.imagem} alt="" />
+                    ) : n.arte && (
                       <pre className={styles.miniArt} aria-hidden="true">
                         {n.arte}
                       </pre>
@@ -216,7 +225,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
           // eslint-disable-next-line @next/next/no-img-element
           <img className={styles.sceneImage} src={scene.imagem} alt="" />
         )}
-        {scene.arte && (
+        {!scene.imagem && scene.arte && (
           <div className={styles.artFit}>
             <pre className={styles.art} aria-hidden="true" style={{ ["--cols" as string]: artCols(scene.arte) }}>
               {scene.arte}

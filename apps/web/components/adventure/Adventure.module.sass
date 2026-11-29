@@ -520,3 +520,34 @@
 .artFit .art
   font-size: min(13px, calc((100cqw - 2 * var(--space-3)) / (var(--cols) * 0.61)))
   overflow: hidden
+
+// Ilustrações (gravura em preto e branco): fundo branco da imagem se funde ao papel da cena.
+.coverImage, .sceneImage
+  width: 100%
+  height: auto
+  max-height: none
+  aspect-ratio: 3 / 2
+  object-fit: cover
+  border-radius: var(--radius-lg)
+  mix-blend-mode: multiply
+
+.popImage
+  display: block
+  width: 200px
+  height: 200px
+  object-fit: cover
+  margin: 0 auto var(--space-2)
+  border-radius: var(--radius-md)
+  mix-blend-mode: multiply
+
+// Tema escuro (padrão): a gravura invertida vira traço claro sobre o escuro, levemente sépia.
+.coverImage, .sceneImage, .popImage
+  filter: invert(1) sepia(0.3) saturate(0.8) brightness(0.92)
+  mix-blend-mode: screen
+  :global([data-theme="light"]) &
+    filter: none
+    mix-blend-mode: multiply
+  @media (prefers-color-scheme: light)
+    :global(:root:not([data-theme])) &
+      filter: none
+      mix-blend-mode: multiply

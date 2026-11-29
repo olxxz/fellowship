@@ -68,6 +68,8 @@ export interface AdventureItem {
   descricao?: string;
   /** Desenho em texto (ASCII), pequeno. */
   arte?: string;
+  /** Ilustração (endereço); tem preferência sobre a arte em texto. */
+  imagem?: string;
 }
 
 /** Personagem que o jogador encontra (aparece em "Quem você conheceu" depois do efeito { conhece }). */
@@ -75,6 +77,7 @@ export interface AdventureNpc {
   nome: string;
   descricao: string;
   arte?: string;
+  imagem?: string;
 }
 
 /** Quem o jogador é: pode ser "você" sem rosto (mais imersivo) ou alguém com nome e passado. */
@@ -103,6 +106,8 @@ export interface Adventure {
   itens: Record<string, string | AdventureItem>;
   /** Abertura antes da primeira cena: capa (ASCII), quem você é e o tom. */
   capa?: string;
+  /** Ilustração da abertura; tem preferência sobre a capa em texto. */
+  capaImagem?: string;
   personagem?: AdventureCharacter;
   /** Personagens da história (chave → ficha). */
   personagens?: Record<string, AdventureNpc>;
