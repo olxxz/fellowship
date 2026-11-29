@@ -5,7 +5,7 @@ import { toast } from "@fellowship/ui";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
-import { SCENE_COLUMNS, TOKEN_COLUMNS } from "./columns";
+import { PRESET_COLUMNS, SCENE_COLUMNS, TOKEN_COLUMNS } from "./columns";
 
 export interface MapData {
   activeId: string | null;
@@ -22,7 +22,6 @@ export interface Ping {
   color: string;
   sceneId: string;
 }
-
 
 /**
  * Dados do mapa no navegador: cenas, fichas, notas e biblioteca, com tempo real (o banco só manda o que a
@@ -43,7 +42,7 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
       supabase.from("map_scenes").select(SCENE_COLUMNS).eq("campaign_id", campaignId).order("position"),
       supabase.from("map_tokens").select(TOKEN_COLUMNS).eq("campaign_id", campaignId),
       isMaster ? supabase.from("map_token_notes").select("token_id, campaign_id, notes, hp, hp_max").eq("campaign_id", campaignId) : Promise.resolve({ data: [] }),
-      isMaster ? supabase.from("token_presets").select("id, campaign_id, label, kind, color, image_url, size, notes, hp_max").eq("campaign_id", campaignId).order("label") : Promise.resolve({ data: [] }),
+      isMaster ? supabase.from("token_presets").select(PRESET_COLUMNS).eq("campaign_id", campaignId).order("label") : Promise.resolve({ data: [] }),
     ]);
     if (s.error || t.error) return;
     setData((cur) => {

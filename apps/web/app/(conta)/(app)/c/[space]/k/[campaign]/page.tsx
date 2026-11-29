@@ -2,7 +2,7 @@ import { Permission } from "@fellowship/core";
 import type { MapScene, MapToken, MapTokenNotes, TokenPreset } from "@fellowship/db";
 import type { Metadata } from "next";
 import { MesaRoom } from "@/components/campaign/mesa/MesaRoom";
-import { SCENE_COLUMNS, TOKEN_COLUMNS } from "@/components/campaign/mesa/map/columns";
+import { PRESET_COLUMNS, SCENE_COLUMNS, TOKEN_COLUMNS } from "@/components/campaign/mesa/map/columns";
 import { loadCampaign } from "@/lib/app/campaign-context";
 import { getChannelMessages, getChannelPermissions, getReactions, getStickers } from "@/lib/app/queries";
 
@@ -34,7 +34,7 @@ export default async function MesaPage({ params }: { params: Params }) {
     c.supabase.from("map_scenes").select(SCENE_COLUMNS).eq("campaign_id", campaign).order("position"),
     c.supabase.from("map_tokens").select(TOKEN_COLUMNS).eq("campaign_id", campaign),
     c.isMaster ? c.supabase.from("map_token_notes").select("token_id, campaign_id, notes, hp, hp_max").eq("campaign_id", campaign) : none,
-    c.isMaster ? c.supabase.from("token_presets").select("id, campaign_id, label, kind, color, image_url, size, notes, hp_max").eq("campaign_id", campaign).order("label") : none,
+    c.isMaster ? c.supabase.from("token_presets").select(PRESET_COLUMNS).eq("campaign_id", campaign).order("label") : none,
   ]);
   const rollAs = c.characters.filter((ch) => c.isMaster || ch.owner_id === c.profile.id).map((ch) => ({ id: ch.id, name: ch.name }));
   return (

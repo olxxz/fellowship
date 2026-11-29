@@ -47,6 +47,12 @@ Legenda: ✅ fase 1 (feita), 🔜 fase 2, 💭 depois.
 - 💭 Música e ambiente por cena.
 - 💭 Mapas de vários andares.
 
+### Construtor de cenas (improvisar sem subir mapa)
+- ✅ Chão desenhado para cenas sem imagem: lajota, pedra, masmorra, madeira, grama, terra, areia, neve, água.
+- 🔜 Pintar áreas com outro chão (uma estrada de terra no meio da grama, um rio), paredes e portas.
+- 🔜 Pacote de objetos prontos sem fundo (árvores, pedras, móveis, carroças) para montar uma rua, uma estrada rural, uma taverna.
+- 💭 Estilos de mapa além do padrão. Cenas complexas (cidade cyberpunk) continuam por imagem.
+
 ### Fichas (tokens)
 - ✅ Personagens viram fichas com o retrato.
 - ✅ Fichas avulsas (inimigos, marcadores) com imagem, cor e tamanho (1×1, 2×2, 3×3).
@@ -70,7 +76,10 @@ Legenda: ✅ fase 1 (feita), 🔜 fase 2, 💭 depois.
 - 🔜 Barra de vida visível para os jogadores (opcional por ficha).
 - 🔜 Condições (envenenado, caído…) como ícones na ficha.
 - 🔜 Iniciativa: ordem de turno com a ficha da vez destacada.
-- 🔜 Girar objetos.
+- ✅ Girar objetos (45° pelo menu de contexto).
+- ✅ Símbolos para fichas e objetos sem imagem (guerreiro, fera, morto-vivo, baú, porta, fogueira…).
+- ✅ Objetos PNG sem fundo: a imagem entra sem recorte e mantém a transparência (soltar um PNG no mapa cria um objeto).
+- 💭 Personagens como PNG recortado (em vez da ficha redonda).
 - 💭 Atalhos para pôr na mesa itens, personagens e criaturas (quando existirem).
 - 💭 Aura/alcance desenhado em volta da ficha.
 
@@ -87,6 +96,25 @@ Legenda: ✅ fase 1 (feita), 🔜 fase 2, 💭 depois.
   - Mesa em modo imersivo.
 
 ### HUD
-- ✅ Modo imersivo com barra no topo ao passar o mouse.
+- ✅ Modo imersivo com barra no topo ao passar o mouse e a barra lateral ao encostar na borda esquerda.
+- ✅ Tela cheia da página inteira (menus, fichas e avisos continuam aparecendo).
+- ✅ Ações do app (voz, sessão, sair) no canto inferior esquerdo e ações do jogo (dados, falar, ficha) embaixo no centro. As do app ficam apagadas até passar o mouse.
+- ✅ Zoom compacto: só a porcentagem; ao passar o mouse aparecem +, − e encaixar. Fundo pontilhado seguindo a grade.
+- ✅ Câmeras só de quem está na chamada.
+- ✅ Chat flutuante e translúcido sobre o mapa (não rouba área).
+- ✅ Ficha: arrastar a borda para alargar; fixar fichas na mesa (janelas arrastáveis e redimensionáveis).
+- ✅ Dicas ao passar o mouse em todos os botões de ícone.
+- ✅ Encerrar sessão em vermelho, com confirmação; reabrir a última sessão.
 - 🔜 Arrastar e reposicionar câmeras, botões e painéis (salvo por pessoa).
 - 💭 Temas de HUD por campanha.
+
+## Integrações (ideias)
+
+- **Assets globais do app:** biblioteca compartilhada de criaturas e objetos. Ao pôr um "lobo" numa campanha que não tem um, ele busca um lobo compatível com a ficha do sistema da campanha, ou oferece:
+  - pôr sem ficha;
+  - copiar o que já existe e deixar em branco o que é único.
+- **Banco de imagens livres:** pesquisar "baú" na hora de pôr imagem e puxar uma imagem livre de direitos (ex.: Openverse) sem abrir outra aba.
+- **Sessões presenciais:**
+  - um celular na mesa ouve e transcreve a sessão;
+  - depois alguém refina a transcrição;
+  - durante a sessão dá para escrever notas, e as transcrições são editáveis.

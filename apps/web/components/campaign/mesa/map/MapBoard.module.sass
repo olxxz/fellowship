@@ -14,7 +14,9 @@
   -webkit-user-select: none
   -webkit-touch-callout: none
   cursor: default
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--bg-raised) 70%, transparent), var(--bg-content))
+  // Pontilhado (tamanho e posição vêm do zoom e da grade, no componente).
+  background-color: var(--bg-content)
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text-muted) 45%, transparent) 1.2px, transparent 1.6px)
   outline: none
 
 .panning
@@ -28,7 +30,6 @@
   top: 0
   left: 0
   transform-origin: 0 0
-  will-change: transform
   box-shadow: 0 10px 40px rgb(0 0 0 / 0.45)
 
 .image
@@ -41,6 +42,45 @@
   width: 100%
   height: 100%
   background: #e9e4d8
+  // Chão desenhado só com CSS: para improvisar uma estrada, uma sala, uma clareira.
+  &[data-floor="grama"]
+    background-color: #5d8a3a
+    background-image: radial-gradient(circle at 20% 30%, rgb(255 255 255 / 0.07) 2px, transparent 3px), radial-gradient(circle at 70% 60%, rgb(0 0 0 / 0.12) 2px, transparent 3px), radial-gradient(circle at 40% 80%, rgb(140 190 80 / 0.5) 1px, transparent 2px)
+    background-size: 23px 23px, 31px 31px, 13px 13px
+  &[data-floor="terra"]
+    background-color: #8a6a45
+    background-image: radial-gradient(circle at 30% 40%, rgb(0 0 0 / 0.15) 2px, transparent 3px), radial-gradient(circle at 70% 70%, rgb(255 230 190 / 0.12) 1.5px, transparent 2.5px)
+    background-size: 19px 19px, 27px 27px
+  &[data-floor="areia"]
+    background-color: #d9c08a
+    background-image: radial-gradient(circle, rgb(120 90 40 / 0.18) 1px, transparent 1.6px), radial-gradient(circle, rgb(255 255 255 / 0.25) 1px, transparent 1.6px)
+    background-size: 9px 9px, 14px 14px
+    background-position: 0 0, 5px 7px
+  &[data-floor="neve"]
+    background-color: #eef3f7
+    background-image: radial-gradient(circle, rgb(150 175 200 / 0.3) 1.5px, transparent 2.5px)
+    background-size: 21px 21px
+  &[data-floor="agua"]
+    background-color: #2f6f99
+    background-image: repeating-radial-gradient(circle at 0 100%, rgb(255 255 255 / 0.08) 0 2px, transparent 2px 14px)
+    background-size: 56px 28px
+  &[data-floor="madeira"]
+    background-color: #9a6b3e
+    background-image: linear-gradient(90deg, rgb(0 0 0 / 0.28) 2px, transparent 2px), repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 3px, transparent 3px 9px)
+    background-size: 60px 100%, 100% 100%
+  &[data-floor="pedra"]
+    background-color: #7c7f84
+    background-image: linear-gradient(rgb(0 0 0 / 0.35) 2px, transparent 2px), linear-gradient(90deg, rgb(0 0 0 / 0.35) 2px, transparent 2px), radial-gradient(circle at 40% 40%, rgb(255 255 255 / 0.08) 6px, transparent 12px)
+    background-size: 100% 40px, 64px 80px, 32px 40px
+    background-position: 0 0, 0 0, 0 0
+  &[data-floor="lajota"]
+    background-color: #e9e4d8
+    background-image: radial-gradient(circle at 30% 30%, rgb(255 255 255 / 0.35) 10px, transparent 30px)
+    background-size: 96px 96px
+  &[data-floor="masmorra"]
+    background-color: #2b2a2f
+    background-image: linear-gradient(rgb(0 0 0 / 0.5) 2px, transparent 2px), linear-gradient(90deg, rgb(0 0 0 / 0.5) 2px, transparent 2px), radial-gradient(circle at 30% 30%, rgb(255 255 255 / 0.05) 8px, transparent 16px)
+    background-size: 48px 48px, 48px 48px, 48px 48px
 
 .grid
   position: absolute
@@ -52,7 +92,7 @@
 .token, .object
   @include reset-interactive
   position: absolute
-  transform: translate(-50%, -50%)
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg))
   transition: left 160ms ease-out, top 160ms ease-out
   &:focus-visible
     outline: calc(3px / var(--z)) solid var(--accent)
@@ -73,13 +113,31 @@
     object-fit: contain
     pointer-events: none
 
-.objectLabel
-  padding: 2px 6px
-  border: 1px dashed rgb(0 0 0 / 0.5)
-  border-radius: 4px
-  background: rgb(255 255 255 / 0.7)
-  color: #111
-  font-size: calc(12px / var(--z))
+.object
+  container-type: size
+
+// Objeto sem imagem: quadrado arredondado do tamanho dele, com o símbolo ou o nome.
+.objectBox
+  display: grid
+  place-items: center
+  width: 100%
+  height: 100%
+  border: max(2px, 5%) solid color-mix(in srgb, var(--token-color) 70%, #000)
+  border-radius: 18%
+  background: color-mix(in srgb, var(--token-color) 30%, #f4efe4)
+  color: #1b1b1f
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35)
+  svg
+    width: 55cqmin
+    height: 55cqmin
+
+.objectText
+  padding: 0 6%
+  font-size: 22cqmin
+  font-weight: 600
+  line-height: 1.1
+  text-align: center
+  overflow-wrap: anywhere
 
 .face
   display: grid
@@ -115,6 +173,11 @@
 
 .face
   container-type: size
+
+.tokenIcon
+  width: 55cqh
+  height: 55cqh
+  color: var(--text)
 
 .initial
   font-family: var(--font-display)
@@ -186,14 +249,34 @@
   align-items: center
   gap: 2px
   padding: 2px
-  border: 1px solid var(--border)
+  border: 1px solid transparent
   border-radius: var(--radius-lg)
-  background: color-mix(in srgb, var(--bg-content) 88%, transparent)
-  backdrop-filter: blur(8px)
+  opacity: 0.55
+  transition: opacity 140ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out
+  &:hover, &:focus-within
+    opacity: 1
+    border-color: var(--border)
+    background: color-mix(in srgb, var(--bg-content) 88%, transparent)
+    backdrop-filter: blur(8px)
+    .zoomMore
+      display: contents
+  @include mobile
+    bottom: calc(var(--space-2) + 72px)
+    right: var(--space-2)
+
+.zoomMore
+  display: none
 
 .zoomValue
-  min-width: 44px
+  @include reset-interactive
+  min-width: 48px
+  min-height: 36px
+  padding: 0 var(--space-2)
+  border-radius: var(--radius-md)
   text-align: center
   @include text-caption
-  color: var(--text-muted)
+  color: var(--text)
   font-variant-numeric: tabular-nums
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6)
+  &:focus-visible
+    @include focus-ring

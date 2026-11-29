@@ -39,3 +39,4 @@ export { isHexColor, NARRATOR_COLOR, playerColorStyle, PRESET_COLORS, readableOn
 export { ColorPicker, type ColorPickerProps } from "./components/ColorPicker/ColorPicker";
 export { toast, Toaster } from "./components/Toast/Toast";
 export { BottomSheet, BottomSheetClose, type BottomSheetProps } from "./components/BottomSheet/BottomSheet";
+export { Tooltip } from "./components/Tooltip/Tooltip";

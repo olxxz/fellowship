@@ -21,7 +21,10 @@ export interface SeatPresence {
 }
 
 /** Cards da Mesa: um por jogador (o personagem dele) e o Narrador (o mestre). */
-export function MesaCards({ seats, presence, portraits, meId }: { seats: MesaSeat[]; presence: Record<string, SeatPresence>; portraits: boolean; meId: string }) {
+export function MesaCards({ seats: all, presence, portraits, meId, onlyPresent }: { seats: MesaSeat[]; presence: Record<string, SeatPresence>; portraits: boolean; meId: string; onlyPresent?: boolean }) {
+  // No mapa, só quem está na chamada aparece (ninguém na voz = nenhum card).
+  const seats = onlyPresent ? all.filter((s) => presence[s.userId] && !presence[s.userId]!.offline) : all;
+  if (onlyPresent && seats.length === 0) return null;
   return (
     <div className={cx(styles.participants, portraits && styles.portraits)}>
       {seats.map((s) => {

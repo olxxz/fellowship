@@ -1,27 +1,7 @@
 "use client";
 
-import {
-  Button,
-  IconButton,
-  Popover,
-  Sheet,
-  Tabs,
-  cx,
-  playerColorStyle,
-  toast,
-} from "@fellowship/ui";
-import type {
-  Campaign,
-  CampaignMember,
-  CampaignSession,
-  Channel,
-  Character,
-  MapToken,
-  Profile,
-  Reaction,
-  RollPayload,
-  Sticker,
-} from "@fellowship/db";
+import { Button, Icon, IconButton, Popover, Sheet, Tabs, cx, playerColorStyle, toast } from "@fellowship/ui";
+import type { Campaign, CampaignMember, CampaignSession, Channel, Character, MapToken, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -31,11 +11,7 @@ import { DiceTray } from "@/components/mesa/DiceTray";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { CharacterSheet } from "@/components/sheet/CharacterSheet";
 import type { SheetModel } from "@/lib/sheets/template";
-import {
-  endSessionAction,
-  setSceneAction,
-  startSessionAction,
-} from "@/lib/app/campaign-actions";
+import { endSessionAction, reopenSessionAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
 import type { ChatAuthor, ChatMsg } from "@/lib/chat/source";
 import { useVoice } from "@/lib/livekit/VoiceProvider";
 import { useFlag } from "@/lib/prefs";
@@ -47,23 +23,14 @@ import { MesaCards, type MesaSeat, type SeatPresence } from "./MesaCards";
 import styles from "./Mesa.module.sass";
 import { useMesaFeed } from "./useMesaFeed";
 import { MapBoard, type GridSpec } from "./map/MapBoard";
-import {
-  NotesModal,
-  SceneSettingsPanel,
-  ScenesPanel,
-  TokenModal,
-  TokensPanel,
-} from "./map/MapPanels";
+import { NotesModal, SceneSettingsPanel, ScenesPanel, TokenModal, TokensPanel } from "./map/MapPanels";
 import { useMapData, type MapApi, type MapData } from "./map/useMapData";
 import { useShell } from "@/components/shell/ShellContext";
 import { useHotkey } from "@/lib/hotkeys";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
 
-type P = Pick<
-  Profile,
-  "id" | "display_name" | "username" | "avatar_url" | "color" | "bio"
-> & { banner_url?: string | null };
+type P = Pick<Profile, "id" | "display_name" | "username" | "avatar_url" | "color" | "bio"> & { banner_url?: string | null };
 type MobileTab = "mesa" | "chat" | "ficha";
 type ChatData = {
   channel: Channel;
@@ -104,20 +71,7 @@ export function MesaRoom(props: {
   model: SheetModel;
   map: MapData;
 }) {
-  const {
-    spaceId,
-    campaign,
-    session,
-    me,
-    isMaster,
-    members,
-    profiles,
-    characters,
-    ingame,
-    outgame,
-    voiceChannel,
-    model,
-  } = props;
+  const { spaceId, campaign, session, me, isMaster, members, profiles, characters, ingame, outgame, voiceChannel, model } = props;
   const voice = useVoice();
   const router = useRouter();
   const [chatOpen, setChatOpen] = useFlag("mesa:chat", true);
@@ -155,6 +109,26 @@ export function MesaRoom(props: {
     at: { x: number; y: number } | null;
   } | null>(null);
   const [notesFor, setNotesFor] = useState<MapToken | null>(null);
+  // Fichas fixadas na mesa (janelas que ficam abertas por cima do mapa), lembradas por campanha neste aparelho.
+  const pinKey = `mesa:fixadas:${campaign.id}`;
+  const [pinned, setPinnedState] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(pinKey) ?? "[]") as string[];
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lido depois de montar: o servidor não conhece o localStorage
+      if (Array.isArray(saved) && saved.length) setPinnedState(saved);
+    } catch {
+      // sem armazenamento: nada fixado
+    }
+  }, [pinKey]);
+  function setPinned(ids: string[]) {
+    setPinnedState(ids);
+    try {
+      localStorage.setItem(pinKey, JSON.stringify(ids));
+    } catch {
+      // sem armazenamento: vale só agora
+    }
+  }
   const uploadFolder = `${spaceId}/personagens/${me.id}`;
 
   // Modo imersivo: esconde as barras do app (encostar no topo mostra a barra para sair).
@@ -168,43 +142,25 @@ export function MesaRoom(props: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => () => shell.setImmersive(false), []);
 
-  const authors = useMemo(
-    () => profiles as Record<string, ChatAuthor>,
-    [profiles],
-  );
-  const myCharacters = characters.filter(
-    (c) => c.kind === "pc" && c.owner_id === me.id,
-  );
-  const [sheetId, setSheetId] = useState<string | null>(() =>
-    isMaster ? (characters[0]?.id ?? null) : (myCharacters[0]?.id ?? null),
-  );
+  const authors = useMemo(() => profiles as Record<string, ChatAuthor>, [profiles]);
+  const myCharacters = characters.filter((c) => c.kind === "pc" && c.owner_id === me.id);
+  const [sheetId, setSheetId] = useState<string | null>(() => (isMaster ? (characters[0]?.id ?? null) : (myCharacters[0]?.id ?? null)));
   const sheetCharacter = characters.find((c) => c.id === sheetId) ?? null;
   const myCharacter = myCharacters[0] ?? null;
 
   // Lugares na Mesa: o Narrador (mestre) e cada jogador com o primeiro personagem dele.
   const seats = useMemo<MesaSeat[]>(() => {
     const list: MesaSeat[] = [];
-    const sorted = [...members]
-      .filter((m) => m.role !== "espectador")
-      .sort((a, b) => (a.role === "mestre" ? -1 : b.role === "mestre" ? 1 : 0));
+    const sorted = [...members].filter((m) => m.role !== "espectador").sort((a, b) => (a.role === "mestre" ? -1 : b.role === "mestre" ? 1 : 0));
     for (const m of sorted) {
       const p = profiles[m.user_id];
-      const pc = characters.find(
-        (c) => c.kind === "pc" && c.owner_id === m.user_id,
-      );
+      const pc = characters.find((c) => c.kind === "pc" && c.owner_id === m.user_id);
       list.push({
         userId: m.user_id,
-        characterName:
-          m.role === "mestre"
-            ? "Narrador"
-            : (pc?.name ?? p?.display_name ?? "Jogador"),
+        characterName: m.role === "mestre" ? "Narrador" : (pc?.name ?? p?.display_name ?? "Jogador"),
         playerName: p?.display_name ?? "Alguém",
-        color:
-          m.role === "mestre"
-            ? campaign.color
-            : (pc?.color ?? p?.color ?? "#9b9ba5"),
-        portraitUrl:
-          m.role === "mestre" ? undefined : (pc?.portrait_url ?? undefined),
+        color: m.role === "mestre" ? campaign.color : (pc?.color ?? p?.color ?? "#9b9ba5"),
+        portraitUrl: m.role === "mestre" ? undefined : (pc?.portrait_url ?? undefined),
         playerAvatarUrl: p?.avatar_url ?? undefined,
       });
     }
@@ -219,33 +175,21 @@ export function MesaRoom(props: {
     const people = voiceChannel ? (roomPresence[voiceChannel.id] ?? []) : [];
     for (const s of seats) {
       const p = people.find((x) => x.userId === s.userId);
-      map[s.userId] = p
-        ? { muted: p.muted, speaking: p.speaking }
-        : { offline: true };
+      map[s.userId] = p ? { muted: p.muted, speaking: p.speaking } : { offline: true };
     }
     return map;
   }, [seats, roomPresence, voiceChannel]);
 
   function bubble(b: Bubble) {
     setBubbles((all) => [...all.filter((x) => x.id !== b.id), b].slice(-4));
-    setTimeout(
-      () =>
-        setBubbles((all) =>
-          all.map((x) => (x.id === b.id ? { ...x, leaving: true } : x)),
-        ),
-      6000,
-    );
-    setTimeout(
-      () => setBubbles((all) => all.filter((x) => x.id !== b.id)),
-      6400,
-    );
+    setTimeout(() => setBubbles((all) => all.map((x) => (x.id === b.id ? { ...x, leaving: true } : x))), 6000);
+    setTimeout(() => setBubbles((all) => all.filter((x) => x.id !== b.id)), 6400);
   }
 
   // Falas e rolagens novas do ingame: dados 3D para todos; bolhas quando o chat não está à vista.
   const chatVisible = useRef(false);
   useEffect(() => {
-    chatVisible.current =
-      (chatOpen && chatTab === "ingame") || mobileTab === "chat";
+    chatVisible.current = (chatOpen && chatTab === "ingame") || mobileTab === "chat";
   }, [chatOpen, chatTab, mobileTab]);
   useMesaFeed(ingame?.channel.id, (m) => {
     const author = profiles[m.author_id];
@@ -312,62 +256,43 @@ export function MesaRoom(props: {
 
   function toggleFullscreen() {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void mesaRef.current?.requestFullscreen?.();
+    // A página inteira (não só a Mesa): menus, fichas e avisos continuam aparecendo, e a barra lateral segue acessível.
+    else void document.documentElement.requestFullscreen?.();
   }
 
-  const topic = [
-    campaign.name,
-    session
-      ? `Sessão ${session.number}${session.title ? `: ${session.title}` : ""}`
-      : null,
-    campaign.scene_name,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const topic = [campaign.name, session ? `Sessão ${session.number}${session.title ? `: ${session.title}` : ""}` : null, campaign.scene_name].filter(Boolean).join(" · ");
+
+  const characterSheet = (c: Character) => (
+    <CharacterSheet
+      key={c.id}
+      character={c}
+      spaceId={spaceId}
+      campaignId={campaign.id}
+      meId={me.id}
+      canEdit={isMaster || c.owner_id === me.id}
+      isMaster={isMaster}
+      ownerName={c.owner_id ? (profiles[c.owner_id]?.display_name ?? null) : null}
+      mesaChannelId={ingame?.channel.id ?? null}
+      model={model}
+      compact
+    />
+  );
 
   const sheet = sheetCharacter ? (
     <>
       {isMaster && characters.length > 1 && (
-        <div
-          className={styles.sheetChoice}
-          role="group"
-          aria-label="Escolher ficha"
-        >
+        <div className={styles.sheetChoice} role="group" aria-label="Escolher ficha">
           {characters.map((c) => (
-            <Button
-              key={c.id}
-              variant={c.id === sheetId ? "primary" : "secondary"}
-              onClick={() => setSheetId(c.id)}
-            >
+            <Button key={c.id} variant={c.id === sheetId ? "primary" : "secondary"} onClick={() => setSheetId(c.id)}>
               {c.name}
             </Button>
           ))}
         </div>
       )}
-      <CharacterSheet
-        key={sheetCharacter.id}
-        character={sheetCharacter}
-        spaceId={spaceId}
-        campaignId={campaign.id}
-        meId={me.id}
-        canEdit={isMaster || sheetCharacter.owner_id === me.id}
-        isMaster={isMaster}
-        ownerName={
-          sheetCharacter.owner_id
-            ? (profiles[sheetCharacter.owner_id]?.display_name ?? null)
-            : null
-        }
-        mesaChannelId={ingame?.channel.id ?? null}
-        model={model}
-        compact
-      />
+      {characterSheet(sheetCharacter)}
     </>
   ) : (
-    <p className={styles.emptyStage}>
-      {isMaster
-        ? "Nenhum personagem na campanha ainda."
-        : "Você ainda não tem personagem. Crie o seu em Fichas."}
-    </p>
+    <p className={styles.emptyStage}>{isMaster ? "Nenhum personagem na campanha ainda." : "Você ainda não tem personagem. Crie o seu em Fichas."}</p>
   );
 
   const chatRoom = (data: ChatData, mode: "ingame" | "outgame") => (
@@ -390,24 +315,15 @@ export function MesaRoom(props: {
       readOnlyReason="Quem está assistindo não escreve na mesa."
       intro={{
         title: mode === "ingame" ? "Ingame" : "Outgame",
-        text:
-          mode === "ingame"
-            ? "Aqui falam os personagens. As rolagens da Mesa e das fichas aparecem aqui."
-            : "Conversa entre jogadores, fora do personagem.",
+        text: mode === "ingame" ? "Aqui falam os personagens. As rolagens da Mesa e das fichas aparecem aqui." : "Conversa entre jogadores, fora do personagem.",
       }}
       rollAs={mode === "ingame" ? props.rollAs : undefined}
     />
   );
 
   const appActions = (
-    <>
-      <IconButton
-        variant="ghost"
-        icon="grid"
-        label={portraits ? "Mostrar cards completos" : "Mostrar só os retratos"}
-        aria-pressed={portraits}
-        onClick={() => setPortraits(!portraits)}
-      />
+    <span className={styles.dim}>
+      <IconButton variant="ghost" icon="grid" label={portraits ? "Mostrar cards completos" : "Mostrar só os retratos"} aria-pressed={portraits} onClick={() => setPortraits(!portraits)} />
       <IconButton
         className={styles.hideMobile}
         variant="ghost"
@@ -420,30 +336,17 @@ export function MesaRoom(props: {
         className={styles.hideMobile}
         variant="ghost"
         icon="immersive"
-        label={
-          immersive
-            ? "Sair do modo imersivo (I)"
-            : "Modo imersivo: esconder as barras (I)"
-        }
+        label={immersive ? "Sair do modo imersivo (I)" : "Modo imersivo: esconder as barras (I)"}
         aria-pressed={immersive}
         onClick={() => setImmersive(!immersive)}
       />
-      <IconButton
-        className={styles.hideMobile}
-        variant="ghost"
-        icon="fullscreen"
-        label="Tela cheia"
-        onClick={toggleFullscreen}
-      />
-    </>
+      <IconButton className={styles.hideMobile} variant="ghost" icon="fullscreen" label="Tela cheia" onClick={toggleFullscreen} />
+    </span>
   );
 
-  const controls = (
-    <div
-      className={cx(styles.controls, mapMode && styles.hudControls)}
-      role="toolbar"
-      aria-label="Controles da Mesa"
-    >
+  // Ações do app (voz, sessão, sair) e do jogo (dados, falar, ficha). No mapa ficam em lugares diferentes.
+  const voiceControls = (
+    <>
       {voice.enabled && voiceChannel && !inThisVoice ? (
         <Button
           variant="primary"
@@ -474,13 +377,22 @@ export function MesaRoom(props: {
             disabled={!live}
             onClick={() => void voice.toggleCamera()}
           />
-          <IconButton
-            icon="settings"
-            label="Voz e vídeo (microfone, saída de som, volume)"
-            onClick={() => voice.setSettingsOpen(true)}
-          />
+          <IconButton icon="settings" label="Voz e vídeo (microfone, saída de som, volume)" onClick={() => voice.setSettingsOpen(true)} />
         </>
       ) : null}
+    </>
+  );
+  const leaveControl = (
+    <>
+      {live ? (
+        <IconButton className={styles.leave} icon="leave" label="Sair da voz" variant="danger" onClick={voice.leave} />
+      ) : (
+        <IconButton className={styles.leave} icon="leave" label="Sair da Mesa" variant="danger" loading={leaving} onClick={() => startLeaving(() => router.push(appSpaceHref(spaceId)))} />
+      )}
+    </>
+  );
+  const tableControls = (
+    <>
       {props.canPlay && ingame && (
         <Popover.Root open={diceOpen} onOpenChange={setDiceOpen}>
           <Popover.Trigger
@@ -493,118 +405,67 @@ export function MesaRoom(props: {
           <Popover.Popup title="Bandeja de dados">
             <DiceTray
               master={isMaster}
-              note={
-                isMaster
-                  ? "O servidor sorteia; todos veem os dados caírem na mesa."
-                  : myCharacter
-                    ? `Rola como ${myCharacter.name}.`
-                    : null
-              }
+              note={isMaster ? "O servidor sorteia; todos veem os dados caírem na mesa." : myCharacter ? `Rola como ${myCharacter.name}.` : null}
               onRoll={(f, hidden) => void postRoll(f, hidden)}
             />
           </Popover.Popup>
         </Popover.Root>
       )}
-      {!chatOpen && ingame?.canSend && (
-        <QuickWrite
-          channelId={ingame.channel.id}
-          spaceId={spaceId}
-          meId={me.id}
-        />
-      )}
+      {!chatOpen && ingame?.canSend && <QuickWrite channelId={ingame.channel.id} spaceId={spaceId} meId={me.id} />}
       <Button className={styles.hideMobile} icon="sheet" onClick={openSheet}>
         Ficha
       </Button>
-      {live ? (
-        <IconButton
-          className={styles.leave}
-          icon="leave"
-          label="Sair da voz"
-          variant="danger"
-          onClick={voice.leave}
-        />
-      ) : (
-        <IconButton
-          className={styles.leave}
-          icon="leave"
-          label="Sair da Mesa"
-          variant="danger"
-          loading={leaving}
-          onClick={() => startLeaving(() => router.push(appSpaceHref(spaceId)))}
-        />
-      )}
+    </>
+  );
+  const controls = mapMode ? (
+    <>
+      <div className={cx(styles.controls, styles.hudControls)} role="toolbar" aria-label="Jogo">
+        {tableControls}
+      </div>
+      <div className={styles.hudApp} role="toolbar" aria-label="Voz e sessão">
+        {voiceControls}
+        {isMaster && <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact />}
+        {leaveControl}
+      </div>
+    </>
+  ) : (
+    <div className={styles.controls} role="toolbar" aria-label="Controles da Mesa">
+      {voiceControls}
+      {tableControls}
+      {leaveControl}
     </div>
   );
 
   const seatCards = live ? (
-    <MesaLiveCards
-      room={voice.room!}
-      seats={seats}
-      portraits={portraits || mapMode}
-      meId={me.id}
-    />
+    <MesaLiveCards room={voice.room!} seats={seats} portraits={portraits || mapMode} meId={me.id} onlyPresent={mapMode} />
   ) : (
-    <MesaCards
-      seats={seats}
-      presence={presence}
-      portraits={portraits || mapMode}
-      meId={me.id}
-    />
+    <MesaCards seats={seats} presence={presence} portraits={portraits || mapMode} meId={me.id} onlyPresent={mapMode} />
   );
 
   const preparing = isMaster && scene && scene.id !== map.data.activeId;
 
   return (
     <>
-      {!immersive && (
-        <ContentHeader
-          icon="dice"
-          title="Mesa"
-          topic={topic}
-          actions={appActions}
-        />
-      )}
+      {!immersive && <ContentHeader icon="dice" title="Mesa" topic={topic} actions={appActions} />}
       {immersive && (
         <div className={styles.immersiveZone}>
-          <div
-            className={styles.immersiveBar}
-            role="toolbar"
-            aria-label="Barra da Mesa"
-          >
+          <div className={styles.immersiveBar} role="toolbar" aria-label="Barra da Mesa">
             <span className={styles.immersiveTitle}>{topic}</span>
             {appActions}
           </div>
         </div>
       )}
 
-      <div
-        ref={mesaRef}
-        className={cx(
-          styles.mesa,
-          !chatOpen && styles.noChat,
-          mapMode && styles.mapMode,
-        )}
-        data-tab={mobileTab}
-      >
+      <div ref={mesaRef} className={cx(styles.mesa, !chatOpen && styles.noChat, mapMode && styles.mapMode)} data-tab={mobileTab}>
         <div className={styles.tabs} role="group" aria-label="Ver">
           {(["mesa", "chat", "ficha"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              className={styles.tab}
-              aria-pressed={mobileTab === tab}
-              onClick={() => setMobileTab(tab)}
-            >
+            <button key={tab} type="button" className={styles.tab} aria-pressed={mobileTab === tab} onClick={() => setMobileTab(tab)}>
               {tab === "mesa" ? "Mesa" : tab === "chat" ? "Chat" : "Ficha"}
             </button>
           ))}
         </div>
 
-        <section
-          className={cx(styles.stage, mapMode && styles.stageMap)}
-          aria-label={mapMode ? "Mapa" : "Participantes"}
-          style={playerColorStyle(campaign.color)}
-        >
+        <section className={cx(styles.stage, mapMode && styles.stageMap)} aria-label={mapMode ? "Mapa" : "Participantes"} style={playerColorStyle(campaign.color)}>
           {mapMode && scene ? (
             <>
               <MapBoard
@@ -613,19 +474,13 @@ export function MesaRoom(props: {
                 grid={grid}
                 characters={characters}
                 meId={me.id}
-                myColor={
-                  isMaster
-                    ? campaign.color
-                    : (myCharacter?.color ?? me.color ?? campaign.color)
-                }
+                myColor={isMaster ? campaign.color : (myCharacter?.color ?? me.color ?? campaign.color)}
                 isMaster={isMaster}
                 uploadFolder={uploadFolder}
                 onOpenSheet={openSheetFor}
                 onEditToken={(t) => setTokenModal({ token: t, at: null })}
                 onNotes={setNotesFor}
-                onAddHere={(x, y) =>
-                  setTokenModal({ token: null, at: { x, y } })
-                }
+                onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
               />
               <div className={styles.hudTop}>
                 <div className={styles.hudScene}>
@@ -642,8 +497,7 @@ export function MesaRoom(props: {
               {preparing && (
                 <div className={styles.preparing} role="status">
                   <span>
-                    Preparando <strong>{scene.name}</strong>: os jogadores não
-                    veem.
+                    Preparando <strong>{scene.name}</strong>: os jogadores não veem.
                   </span>
                   <Button
                     variant="primary"
@@ -656,10 +510,7 @@ export function MesaRoom(props: {
                   >
                     Mostrar para todos
                   </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => setViewId(map.data.activeId)}
-                  >
+                  <Button variant="ghost" onClick={() => setViewId(map.data.activeId)}>
                     {map.data.activeId ? "Voltar à cena mostrada" : "Fechar"}
                   </Button>
                 </div>
@@ -667,9 +518,7 @@ export function MesaRoom(props: {
               {isMaster && (
                 <MapToolbar
                   api={map}
-                  spaceId={spaceId}
                   campaign={campaign}
-                  session={session}
                   scene={scene}
                   viewId={viewId}
                   setViewId={setViewId}
@@ -677,9 +526,7 @@ export function MesaRoom(props: {
                   onPreview={setGridPreview}
                   onAddToken={() => setTokenModal({ token: null, at: null })}
                   onEditToken={(t) => setTokenModal({ token: t, at: null })}
-                  onHiddenRoll={() =>
-                    void postRoll("1d20", true, "Rolagem oculta")
-                  }
+                  onHiddenRoll={() => void postRoll("1d20", true, "Rolagem oculta")}
                 />
               )}
               {controls}
@@ -705,9 +552,7 @@ export function MesaRoom(props: {
                   ) : (
                     <span className={styles.sceneLabel}>Sem sessão aberta</span>
                   )}
-                  <span className={styles.sceneName}>
-                    {campaign.scene_name ?? campaign.name}
-                  </span>
+                  <span className={styles.sceneName}>{campaign.scene_name ?? campaign.name}</span>
                 </div>
                 {isMaster && (
                   <MasterTools
@@ -718,9 +563,7 @@ export function MesaRoom(props: {
                     api={map}
                     viewId={viewId}
                     setViewId={setViewId}
-                    onHiddenRoll={() =>
-                      void postRoll("1d20", true, "Rolagem oculta")
-                    }
+                    onHiddenRoll={() => void postRoll("1d20", true, "Rolagem oculta")}
                   />
                 )}
               </div>
@@ -743,12 +586,7 @@ export function MesaRoom(props: {
           {bubbles.length > 0 && (
             <ol className={styles.bubbles} aria-live="polite">
               {bubbles.map((b) => (
-                <li
-                  key={b.id}
-                  className={styles.bubble}
-                  style={playerColorStyle(b.color)}
-                  data-leaving={b.leaving ? "" : undefined}
-                >
+                <li key={b.id} className={styles.bubble} style={playerColorStyle(b.color)} data-leaving={b.leaving ? "" : undefined}>
                   <span className={styles.bubbleName}>{b.name}</span>
                   <span className={styles.bubbleText}>{b.text}</span>
                 </li>
@@ -759,11 +597,7 @@ export function MesaRoom(props: {
 
         {(chatOpen || mobileTab === "chat") && (
           <aside className={styles.chat} aria-label="Chat da campanha">
-            <Tabs.Root
-              className={styles.chatTabs}
-              value={chatTab}
-              onValueChange={(v) => setChatTab(String(v))}
-            >
+            <Tabs.Root className={styles.chatTabs} value={chatTab} onValueChange={(v) => setChatTab(String(v))}>
               <Tabs.List>
                 <Tabs.Tab value="ingame">Ingame</Tabs.Tab>
                 <Tabs.Tab value="outgame">Outgame</Tabs.Tab>
@@ -790,38 +624,76 @@ export function MesaRoom(props: {
         onOpenChange={setSheetOpen}
         title={isMaster ? "Fichas" : "Ficha"}
         description={isMaster ? "Você vê e edita todas as fichas." : undefined}
+        resizeKey="mesa"
+        actions={
+          sheetCharacter && !pinned.includes(sheetCharacter.id) ? (
+            <IconButton
+              icon="pin"
+              variant="ghost"
+              label="Fixar esta ficha na mesa (fica aberta por cima do mapa)"
+              onClick={() => {
+                setPinned([...pinned, sheetCharacter.id]);
+                setSheetOpen(false);
+              }}
+            />
+          ) : undefined
+        }
       >
         {sheet}
       </Sheet>
+      {pinned.map((id, i) => {
+        const c = characters.find((x) => x.id === id);
+        if (!c) return null;
+        return (
+          <PinnedSheet key={id} index={i} title={c.name} onClose={() => setPinned(pinned.filter((x) => x !== id))}>
+            {characterSheet(c)}
+          </PinnedSheet>
+        );
+      })}
       {scene && isMaster && (
         <>
-          <TokenModal
-            api={map}
-            scene={scene}
-            folder={uploadFolder}
-            token={tokenModal?.token ?? null}
-            at={tokenModal?.at ?? null}
-            open={!!tokenModal}
-            onOpenChange={(o) => !o && setTokenModal(null)}
-          />
-          <NotesModal
-            api={map}
-            token={notesFor}
-            open={!!notesFor}
-            onOpenChange={(o) => !o && setNotesFor(null)}
-          />
+          <TokenModal api={map} scene={scene} folder={uploadFolder} token={tokenModal?.token ?? null} at={tokenModal?.at ?? null} open={!!tokenModal} onOpenChange={(o) => !o && setTokenModal(null)} />
+          <NotesModal api={map} token={notesFor} open={!!notesFor} onOpenChange={(o) => !o && setNotesFor(null)} />
         </>
       )}
     </>
   );
 }
 
+/** Ficha fixada na mesa: janela que se arrasta pelo título e se redimensiona pelo canto. */
+function PinnedSheet({ title, index, onClose, children }: { title: string; index: number; onClose: () => void; children: React.ReactNode }) {
+  const [pos, setPos] = useState({ x: 72 + index * 28, y: 72 + index * 28 });
+  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  return (
+    <section className={styles.pinned} style={{ left: pos.x, top: pos.y }} aria-label={`Ficha fixada: ${title}`}>
+      <header
+        className={styles.pinnedHead}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest("button")) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, px: pos.x, py: pos.y };
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          setPos({ x: Math.max(0, Math.min(window.innerWidth - 120, d.px + e.clientX - d.x)), y: Math.max(0, Math.min(window.innerHeight - 48, d.py + e.clientY - d.y)) });
+        }}
+        onPointerUp={() => (drag.current = null)}
+        title="Arraste para mover"
+      >
+        <Icon name="pin" size={16} />
+        <span className={styles.pinnedTitle}>{title}</span>
+        <IconButton icon="close" variant="ghost" label={`Desafixar a ficha de ${title}`} onClick={onClose} />
+      </header>
+      <div className={styles.pinnedBody}>{children}</div>
+    </section>
+  );
+}
+
 /** Ferramentas do mestre no mapa: coluna à esquerda (cenas, ajustar cena, fichas, sessão, rolagem oculta). */
 function MapToolbar({
   api,
-  spaceId,
   campaign,
-  session,
   scene,
   viewId,
   setViewId,
@@ -832,9 +704,7 @@ function MapToolbar({
   onHiddenRoll,
 }: {
   api: MapApi;
-  spaceId: string;
   campaign: Campaign;
-  session: CampaignSession | null;
   scene: NonNullable<ReturnType<MapApi["data"]["scenes"]["find"]>>;
   viewId: string | null;
   setViewId: (id: string | null) => void;
@@ -845,100 +715,67 @@ function MapToolbar({
   onHiddenRoll: () => void;
 }) {
   return (
-    <div
-      className={styles.hudTools}
-      role="toolbar"
-      aria-label="Ferramentas do mestre"
-      aria-orientation="vertical"
-    >
+    <div className={styles.hudTools} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
       <Popover.Root>
         <Popover.Trigger render={<IconButton icon="layers" label="Cenas" />} />
         <Popover.Popup side="right" align="start" title="Cenas">
-          <ScenesPanel
-            api={api}
-            campaignId={campaign.id}
-            viewId={viewId}
-            setViewId={setViewId}
-            folder={folder}
-          />
+          <ScenesPanel api={api} campaignId={campaign.id} viewId={viewId} setViewId={setViewId} folder={folder} />
         </Popover.Popup>
       </Popover.Root>
       <Popover.Root>
-        <Popover.Trigger
-          render={<IconButton icon="grid" label="Ajustar cena e grade" />}
-        />
+        <Popover.Trigger render={<IconButton icon="grid" label="Ajustar cena e grade" />} />
         <Popover.Popup side="right" align="start" title="Ajustar cena">
-          <SceneSettingsPanel
-            key={scene.id}
-            api={api}
-            scene={scene}
-            folder={folder}
-            onPreview={onPreview}
-          />
+          <SceneSettingsPanel key={scene.id} api={api} scene={scene} folder={folder} onPreview={onPreview} />
         </Popover.Popup>
       </Popover.Root>
       <Popover.Root>
-        <Popover.Trigger
-          render={<IconButton icon="users" label="Fichas e biblioteca" />}
-        />
+        <Popover.Trigger render={<IconButton icon="users" label="Fichas e biblioteca" />} />
         <Popover.Popup side="right" align="start" title="Fichas">
-          <TokensPanel
-            api={api}
-            scene={scene}
-            onAdd={onAddToken}
-            onEdit={onEditToken}
-          />
+          <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} />
         </Popover.Popup>
       </Popover.Root>
       <span className={styles.hudToolsSep} />
-      <SessionButton
-        spaceId={spaceId}
-        campaign={campaign}
-        session={session}
-        compact
-      />
-      <IconButton
-        icon="eyeOff"
-        label="Rolagem oculta (1d20, só você vê)"
-        onClick={onHiddenRoll}
-      />
+      <IconButton icon="eyeOff" label="Rolagem oculta (1d20, só você vê)" onClick={onHiddenRoll} />
     </div>
   );
 }
 
-/** Abrir ou encerrar a sessão (no mapa, um botão de ícone). */
-function SessionButton({
-  spaceId,
-  campaign,
-  session,
-  compact,
-}: {
-  spaceId: string;
-  campaign: Campaign;
-  session: CampaignSession | null;
-  compact?: boolean;
-}) {
+/**
+ * Abrir, encerrar (dois cliques, em vermelho) ou reabrir a última sessão (encerrada sem querer, queda de
+ * internet ou de luz). No mapa, um botão de ícone.
+ */
+function SessionButton({ spaceId, campaign, session, compact }: { spaceId: string; campaign: Campaign; session: CampaignSession | null; compact?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [title, setTitle] = useState("");
-  const end = () =>
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    if (!confirming) return;
+    const t = setTimeout(() => setConfirming(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirming]);
+  const end = () => {
+    if (!confirming) return setConfirming(true);
+    setConfirming(false);
     start(async () => {
       const r = await endSessionAction(spaceId, campaign.id);
       if (r.error) return void toast.error(r.error);
-      toast.success(`Sessão ${session!.number} encerrada`);
+      toast.success(`Sessão ${session!.number} encerrada`, "Encerrou sem querer? Dá para reabrir em Abrir sessão.");
       router.refresh();
     });
+  };
   if (session)
     return compact ? (
       <IconButton
-        icon="leave"
-        label={`Encerrar a sessão ${session.number}`}
+        icon={confirming ? "check" : "close"}
+        variant="danger"
+        label={confirming ? "Clique de novo para encerrar a sessão" : `Encerrar a sessão ${session.number}`}
         loading={pending}
         onClick={end}
       />
     ) : (
-      <Button loading={pending} loadingLabel="Encerrando…" onClick={end}>
-        Encerrar sessão
+      <Button variant="danger" icon={confirming ? "check" : undefined} loading={pending} loadingLabel="Encerrando…" onClick={end}>
+        {confirming ? "Confirmar: encerrar" : "Encerrar sessão"}
       </Button>
     );
   return (
@@ -954,7 +791,7 @@ function SessionButton({
           )
         }
       />
-      <Popover.Popup side={compact ? "right" : "top"} title="Abrir sessão">
+      <Popover.Popup side="top" title="Abrir sessão">
         <form
           className={styles.sceneForm}
           onSubmit={(e) => {
@@ -962,30 +799,30 @@ function SessionButton({
             start(async () => {
               const r = await startSessionAction(spaceId, campaign.id, title);
               if (r.error) return void toast.error(r.error);
-              toast.success(
-                `Sessão ${r.number} aberta`,
-                "Tudo o que acontecer fica guardado nela.",
-              );
+              toast.success(`Sessão ${r.number} aberta`, "Tudo o que acontecer fica guardado nela.");
               setTitle("");
               router.refresh();
             });
           }}
         >
-          <input
-            className={styles.sceneInput}
-            value={title}
-            maxLength={80}
-            placeholder="Título (opcional)"
-            aria-label="Título da sessão"
-            onChange={(e) => setTitle(e.target.value)}
-          />
+          <input className={styles.sceneInput} value={title} maxLength={80} placeholder="Título (opcional)" aria-label="Título da sessão" onChange={(e) => setTitle(e.target.value)} />
+          <Button type="submit" variant="primary" loading={pending} loadingLabel="Abrindo…">
+            Abrir nova sessão
+          </Button>
           <Button
-            type="submit"
-            variant="primary"
-            loading={pending}
-            loadingLabel="Abrindo…"
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const r = await reopenSessionAction(spaceId, campaign.id);
+                if (r.error) return void toast.error(r.error);
+                toast.success(`Sessão ${r.number} reaberta`, "Continua de onde parou.");
+                router.refresh();
+              })
+            }
           >
-            Abrir
+            Reabrir a última sessão
           </Button>
         </form>
       </Popover.Popup>
@@ -1018,11 +855,7 @@ function MasterTools({
   const [sceneName, setSceneName] = useState(campaign.scene_name ?? "");
   const [sceneUrl, setSceneUrl] = useState(campaign.scene_url ?? "");
   return (
-    <div
-      className={styles.tools}
-      role="group"
-      aria-label="Ferramentas do mestre"
-    >
+    <div className={styles.tools} role="group" aria-label="Ferramentas do mestre">
       <SessionButton spaceId={spaceId} campaign={campaign} session={session} />
       <Popover.Root>
         <Popover.Trigger render={<Button icon="map">Cena</Button>} />
@@ -1032,26 +865,14 @@ function MasterTools({
             onSubmit={(e) => {
               e.preventDefault();
               start(async () => {
-                const r = await setSceneAction(
-                  spaceId,
-                  campaign.id,
-                  sceneName,
-                  sceneUrl,
-                );
+                const r = await setSceneAction(spaceId, campaign.id, sceneName, sceneUrl);
                 if (r.error) return void toast.error(r.error);
                 toast.success("Cena atualizada");
                 router.refresh();
               });
             }}
           >
-            <input
-              className={styles.sceneInput}
-              value={sceneName}
-              maxLength={80}
-              placeholder="A taverna do Corvo"
-              aria-label="Nome da cena"
-              onChange={(e) => setSceneName(e.target.value)}
-            />
+            <input className={styles.sceneInput} value={sceneName} maxLength={80} placeholder="A taverna do Corvo" aria-label="Nome da cena" onChange={(e) => setSceneName(e.target.value)} />
             <ImageUploadField
               label="Imagem de fundo"
               name="scene"
@@ -1061,9 +882,9 @@ function MasterTools({
               bucket="cenarios"
               folder={`${spaceId}/personagens/${meId}`}
               help="Mapa, paisagem ou ilustração. Aparece atrás dos cards."
-              // eslint-disable-next-line @next/next/no-img-element
               preview={(url) =>
                 url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={url}
                     alt=""
@@ -1077,12 +898,7 @@ function MasterTools({
                 ) : null
               }
             />
-            <Button
-              type="submit"
-              variant="primary"
-              loading={pending}
-              loadingLabel="Salvando…"
-            >
+            <Button type="submit" variant="primary" loading={pending} loadingLabel="Salvando…">
               Salvar cena
             </Button>
           </form>
@@ -1091,13 +907,7 @@ function MasterTools({
       <Popover.Root>
         <Popover.Trigger render={<Button icon="layers">Mapa</Button>} />
         <Popover.Popup title="Cenas do mapa">
-          <ScenesPanel
-            api={api}
-            campaignId={campaign.id}
-            viewId={viewId}
-            setViewId={setViewId}
-            folder={`${spaceId}/personagens/${meId}`}
-          />
+          <ScenesPanel api={api} campaignId={campaign.id} viewId={viewId} setViewId={setViewId} folder={`${spaceId}/personagens/${meId}`} />
         </Popover.Popup>
       </Popover.Root>
       <Button onClick={onHiddenRoll}>Rolagem oculta</Button>
@@ -1106,26 +916,11 @@ function MasterTools({
 }
 
 /** Escrever no ingame sem abrir o chat: um botão que vira campo. A fala aparece em bolha no palco. */
-function QuickWrite({
-  channelId,
-  spaceId,
-  meId,
-}: {
-  channelId: string;
-  spaceId: string;
-  meId: string;
-}) {
+function QuickWrite({ channelId, spaceId, meId }: { channelId: string; spaceId: string; meId: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  if (!open)
-    return (
-      <IconButton
-        icon="pencil"
-        label="Escrever no ingame"
-        onClick={() => setOpen(true)}
-      />
-    );
+  if (!open) return <IconButton icon="pencil" label="Escrever no ingame" onClick={() => setOpen(true)} />;
   return (
     <form
       className={styles.quickWrite}
@@ -1134,14 +929,12 @@ function QuickWrite({
         const content = text.trim();
         if (!content || sending) return;
         setSending(true);
-        const { error } = await getBrowserClient()
-          .from("messages")
-          .insert({
-            space_id: spaceId,
-            channel_id: channelId,
-            author_id: meId,
-            content,
-          });
+        const { error } = await getBrowserClient().from("messages").insert({
+          space_id: spaceId,
+          channel_id: channelId,
+          author_id: meId,
+          content,
+        });
         setSending(false);
         if (error) return toast.error("Não foi possível enviar.");
         setText("");
@@ -1157,13 +950,7 @@ function QuickWrite({
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
         onBlur={() => !text && setOpen(false)}
       />
-      <IconButton
-        type="submit"
-        icon="send"
-        label="Enviar"
-        variant="primary"
-        loading={sending}
-      />
+      <IconButton type="submit" icon="send" label="Enviar" variant="primary" loading={sending} />
     </form>
   );
 }

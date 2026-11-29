@@ -152,7 +152,11 @@ export interface MapScene {
   grid_y: number;
   grid_show: boolean;
   position: number;
+  /** Chão desenhado quando a cena não tem imagem. */
+  floor: MapFloor | null;
 }
+
+export type MapFloor = "grama" | "terra" | "pedra" | "madeira" | "lajota" | "areia" | "neve" | "agua" | "masmorra";
 
 /** Notas e vida de uma ficha (só o mestre). */
 export interface MapTokenNotes {
@@ -174,6 +178,7 @@ export interface TokenPreset {
   size: number;
   notes: string;
   hp_max: number | null;
+  icon: string | null;
 }
 
 /** Ficha no mapa da Mesa; posição relativa ao mapa (0 a 1). */
@@ -191,6 +196,10 @@ export interface MapToken {
   size: number;
   /** Escondida dos jogadores (o mestre vê translúcida). */
   hidden: boolean;
+  /** Ícone (nome do conjunto de ícones) quando não há imagem. */
+  icon: string | null;
+  /** Giro em graus (objetos). */
+  rotation: number;
   x: number;
   y: number;
 }

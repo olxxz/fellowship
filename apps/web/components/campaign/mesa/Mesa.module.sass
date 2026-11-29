@@ -402,7 +402,7 @@
     pointer-events: auto
   @include mobile
     left: var(--space-2)
-    right: var(--space-2)
+    right: calc(var(--space-2) + 56px)
     top: var(--space-2)
     flex-direction: column
     gap: var(--space-2)
@@ -534,3 +534,104 @@
   white-space: nowrap
   @include text-body-sm
   color: var(--text-muted)
+
+// Sem ninguém na chamada, a faixa de câmeras some.
+.hudSeats:empty
+  display: none
+
+// Ações do app (voz, sessão, sair): canto inferior esquerdo, apagadas até passar o mouse.
+.dim
+  display: contents
+  > *
+    opacity: 0.5
+    transition: opacity 140ms ease-out
+  &:hover > *, > *:hover, > *:focus-visible, > [aria-pressed="true"]
+    opacity: 1
+
+.hudApp
+  @extend %hudGlass
+  position: absolute
+  left: var(--space-3)
+  bottom: var(--space-3)
+  z-index: 6
+  display: flex
+  align-items: center
+  gap: var(--space-1)
+  padding: 4px
+  border-radius: var(--radius-xl)
+  opacity: 0.5
+  transition: opacity 140ms ease-out
+  &:hover, &:focus-within
+    opacity: 1
+  .leave
+    margin-left: 0
+  @include mobile
+    left: auto
+    right: var(--space-2)
+    bottom: auto
+    top: calc(var(--space-2) + 64px)
+    flex-direction: column
+
+// Chat no mapa (desktop): flutua por cima, translúcido, sem roubar área do mapa.
+@include desktop
+  .mapMode
+    position: relative
+    grid-template-columns: minmax(0, 1fr)
+    .chat
+      position: absolute
+      top: var(--space-3)
+      right: var(--space-3)
+      bottom: calc(var(--space-3) + 64px)
+      z-index: 6
+      width: min(360px, 34%)
+      border: 1px solid color-mix(in srgb, var(--border) 70%, transparent)
+      border-radius: var(--radius-xl)
+      background: color-mix(in srgb, var(--bg-content) 62%, transparent)
+      backdrop-filter: blur(12px)
+      box-shadow: 0 10px 30px rgb(0 0 0 / 0.35)
+      overflow: hidden
+
+// Ficha fixada: janela por cima de tudo, arrastável pelo título e redimensionável pelo canto.
+.pinned
+  position: fixed
+  z-index: 30
+  display: flex
+  flex-direction: column
+  width: 380px
+  height: min(560px, calc(100dvh - 120px))
+  min-width: 300px
+  min-height: 200px
+  max-width: calc(100vw - 16px)
+  max-height: calc(100dvh - 16px)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-content)
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45)
+  overflow: hidden
+  resize: both
+
+.pinnedHead
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  padding: 2px 2px 2px var(--space-3)
+  border-bottom: 1px solid var(--border)
+  cursor: move
+  touch-action: none
+  user-select: none
+  color: var(--text-muted)
+
+.pinnedTitle
+  flex: 1
+  min-width: 0
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+  @include text-label
+  color: var(--text)
+
+.pinnedBody
+  flex: 1
+  min-height: 0
+  overflow-y: auto
+  padding: var(--space-3)

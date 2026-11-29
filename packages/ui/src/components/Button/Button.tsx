@@ -3,6 +3,7 @@ import { cx } from "../../cx";
 import { Icon, type IconMotion } from "../Icon/Icon";
 import type { IconName } from "../Icon/icons";
 import { Skeleton } from "../Skeleton/Skeleton";
+import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./Button.module.sass";
 
 /**
@@ -67,13 +68,16 @@ export const Button = Object.assign(ButtonBase, { Skeleton: ButtonSkeleton });
 
 export interface IconButtonProps extends BaseProps {
   icon: IconName;
-  /** Obrigatório: é o nome do botão para leitores de tela. */
+  /** Obrigatório: é o nome do botão para leitores de tela (e a dica ao passar o mouse). */
   label: string;
+  /** Dica ao passar o mouse: por padrão o próprio `label`; `false` desliga. */
+  tooltip?: ReactNode | false;
+  tooltipSide?: "top" | "bottom" | "left" | "right";
 }
 
 /** Botão só de ícone: redondo, 44px, com `aria-label`. */
-export function IconButton({ variant = "secondary", icon, label, loading, className, onClick, type = "button", ...rest }: IconButtonProps) {
-  return (
+export function IconButton({ variant = "secondary", icon, label, loading, className, onClick, type = "button", tooltip, tooltipSide, ...rest }: IconButtonProps) {
+  const button = (
     <button
       type={type}
       aria-label={label}
@@ -85,6 +89,12 @@ export function IconButton({ variant = "secondary", icon, label, loading, classN
     >
       <span className={styles.content}>{loading ? <Icon name="spinner" motion="spin" /> : <Icon name={icon} />}</span>
     </button>
+  );
+  if (tooltip === false) return button;
+  return (
+    <Tooltip label={tooltip ?? label} side={tooltipSide}>
+      {button}
+    </Tooltip>
   );
 }
 

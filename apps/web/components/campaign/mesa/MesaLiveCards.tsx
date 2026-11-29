@@ -7,7 +7,7 @@ import { MesaCards, type MesaSeat, type SeatPresence } from "./MesaCards";
 
 const userIdOf = (p: Participant) => p.attributes.userId ?? p.identity.slice(0, 36);
 
-export default function MesaLiveCards({ room, ...props }: { room: Room; seats: MesaSeat[]; portraits: boolean; meId: string }) {
+export default function MesaLiveCards({ room, ...props }: { room: Room; seats: MesaSeat[]; portraits: boolean; meId: string; onlyPresent?: boolean }) {
   return (
     <RoomContext.Provider value={room}>
       <Live {...props} />
@@ -15,7 +15,7 @@ export default function MesaLiveCards({ room, ...props }: { room: Room; seats: M
   );
 }
 
-function Live({ seats, portraits, meId }: { seats: MesaSeat[]; portraits: boolean; meId: string }) {
+function Live({ seats, portraits, meId, onlyPresent }: { seats: MesaSeat[]; portraits: boolean; meId: string; onlyPresent?: boolean }) {
   const participants = useParticipants();
   const speakers = useSpeakingParticipants();
   const cameras = useTracks([Track.Source.Camera]).filter(isTrackReference);
@@ -34,5 +34,5 @@ function Live({ seats, portraits, meId }: { seats: MesaSeat[]; portraits: boolea
       video: camera ? <VideoTrack trackRef={camera} /> : undefined,
     };
   }
-  return <MesaCards seats={seats} presence={presence} portraits={portraits} meId={meId} />;
+  return <MesaCards seats={seats} presence={presence} portraits={portraits} meId={meId} onlyPresent={onlyPresent} />;
 }

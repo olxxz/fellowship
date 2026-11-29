@@ -231,6 +231,53 @@ export const icons = {
       <path d="m3 8 9 5 9-5M12 13v8" />
     </>
   ),
+  // Fichas e objetos do mapa (quando não há imagem).
+  skull: (
+    <>
+      <path d="M12 3a8 8 0 0 0-8 8c0 2.6 1.3 4.4 3 5.5V20h10v-3.5c1.7-1.1 3-2.9 3-5.5a8 8 0 0 0-8-8z" />
+      <circle cx="9" cy="11.5" r="1.6" />
+      <circle cx="15" cy="11.5" r="1.6" />
+      <path d="M10 20v-2M14 20v-2" />
+    </>
+  ),
+  flame: <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.6 2.3-4.6.3 1.6 1 2.6 2 3.1C11 9 11 5.6 12 3z" />,
+  tree: (
+    <>
+      <path d="M12 3 6 11h3l-4 6h14l-4-6h3z" />
+      <path d="M12 17v4" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 9-9M16 7l3 3M14 9l2 2" />
+    </>
+  ),
+  potion: (
+    <>
+      <path d="M10 3h4M10.5 3v5.2a6 6 0 1 0 3 0V3" />
+      <path d="M7.2 14h9.6" />
+    </>
+  ),
+  coins: (
+    <>
+      <ellipse cx="9" cy="7" rx="5" ry="2.5" />
+      <path d="M4 7v4c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V7" />
+      <path d="M10 15.4c.9.4 2.1.6 3.5.6 2.8 0 5-1.1 5-2.5v-4c0-1.2-1.6-2.2-3.8-2.4M18.5 13.5v4c0 1.4-2.2 2.5-5 2.5s-5-1.1-5-2.5v-1.6" />
+    </>
+  ),
+  crown: (
+    <>
+      <path d="m3 8 4 4 5-7 5 7 4-4-2 10H5z" />
+      <path d="M5 21h14" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" />
+      <path d="M12 14v7" />
+    </>
+  ),
   // Camadas: cenas do mapa.
   layers: (
     <>

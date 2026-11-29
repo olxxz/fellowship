@@ -94,6 +94,26 @@ export async function prepareMapImage(file: File): Promise<Blob> {
   throw new Error("A imagem ficou grande demais. Tente outra.");
 }
 
+/** Objeto do mapa (árvore, baú): mantém a proporção e a transparência, até 1024 px. */
+export async function prepareObjectImage(file: File): Promise<Blob> {
+  if (!file.type.startsWith("image/")) throw new Error("Escolha uma imagem (PNG com fundo transparente fica melhor).");
+  if (file.type === "image/gif") return prepareMapImage(file);
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  // WebP guarda a transparência; se o navegador não gerar WebP, PNG (JPEG perderia o fundo transparente).
+  const webp = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.9));
+  const blob = webp && webp.type === "image/webp" ? webp : await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+  if (!blob || blob.size > MAX_PUBLIC) throw new Error("A imagem ficou grande demais. Tente outra.");
+  return blob;
+}
+
 /** Sobe para um bucket público e devolve o endereço da imagem. */
 export async function uploadPublic(bucket: "perfis" | "cenarios", folder: string, name: string, blob: Blob) {
   const supabase = getBrowserClient();

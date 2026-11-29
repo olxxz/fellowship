@@ -58,7 +58,13 @@ describe("mapa da Mesa", () => {
     expect(await as(db, ana, () => one(db, "select label, size, hp_max from public.token_presets"))).toEqual({ label: "Lobo", size: 2, hp_max: 11 });
     expect(await as(db, bruno, () => all(db, "select * from public.token_presets"))).toHaveLength(0);
     // Mostrar: o mestre revela o lobo.
-    await as(db, ana, () => db.query("select public.update_map_token($1, 'Lobo', '#aa0000', null, 2, false)", [lobo]));
+    await as(db, ana, () => db.query("select public.update_map_token($1, 'Lobo', '#aa0000', null, 2, false, 'claw')", [lobo]));
+    expect(await one(db, "select icon from public.map_tokens where id = $1", [lobo])).toEqual({ icon: "claw" });
+    await as(db, ana, () => db.query("select public.rotate_map_token($1, -90)", [lobo]));
+    expect(await one(db, "select rotation from public.map_tokens where id = $1", [lobo])).toEqual({ rotation: 270 });
+    await expect(as(db, bruno, () => db.query("select public.rotate_map_token($1, 0)", [lobo]))).rejects.toThrow(/Só o mestre/);
+    await as(db, ana, () => db.query("select public.set_scene_floor($1, 'grama')", [scene]));
+    expect(await one(db, "select floor from public.map_scenes where id = $1", [scene])).toEqual({ floor: "grama" });
     expect(await as(db, bruno, () => all(db, "select label from public.map_tokens"))).toHaveLength(3);
   });
 
@@ -75,5 +81,15 @@ describe("mapa da Mesa", () => {
     // Cena trocada: a ficha dele na cena antiga não se move mais.
     await as(db, ana, () => db.query("select public.show_map_scene($1, $2)", [campaign, prep]));
     await expect(as(db, bruno, () => db.query("select public.move_map_token($1, 0.5, 0.5)", [bjorn]))).rejects.toThrow(/só move/);
+  });
+
+  it("reabrir a última sessão", async () => {
+    await expect(as(db, ana, () => db.query("select public.reopen_session($1)", [campaign]))).rejects.toThrow(/Nenhuma sessão/);
+    await as(db, ana, () => db.query("select public.start_session($1, 'Primeira')", [campaign]));
+    await expect(as(db, ana, () => db.query("select public.reopen_session($1)", [campaign]))).rejects.toThrow(/Já existe/);
+    await as(db, ana, () => db.query("select public.end_session($1)", [campaign]));
+    await expect(as(db, bruno, () => db.query("select public.reopen_session($1)", [campaign]))).rejects.toThrow(/Só o mestre/);
+    expect(await as(db, ana, () => one<{ n: number }>(db, "select public.reopen_session($1) as n", [campaign]))).toEqual({ n: 1 });
+    expect(await one(db, "select ended_at from public.campaign_sessions where campaign_id = $1", [campaign])).toEqual({ ended_at: null });
   });
 });

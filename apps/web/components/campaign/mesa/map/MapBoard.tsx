@@ -1,20 +1,9 @@
 "use client";
 
-import type {
-  Character,
-  MapScene,
-  MapToken,
-  TokenPreset,
-} from "@fellowship/db";
-import { ContextMenu, IconButton, Menu, cx, toast } from "@fellowship/ui";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { prepareImage, uploadPublic } from "@/lib/upload";
+import type { Character, MapScene, MapToken, TokenPreset } from "@fellowship/db";
+import { ContextMenu, Icon, IconButton, Menu, cx, toast, type IconName } from "@fellowship/ui";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { prepareImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
 import type { MapApi } from "./useMapData";
 import styles from "./MapBoard.module.sass";
 
@@ -31,10 +20,7 @@ interface View {
   z: number;
 }
 
-type CtxTarget =
-  | { kind: "token"; token: MapToken; x: number; y: number }
-  | { kind: "map"; x: number; y: number }
-  | null;
+type CtxTarget = { kind: "token"; token: MapToken; x: number; y: number } | { kind: "map"; x: number; y: number } | null;
 
 const DEFAULT_SIZE = { w: 1600, h: 1000 };
 const MIN_Z = 0.1;
@@ -108,10 +94,7 @@ export function MapBoard({
     const vp = viewport.current;
     if (!vp) return;
     const r = vp.getBoundingClientRect();
-    const z = Math.min(
-      MAX_Z,
-      Math.max(MIN_Z, Math.min(r.width / size.w, r.height / size.h) * 0.96),
-    );
+    const z = Math.min(MAX_Z, Math.max(MIN_Z, Math.min(r.width / size.w, r.height / size.h) * 0.96));
     setView({
       z,
       x: (r.width - size.w * z) / 2,
@@ -133,11 +116,7 @@ export function MapBoard({
     let last = vp.getBoundingClientRect();
     const ro = new ResizeObserver(() => {
       const r = vp.getBoundingClientRect();
-      if (
-        Math.abs(r.width - last.width) > 40 ||
-        Math.abs(r.height - last.height) > 40
-      )
-        fit();
+      if (Math.abs(r.width - last.width) > 40 || Math.abs(r.height - last.height) > 40) fit();
       last = r;
     });
     ro.observe(vp);
@@ -165,11 +144,7 @@ export function MapBoard({
       e.preventDefault();
       const r = vp.getBoundingClientRect();
       const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      zoomAt(
-        Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)),
-        e.clientX - r.left,
-        e.clientY - r.top,
-      );
+      zoomAt(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);
@@ -191,18 +166,11 @@ export function MapBoard({
     const ox = grid.x * cw;
     const oy = grid.y * ch;
     const even = Math.round(t.size) % 2 === 0;
-    const f = (v: number, o: number, c: number) =>
-      even
-        ? o + Math.round((v - o) / c) * c
-        : o + (Math.floor((v - o) / c) + 0.5) * c;
+    const f = (v: number, o: number, c: number) => (even ? o + Math.round((v - o) / c) * c : o + (Math.floor((v - o) / c) + 0.5) * c);
     return { x: clamp01(f(p.x, ox, cw)), y: clamp01(f(p.y, oy, ch)) };
   }
 
-  const canMove = (t: MapToken) =>
-    isMaster ||
-    (t.kind !== "objeto" &&
-      !!t.character_id &&
-      byChar.get(t.character_id)?.owner_id === meId);
+  const canMove = (t: MapToken) => isMaster || (t.kind !== "objeto" && !!t.character_id && byChar.get(t.character_id)?.owner_id === meId);
 
   async function drop(id: string, x: number, y: number) {
     const { getBrowserClient } = await import("@/lib/supabase/client");
@@ -225,10 +193,7 @@ export function MapBoard({
     viewport.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2) {
-      const [a, b] = [...pointers.current.values()] as [
-        { x: number; y: number },
-        { x: number; y: number },
-      ];
+      const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
       const r = viewport.current!.getBoundingClientRect();
       gesture.current = {
         dist: Math.hypot(a.x - b.x, a.y - b.y),
@@ -245,16 +210,10 @@ export function MapBoard({
     if (!prev) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2 && gesture.current) {
-      const [a, b] = [...pointers.current.values()] as [
-        { x: number; y: number },
-        { x: number; y: number },
-      ];
+      const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
       const g = gesture.current;
       const r = viewport.current!.getBoundingClientRect();
-      const z = Math.min(
-        MAX_Z,
-        Math.max(MIN_Z, (g.z * Math.hypot(a.x - b.x, a.y - b.y)) / g.dist),
-      );
+      const z = Math.min(MAX_Z, Math.max(MIN_Z, (g.z * Math.hypot(a.x - b.x, a.y - b.y)) / g.dist));
       const mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
       const k = z / g.view.z;
       setView({
@@ -280,22 +239,18 @@ export function MapBoard({
   // Soltar imagem: sobre uma ficha troca a imagem; no mapa cria uma ficha ali.
   async function onDropFile(e: React.DragEvent) {
     setDropTarget(false);
-    const file = [...e.dataTransfer.files].find((f) =>
-      f.type.startsWith("image/"),
-    );
+    const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
     if (!file || !isMaster) return;
     e.preventDefault();
-    const tokenEl = (e.target as HTMLElement).closest<HTMLElement>(
-      "[data-token-id]",
-    );
+    const tokenEl = (e.target as HTMLElement).closest<HTMLElement>("[data-token-id]");
     const p = toMap(e.clientX, e.clientY);
     toast.info("Enviando imagem…");
     try {
-      const blob = await prepareImage(file, "square");
-      const url = await uploadPublic("cenarios", uploadFolder, "ficha", blob);
-      const target = tokenEl
-        ? data.tokens.find((t) => t.id === tokenEl.dataset.tokenId)
-        : null;
+      const target = tokenEl ? data.tokens.find((t) => t.id === tokenEl.dataset.tokenId) : null;
+      // PNG/WebP soltos no mapa viram objeto (mantém o fundo transparente, sem recorte); fotos viram ficha redonda.
+      const asObject = target ? target.kind === "objeto" : file.type === "image/png" || file.type === "image/webp";
+      const blob = asObject ? await prepareObjectImage(file) : await prepareImage(file, "square");
+      const url = await uploadPublic("cenarios", uploadFolder, asObject ? "objeto" : "ficha", blob);
       if (target)
         await rpc("update_map_token", {
           p_token: target.id,
@@ -304,6 +259,7 @@ export function MapBoard({
           p_image: url,
           p_size: target.size,
           p_hidden: target.hidden,
+          p_icon: target.icon,
         });
       else {
         const label = file.name.replace(/\.[^.]+$/, "").slice(0, 40) || "Ficha";
@@ -312,7 +268,7 @@ export function MapBoard({
           p_label: label,
           p_color: "#9b9ba5",
           p_image: url,
-          p_kind: "ficha",
+          p_kind: asObject ? "objeto" : "ficha",
           p_size: 1,
           p_x: p.x,
           p_y: p.y,
@@ -320,11 +276,7 @@ export function MapBoard({
         });
       }
     } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível enviar a imagem.",
-      );
+      toast.error(err instanceof Error ? err.message : "Não foi possível enviar a imagem.");
     }
   }
 
@@ -333,12 +285,11 @@ export function MapBoard({
     const px = tokenPx(t);
     return {
       "data-token-id": t.id,
-      style: { left: t.x * size.w, top: t.y * size.h, width: px, height: px },
+      style: { left: t.x * size.w, top: t.y * size.h, width: px, height: px, ["--rot" as string]: `${t.kind === "objeto" ? t.rotation : 0}deg` },
       onPointerDown: (e: React.PointerEvent) => {
         e.stopPropagation();
         if (e.button !== 0) return;
-        if (e.altKey)
-          return ping({ x: t.x, y: t.y, color: myColor, sceneId: scene.id });
+        if (e.altKey) return ping({ x: t.x, y: t.y, color: myColor, sceneId: scene.id });
         if (!movable) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         dragRef.current = t.id;
@@ -362,8 +313,7 @@ export function MapBoard({
         else if (isMaster) onNotes(t);
       },
       onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === "Enter" && t.character_id)
-          return onOpenSheet(t.character_id);
+        if (e.key === "Enter" && t.character_id) return onOpenSheet(t.character_id);
         if (isMaster && (e.key === "Delete" || e.key === "Backspace")) {
           e.preventDefault();
           return void rpc("remove_map_token", { p_token: t.id });
@@ -384,18 +334,12 @@ export function MapBoard({
         moveLocal(t.id, x, y);
         void drop(t.id, x, y);
       },
-      onContextMenuCapture: () =>
-        setCtx({ kind: "token", token: t, x: t.x, y: t.y }),
+      onContextMenuCapture: () => setCtx({ kind: "token", token: t, x: t.x, y: t.y }),
     };
   }
 
-  const ctxToken =
-    ctx?.kind === "token"
-      ? (data.tokens.find((t) => t.id === ctx.token.id) ?? ctx.token)
-      : null;
-  const ctxChar = ctxToken?.character_id
-    ? byChar.get(ctxToken.character_id)
-    : undefined;
+  const ctxToken = ctx?.kind === "token" ? (data.tokens.find((t) => t.id === ctx.token.id) ?? ctx.token) : null;
+  const ctxChar = ctxToken?.character_id ? byChar.get(ctxToken.character_id) : undefined;
 
   return (
     <div className={styles.wrap}>
@@ -403,12 +347,13 @@ export function MapBoard({
         <ContextMenu.Trigger
           render={<div />}
           ref={viewport}
-          className={cx(
-            styles.viewport,
-            panning && styles.panning,
-            dropTarget && styles.dropTarget,
-          )}
-          style={{ ["--z" as string]: view.z }}
+          className={cx(styles.viewport, panning && styles.panning, dropTarget && styles.dropTarget)}
+          style={{
+            ["--z" as string]: view.z,
+            // Pontilhado atrás do mapa, seguindo a grade (ou 40 px sem grade).
+            backgroundSize: `${(cellPx ?? 40) * view.z}px ${(cellPx ?? 40) * view.z}px`,
+            backgroundPosition: `${view.x + (cellPx ? grid.x * cellPx * view.z : 0)}px ${view.y + (cellPx ? grid.y * cellPx * view.z : 0)}px`,
+          }}
           onPointerDown={onBackgroundDown}
           onPointerMove={onBackgroundMove}
           onPointerUp={onBackgroundUp}
@@ -418,8 +363,7 @@ export function MapBoard({
             setCtx({ kind: "map", ...toMap(e.clientX, e.clientY) });
           }}
           onDragOver={(e: React.DragEvent) => {
-            if (!isMaster || ![...e.dataTransfer.types].includes("Files"))
-              return;
+            if (!isMaster || ![...e.dataTransfer.types].includes("Files")) return;
             e.preventDefault();
             setDropTarget(true);
           }}
@@ -445,16 +389,11 @@ export function MapBoard({
                 draggable={false}
                 onLoad={(e) => {
                   const img = e.currentTarget;
-                  if (
-                    img.naturalWidth &&
-                    (img.naturalWidth !== size.w ||
-                      img.naturalHeight !== size.h)
-                  )
-                    setSize({ w: img.naturalWidth, h: img.naturalHeight });
+                  if (img.naturalWidth && (img.naturalWidth !== size.w || img.naturalHeight !== size.h)) setSize({ w: img.naturalWidth, h: img.naturalHeight });
                 }}
               />
             ) : (
-              <div className={styles.blank} />
+              <div className={styles.blank} data-floor={scene.floor ?? "lajota"} />
             )}
             {cellPx && grid.show && (
               <div
@@ -472,12 +411,7 @@ export function MapBoard({
               <button
                 key={t.id}
                 type="button"
-                className={cx(
-                  styles.object,
-                  canMove(t) && styles.movable,
-                  dragging === t.id && styles.dragging,
-                  t.hidden && styles.hidden,
-                )}
+                className={cx(styles.object, canMove(t) && styles.movable, dragging === t.id && styles.dragging, t.hidden && styles.hidden)}
                 aria-label={t.label}
                 title={t.label}
                 {...tokenProps(t)}
@@ -486,7 +420,9 @@ export function MapBoard({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={t.image_url} alt="" draggable={false} />
                 ) : (
-                  <span className={styles.objectLabel}>{t.label}</span>
+                  <span className={styles.objectBox} style={{ ["--token-color" as string]: t.color }}>
+                    {t.icon ? <Icon name={t.icon as IconName} size={20} /> : <span className={styles.objectText}>{t.label}</span>}
+                  </span>
                 )}
               </button>
             ))}
@@ -496,23 +432,12 @@ export function MapBoard({
               const img = t.image_url ?? c?.portrait_url ?? null;
               const movable = canMove(t);
               const note = isMaster ? data.notes[t.id] : undefined;
-              const hp = note?.hp_max
-                ? Math.max(
-                    0,
-                    Math.min(1, (note.hp ?? note.hp_max) / note.hp_max),
-                  )
-                : null;
+              const hp = note?.hp_max ? Math.max(0, Math.min(1, (note.hp ?? note.hp_max) / note.hp_max)) : null;
               return (
                 <button
                   key={t.id}
                   type="button"
-                  className={cx(
-                    styles.token,
-                    movable && styles.movable,
-                    dragging === t.id && styles.dragging,
-                    c?.owner_id === meId && styles.mine,
-                    t.hidden && styles.hidden,
-                  )}
+                  className={cx(styles.token, movable && styles.movable, dragging === t.id && styles.dragging, c?.owner_id === meId && styles.mine, t.hidden && styles.hidden)}
                   aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", arraste para mover (setas também)" : ""}`}
                   title={t.label}
                   {...tokenProps(t)}
@@ -524,21 +449,11 @@ export function MapBoard({
                       ...(img ? { backgroundImage: `url("${img}")` } : {}),
                     }}
                   >
-                    {!img && (
-                      <span className={styles.initial}>
-                        {t.label.charAt(0).toUpperCase()}
-                      </span>
-                    )}
+                    {!img && (t.icon ? <Icon name={t.icon as IconName} size={20} className={styles.tokenIcon} /> : <span className={styles.initial}>{t.label.charAt(0).toUpperCase()}</span>)}
                   </span>
                   {hp !== null && (
-                    <span
-                      className={styles.hp}
-                      aria-label={`Vida ${note!.hp ?? note!.hp_max} de ${note!.hp_max}`}
-                    >
-                      <span
-                        style={{ width: `${hp * 100}%` }}
-                        data-low={hp <= 0.3 ? "" : undefined}
-                      />
+                    <span className={styles.hp} aria-label={`Vida ${note!.hp ?? note!.hp_max} de ${note!.hp_max}`}>
+                      <span style={{ width: `${hp * 100}%` }} data-low={hp <= 0.3 ? "" : undefined} />
                     </span>
                   )}
                   <span className={styles.label}>{t.label}</span>
@@ -586,10 +501,7 @@ export function MapBoard({
               {isMaster && (
                 <>
                   <Menu.Separator />
-                  <Menu.Item
-                    icon="pencil"
-                    onClick={() => onEditToken(ctxToken)}
-                  >
+                  <Menu.Item icon="pencil" onClick={() => onEditToken(ctxToken)}>
                     Editar ficha…
                   </Menu.Item>
                   <Menu.Item icon="book" onClick={() => onNotes(ctxToken)}>
@@ -605,12 +517,11 @@ export function MapBoard({
                         p_image: ctxToken.image_url,
                         p_size: ctxToken.size,
                         p_hidden: !ctxToken.hidden,
+                        p_icon: ctxToken.icon,
                       })
                     }
                   >
-                    {ctxToken.hidden
-                      ? "Mostrar aos jogadores"
-                      : "Esconder dos jogadores"}
+                    {ctxToken.hidden ? "Mostrar aos jogadores" : "Esconder dos jogadores"}
                   </Menu.Item>
                   {!ctxToken.character_id && (
                     <Menu.Item
@@ -626,11 +537,22 @@ export function MapBoard({
                           p_x: clamp01(ctxToken.x + (grid.cell ?? 0.03)),
                           p_y: ctxToken.y,
                           p_hidden: ctxToken.hidden,
+                          p_icon: ctxToken.icon,
                         })
                       }
                     >
                       Duplicar
                     </Menu.Item>
+                  )}
+                  {ctxToken.kind === "objeto" && (
+                    <>
+                      <Menu.Item icon="back" onClick={() => void rpc("rotate_map_token", { p_token: ctxToken.id, p_rotation: ctxToken.rotation - 45 })}>
+                        Girar para a esquerda (45°)
+                      </Menu.Item>
+                      <Menu.Item icon="reply" onClick={() => void rpc("rotate_map_token", { p_token: ctxToken.id, p_rotation: ctxToken.rotation + 45 })}>
+                        Girar para a direita (45°)
+                      </Menu.Item>
+                    </>
                   )}
                   {!ctxToken.character_id && (
                     <Menu.Item
@@ -638,26 +560,14 @@ export function MapBoard({
                       onClick={() =>
                         void rpc("save_token_preset", {
                           p_token: ctxToken.id,
-                        }).then(
-                          (r) =>
-                            !("error" in r) &&
-                            toast.success(
-                              `${ctxToken.label} salva na biblioteca`,
-                            ),
-                        )
+                        }).then((r) => !("error" in r) && toast.success(`${ctxToken.label} salva na biblioteca`))
                       }
                     >
                       Salvar na biblioteca
                     </Menu.Item>
                   )}
                   <Menu.Separator />
-                  <Menu.Item
-                    icon="trash"
-                    tone="danger"
-                    onClick={() =>
-                      void rpc("remove_map_token", { p_token: ctxToken.id })
-                    }
-                  >
+                  <Menu.Item icon="trash" tone="danger" onClick={() => void rpc("remove_map_token", { p_token: ctxToken.id })}>
                     Tirar do mapa
                   </Menu.Item>
                 </>
@@ -680,10 +590,7 @@ export function MapBoard({
               </Menu.Item>
               {isMaster && (
                 <>
-                  <Menu.Item
-                    icon="plus"
-                    onClick={() => onAddHere(ctx.x, ctx.y)}
-                  >
+                  <Menu.Item icon="plus" onClick={() => onAddHere(ctx.x, ctx.y)}>
                     Pôr ficha aqui…
                   </Menu.Item>
                   <Menu.Item
@@ -693,13 +600,7 @@ export function MapBoard({
                         p_scene: scene.id,
                         p_x: ctx.x,
                         p_y: ctx.y,
-                      }).then(
-                        (r) =>
-                          r.data === 0 &&
-                          toast.info(
-                            "Todos os personagens já estão nesta cena.",
-                          ),
-                      )
+                      }).then((r) => r.data === 0 && toast.info("Todos os personagens já estão nesta cena."))
                     }
                   >
                     Pôr os personagens aqui
@@ -707,13 +608,7 @@ export function MapBoard({
                   {data.presets.length > 0 && (
                     <Menu.Group label="Da biblioteca">
                       {data.presets.slice(0, 6).map((p) => (
-                        <PresetItem
-                          key={p.id}
-                          preset={p}
-                          onPick={() =>
-                            void addPreset(rpc, scene.id, p, ctx.x, ctx.y)
-                          }
-                        />
+                        <PresetItem key={p.id} preset={p} onPick={() => void addPreset(rpc, scene.id, p, ctx.x, ctx.y)} />
                       ))}
                     </Menu.Group>
                   )}
@@ -728,56 +623,33 @@ export function MapBoard({
         </ContextMenu.Popup>
       </ContextMenu.Root>
 
+      {/* Zoom: só a porcentagem; ao passar o mouse (ou focar) aparecem +, − e encaixar. */}
       <div className={styles.zoom} role="group" aria-label="Zoom do mapa">
-        <IconButton
-          icon="plus"
-          variant="ghost"
-          label="Aproximar"
-          onClick={() => zoomCenter(1.25)}
-        />
-        <span className={styles.zoomValue}>{Math.round(view.z * 100)}%</span>
-        <IconButton
-          icon="minus"
-          variant="ghost"
-          label="Afastar"
-          onClick={() => zoomCenter(0.8)}
-        />
-        <IconButton
-          icon="fullscreen"
-          variant="ghost"
-          label="Encaixar o mapa na tela"
-          onClick={fit}
-        />
+        <span className={styles.zoomMore}>
+          <IconButton icon="minus" variant="ghost" label="Afastar" tooltipSide="top" onClick={() => zoomCenter(0.8)} />
+        </span>
+        <button type="button" className={styles.zoomValue} title="Encaixar o mapa na tela" onClick={fit}>
+          {Math.round(view.z * 100)}%
+        </button>
+        <span className={styles.zoomMore}>
+          <IconButton icon="plus" variant="ghost" label="Aproximar" tooltipSide="top" onClick={() => zoomCenter(1.25)} />
+          <IconButton icon="fullscreen" variant="ghost" label="Encaixar o mapa na tela" tooltipSide="top" onClick={fit} />
+        </span>
       </div>
     </div>
   );
 }
 
-function PresetItem({
-  preset,
-  onPick,
-}: {
-  preset: TokenPreset;
-  onPick: () => void;
-}) {
+function PresetItem({ preset, onPick }: { preset: TokenPreset; onPick: () => void }) {
   return (
-    <Menu.Item
-      icon={preset.kind === "objeto" ? "box" : "plus"}
-      onClick={onPick}
-    >
+    <Menu.Item icon={preset.kind === "objeto" ? "box" : "plus"} onClick={onPick}>
       {preset.label}
     </Menu.Item>
   );
 }
 
 /** Põe uma ficha da biblioteca na cena (com as notas e a vida cheia). */
-export async function addPreset(
-  rpc: MapApi["rpc"],
-  sceneId: string,
-  p: TokenPreset,
-  x: number,
-  y: number,
-) {
+export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPreset, x: number, y: number) {
   const r = await rpc<string>("add_map_token", {
     p_scene: sceneId,
     p_label: p.label,
@@ -788,6 +660,7 @@ export async function addPreset(
     p_x: x,
     p_y: y,
     p_hidden: false,
+    p_icon: p.icon,
   });
   if ("data" in r && r.data && (p.notes || p.hp_max))
     await rpc("set_token_notes", {

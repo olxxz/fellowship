@@ -132,6 +132,13 @@ export async function endSessionAction(spaceId: string, campaignId: string): Pro
   return error ? { error: message(error, "Não foi possível encerrar a sessão.") } : {};
 }
 
+export async function reopenSessionAction(spaceId: string, campaignId: string): Promise<Result & { number?: number }> {
+  const { supabase } = await requireAccount();
+  const { data, error } = await supabase.rpc("reopen_session", { p_campaign: campaignId });
+  revalidatePath(`/c/${spaceId}`, "layout");
+  return error ? { error: message(error, "Não foi possível reabrir a sessão.") } : { number: data as number };
+}
+
 // ── Ficha da campanha (modelos) ──
 export async function setCampaignTemplateAction(spaceId: string, campaignId: string, system: CampaignSystem, templateId: string | null): Promise<Result> {
   const { supabase } = await requireAccount();

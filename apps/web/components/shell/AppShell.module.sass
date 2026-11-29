@@ -126,10 +126,37 @@
       border-bottom-left-radius: 34px
       border-bottom-right-radius: 34px
 
-// Modo imersivo (Mesa): só o conteúdo, de borda a borda.
+// Modo imersivo (Mesa): só o conteúdo, de borda a borda. Encostar o mouse na borda esquerda mostra a barra
+// lateral por cima (desliza, sem crescer); sair dela a esconde de novo.
 .immersive
-  grid-template-columns: minmax(0, 1fr)
-  .nav
-    display: none
-  .content
-    border-radius: 0
+  @include desktop
+    grid-template-columns: minmax(0, 1fr)
+    .nav
+      position: fixed
+      top: 0
+      bottom: 0
+      left: 0
+      z-index: 45
+      width: calc(var(--size-rail) + var(--size-sidebar))
+      background: var(--bg-rail)
+      box-shadow: 0 0 40px rgb(0 0 0 / 0.5)
+      transform: translateX(-100%)
+      transition: transform 200ms ease-out
+      @include reduced-motion
+        transition: none
+    .content
+      border-radius: 0
+    .edge:hover ~ .nav, .nav:hover, .nav:focus-within
+      transform: translateX(0)
+
+.edge
+  display: none
+  .immersive &
+    @include desktop
+      display: block
+      position: fixed
+      top: 0
+      bottom: 0
+      left: 0
+      z-index: 44
+      width: 10px
