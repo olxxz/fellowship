@@ -30,9 +30,9 @@ import styles from "./SheetBuilder.module.sass";
 const FIELD_TYPES: Array<[FieldType, string]> = [
   ["texto", "Texto"],
   ["numero", "Número"],
-  ["formula", "Fórmula (calculada)"],
-  ["rolagem", "Rolagem (com dado)"],
-  ["opcoes", "Lista de opções"],
+  ["formula", "Fórmula"],
+  ["rolagem", "Rolagem"],
+  ["opcoes", "Opções"],
   ["marcador", "Sim / não"],
 ];
 
