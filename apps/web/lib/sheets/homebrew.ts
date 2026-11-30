@@ -1,3 +1,4 @@
+import type { VoiceNote } from "@/components/sheet/VoiceNotes";
 import type { InventoryItem } from "./inventory";
 // Ficha do homebrew do grupo (a partir da ficha do Bjørn). Tudo é texto/número editável: as regras
 // de cálculo do sistema ficam com o grupo; a ficha só guarda e ajuda a rolar.
@@ -40,6 +41,8 @@ export interface HbArtifact {
 export interface HomebrewSheet {
   /** Inventário ligado ao compêndio (efeitos e dano). */
   inventario?: InventoryItem[];
+  /** Notas de voz: o sotaque, o jeito de falar, frases do personagem. */
+  vozes?: VoiceNote[];
   classe: string;
   tendencia: string;
   nivel: number;

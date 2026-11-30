@@ -34,7 +34,8 @@ async function encode(canvas: HTMLCanvasElement, quality = 0.86): Promise<Blob> 
   return (await toBlob("image/jpeg"))!;
 }
 
-const ext = (mime: string) => (mime === "image/webp" ? "webp" : mime === "image/gif" ? "gif" : mime === "image/png" ? "png" : "jpg");
+const AUDIO_EXT: Record<string, string> = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/aac": "aac" };
+const ext = (mime: string) => AUDIO_EXT[mime.split(";")[0]!] ?? (mime === "image/webp" ? "webp" : mime === "image/gif" ? "gif" : mime === "image/png" ? "png" : "jpg");
 
 /** Recorta (na área escolhida, ou no centro) na proporção pedida e reduz (avatar/ícone 512×512, banners 1800×600 e 1200×600). */
 export async function prepareImage(file: File, shape: ImageShape, crop?: CropRect): Promise<Blob> {
@@ -76,7 +77,11 @@ export async function prepareMapImage(file: File): Promise<Blob> {
     return file;
   }
   const bitmap = await createImageBitmap(file);
-  for (const [max, quality] of [[3200, 0.86], [2400, 0.8], [1800, 0.75]] as const) {
+  for (const [max, quality] of [
+    [3200, 0.86],
+    [2400, 0.8],
+    [1800, 0.75],
+  ] as const) {
     const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
@@ -118,8 +123,8 @@ export async function prepareObjectImage(file: File): Promise<Blob> {
 export async function uploadPublic(bucket: "perfis" | "cenarios", folder: string, name: string, blob: Blob) {
   const supabase = getBrowserClient();
   const path = `${folder}/${name}-${crypto.randomUUID().slice(0, 8)}.${ext(blob.type)}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
-  if (error) throw new Error(error.message.includes("row-level security") ? "Você não tem permissão para trocar esta imagem." : "Não foi possível enviar a imagem agora.");
+  const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type.split(";")[0], cacheControl: "31536000", upsert: false });
+  if (error) throw new Error(error.message.includes("row-level security") ? "Você não tem permissão para enviar este arquivo." : "Não foi possível enviar o arquivo agora.");
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
@@ -158,7 +163,9 @@ export async function uploadAttachment(prefix: string, file: File): Promise<Atta
   const { blob, width, height } = await prepareAttachment(file);
   const name = blob === file ? file.name : file.name.replace(/\.[^.]+$/, "") + `.${ext(blob.type)}`;
   const path = `${prefix}/${crypto.randomUUID()}/${safeName(name)}`;
-  const { error } = await getBrowserClient().storage.from("anexos").upload(path, blob, { contentType: blob.type || "application/octet-stream", upsert: false });
+  const { error } = await getBrowserClient()
+    .storage.from("anexos")
+    .upload(path, blob, { contentType: blob.type || "application/octet-stream", upsert: false });
   if (error) throw new Error(error.message.includes("row-level security") ? "Você não pode enviar arquivos aqui." : `Não foi possível enviar ${file.name}.`);
   return { path, name, size: blob.size, mime: blob.type || "application/octet-stream", ...(width ? { width, height } : {}) };
 }

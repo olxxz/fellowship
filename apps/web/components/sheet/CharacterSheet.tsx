@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceNotes } from "./VoiceNotes";
 import { Button, ColorPicker, Icon, toast } from "@fellowship/ui";
 import type { Character } from "@fellowship/db";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -82,7 +83,11 @@ export function CharacterSheet({
       toast.error("Esta campanha não tem um canal de mesa para rolar.");
       return null;
     }
-    const res = await fetch("/api/rolar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channelId: mesaChannelId, formula, label, characterId: character.id }) });
+    const res = await fetch("/api/rolar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channelId: mesaChannelId, formula, label, characterId: character.id }),
+    });
     const data = (await res.json().catch(() => ({}))) as { message?: { content: string }; error?: string };
     if (!res.ok || !data.message) {
       toast.error(data.error ?? "Não foi possível rolar.");
@@ -117,7 +122,11 @@ export function CharacterSheet({
               shape="square"
               bucket="cenarios"
               folder={`${spaceId}/personagens/${meId}`}
-              preview={(url) => <span className={styles.portraitImg} style={url ? { backgroundImage: `url("${url}")` } : undefined}>{!url && (name.charAt(0).toUpperCase() || "?")}</span>}
+              preview={(url) => (
+                <span className={styles.portraitImg} style={url ? { backgroundImage: `url("${url}")` } : undefined}>
+                  {!url && (name.charAt(0).toUpperCase() || "?")}
+                </span>
+              )}
             />
           ) : (
             <span className={styles.portraitImg} style={portrait ? { backgroundImage: `url("${portrait}")` } : undefined}>
@@ -148,20 +157,20 @@ export function CharacterSheet({
                 </label>
               )}
               {!compact && (
-              <Button
-                variant="ghost"
-                icon="trash"
-                loading={deleting}
-                onClick={() => {
-                  if (!confirm(`Apagar ${name}? A ficha some de vez.`)) return;
-                  startDelete(async () => {
-                    const r = await deleteCharacterAction(spaceId, campaignId, character.id);
-                    if (r?.error) toast.error(r.error);
-                  });
-                }}
-              >
-                Apagar
-              </Button>
+                <Button
+                  variant="ghost"
+                  icon="trash"
+                  loading={deleting}
+                  onClick={() => {
+                    if (!confirm(`Apagar ${name}? A ficha some de vez.`)) return;
+                    startDelete(async () => {
+                      const r = await deleteCharacterAction(spaceId, campaignId, character.id);
+                      if (r?.error) toast.error(r.error);
+                    });
+                  }}
+                >
+                  Apagar
+                </Button>
               )}
             </div>
           )}
@@ -175,15 +184,28 @@ export function CharacterSheet({
       )}
       {model.system === "dnd2024" ? (
         <>
-        <DndSheetView sheet={sheet as DndSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
-        <Inventory items={(sheet as DndSheet).inventario ?? []} onChange={(inventario) => setSheet({ ...(sheet as DndSheet), inventario })} readOnly={!canEdit} spaceId={spaceId} roll={canRoll ? roll : undefined} />
+          <DndSheetView sheet={sheet as DndSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
+          <Inventory
+            items={(sheet as DndSheet).inventario ?? []}
+            onChange={(inventario) => setSheet({ ...(sheet as DndSheet), inventario })}
+            readOnly={!canEdit}
+            spaceId={spaceId}
+            roll={canRoll ? roll : undefined}
+          />
         </>
       ) : (
         <>
-        <HomebrewSheetView sheet={sheet as HomebrewSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
-        <Inventory items={(sheet as HomebrewSheet).inventario ?? []} onChange={(inventario) => setSheet({ ...(sheet as HomebrewSheet), inventario })} readOnly={!canEdit} spaceId={spaceId} roll={canRoll ? roll : undefined} />
+          <HomebrewSheetView sheet={sheet as HomebrewSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
+          <Inventory
+            items={(sheet as HomebrewSheet).inventario ?? []}
+            onChange={(inventario) => setSheet({ ...(sheet as HomebrewSheet), inventario })}
+            readOnly={!canEdit}
+            spaceId={spaceId}
+            roll={canRoll ? roll : undefined}
+          />
         </>
       )}
+      <VoiceNotes notes={sheet.vozes ?? []} onChange={(vozes) => setSheet({ ...sheet, vozes } as typeof sheet)} readOnly={!canEdit} folder={`${spaceId}/personagens/${meId}`} />
     </div>
   );
 }
