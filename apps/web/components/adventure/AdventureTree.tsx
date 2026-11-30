@@ -3,6 +3,7 @@
 import { type Adventure, choiceTargets } from "@fellowship/core";
 import { cx, Icon } from "@fellowship/ui";
 import { useMemo, useSyncExternalStore } from "react";
+import { adventureById, chapterLinks } from "@/lib/adventures/chapters";
 import { adventuresVersion, loadMap, loadSave, subscribeAdventures } from "@/lib/adventures/progress";
 import styles from "./AdventureTree.module.sass";
 
@@ -22,6 +23,7 @@ export function AdventureTree({ adventure: a }: { adventure: Adventure }) {
   const mounted = v >= 0;
   const map = useMemo(() => (mounted ? loadMap(a.id) : { cenas: [], arestas: [] }), [a.id, mounted, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = useMemo(() => (mounted ? loadSave(a.id)?.state.cena : undefined), [a.id, mounted, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const links = useMemo(() => (mounted ? chapterLinks(a) : []), [a, mounted]);
 
   const layout = useMemo(() => {
     // Linhas pela ordem da história: profundidade = caminho mais longo desde o início, ignorando as voltas
@@ -50,7 +52,8 @@ export function AdventureTree({ adventure: a }: { adventure: Adventure }) {
     const visible = new Set<string>(seen.size ? [] : [a.inicio]);
     for (const id of seen) {
       visible.add(id);
-      for (const t of targets(a, id)) visible.add(t);
+      // Cenas secretas (finais escondidos) não aparecem nem como porta trancada até alguém chegar nelas.
+      for (const t of targets(a, id)) if (!a.cenas[t]?.secreto || seen.has(t)) visible.add(t);
     }
     const rows: string[][] = [];
     for (const id of order) if (visible.has(id)) (rows[depth.get(id)!] ??= []).push(id);
@@ -147,6 +150,41 @@ export function AdventureTree({ adventure: a }: { adventure: Adventure }) {
         })}
       </div>
       <p className={styles.legend}>Cenas abertas são as que você já viveu em alguma partida; as trancadas são caminhos que você ainda não tomou. Jogue de novo para abrir mais.</p>
+      {links.length > 0 && (
+        <section className={styles.links} aria-label="Ligações com outros capítulos">
+          <h3 className={styles.linksTitle}>Ligações com outros capítulos</h3>
+          <ul>
+            {links.map((l, i) => {
+              const fromSeen = l.from.cenas.some((c) => loadMap(l.from.id).cenas.includes(c));
+              const toSeen = l.to.cenas.some((c) => loadMap(l.to.id).cenas.includes(c));
+              // Só revela o que a pessoa já descobriu dos dois lados; o resto fica como mistério.
+              return (
+                <li key={i}>
+                  {fromSeen && toSeen ? (
+                    <>
+                      Algo de <strong>{l.from.titulo}</strong> ({nameOf(l.from.id, l.from.cenas)}) muda <strong>{l.to.titulo}</strong> ({nameOf(l.to.id, l.to.cenas)}).
+                    </>
+                  ) : l.from.id === a.id ? (
+                    <>
+                      Uma escolha deste capítulo pesa em <strong>{l.to.titulo}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Uma escolha de <strong>{l.from.titulo}</strong> pesa aqui.
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
+}
+
+/** Títulos das cenas (de qualquer capítulo). */
+function nameOf(adventureId: string, cenas: string[]) {
+  const adv = adventureById(adventureId);
+  return cenas.map((c) => adv?.cenas[c]?.titulo ?? c).join(", ");
 }

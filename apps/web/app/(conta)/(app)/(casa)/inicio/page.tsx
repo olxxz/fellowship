@@ -182,7 +182,7 @@ export default async function InicioPage() {
                   <span className={styles.spaceName}>{a.titulo}</span>
                   <span className={styles.spaceText}>{a.resumo}</span>
                   <span className={styles.spaceText}>
-                    {a.saga ? `${a.saga.rotulo ?? `Parte ${a.saga.ordem}`} · Saga ${a.saga.nome} · ` : ""}
+                    {a.saga ? `${a.saga.rotulo ?? `Capítulo ${a.saga.ordem}`} · Saga ${a.saga.nome} · ` : ""}
                     {a.genero} · ~{a.duracao} min
                   </span>
                 </span>

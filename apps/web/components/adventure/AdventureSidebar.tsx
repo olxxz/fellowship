@@ -62,7 +62,7 @@ export function AdventureSidebar({ adventures, current }: { adventures: Adventur
         {(current.saga ? adventures.filter((a) => a.saga?.id === current.saga!.id).sort((x, y) => x.saga!.ordem - y.saga!.ordem) : [current]).map((a) => {
           const href = `/a/${a.id}`;
           return (
-            <ChannelCategory key={a.id} name={a.saga ? `${a.saga.rotulo ?? `Parte ${a.saga.ordem}`}: ${a.titulo}` : "Aventura"}>
+            <ChannelCategory key={a.id} name={a.saga ? `${a.saga.rotulo ?? `Capítulo ${a.saga.ordem}`}: ${a.titulo}` : "Aventura"}>
               <ChannelRow icon="book" name="História" href={href} linkAs={PendingLink} active={path === href} onClick={closeDrawer} />
               <ChannelRow icon="map" name="Árvore de escolhas" href={`${href}/arvore`} linkAs={PendingLink} active={path === `${href}/arvore`} onClick={closeDrawer} />
             </ChannelCategory>

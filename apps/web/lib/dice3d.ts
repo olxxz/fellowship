@@ -52,6 +52,15 @@ export interface DicePrefs {
   som: boolean;
   /** 0 a 100. */
   volume: number;
+  /** Estilo próprio de um tipo de dado (o d20 dourado e o resto azul): o que estiver aqui vale só para ele. */
+  porDado: Partial<Record<string, DieStyle>>;
+}
+
+export interface DieStyle {
+  cor?: string | null;
+  numeros?: string | null;
+  material?: DiceMaterial;
+  textura?: string;
 }
 
 export const DEFAULT_DICE: DicePrefs = {
@@ -73,6 +82,7 @@ export const DEFAULT_DICE: DicePrefs = {
   criticos: true,
   som: false,
   volume: 60,
+  porDado: {},
 };
 
 export const DICE_FONTS: Array<{ id: DiceFont; nome: string; estilo: string; family: () => string }> = [
@@ -173,12 +183,76 @@ export function parseDicePrefs(raw: string | null): DicePrefs {
     return DEFAULT_DICE;
   }
 }
-export function loadDicePrefs(): DicePrefs {
+/** Chave do estilo de uma campanha (sobrepõe o estilo geral só nela). */
+export const campaignDiceKey = (campaignId: string) => `dados:campanha:${campaignId}`;
+
+/** Estilo de dados: o desta campanha, se a pessoa fez um; senão, o geral. */
+export function loadDicePrefs(campaignId?: string): DicePrefs {
   try {
-    return parseDicePrefs(localStorage.getItem(KEY));
+    const own = campaignId ? localStorage.getItem(`fellowship:${campaignDiceKey(campaignId)}`) : null;
+    return parseDicePrefs(own ?? localStorage.getItem(KEY));
   } catch {
     return DEFAULT_DICE;
   }
+}
+
+/** Estilo efetivo de um tipo de dado (o geral com o que foi mudado só para ele). */
+export function prefsForDie(prefs: DicePrefs, die: string): DicePrefs {
+  const own = prefs.porDado?.[die];
+  if (!own) return prefs;
+  const set = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
+  return { ...prefs, ...set };
+}
+
+const COLOR_FIELDS = ["colordata", "label_color", "dice_color", "label_outline", "dice_texture", "dice_material", "edge_color", "dice_color_rand", "label_color_rand", "label_outline_rand", "dice_texture_rand", "dice_material_rand", "edge_color_rand"];
+
+/** Faz a biblioteca usar a cor e o material de um tipo de dado na hora de criar o material daquele dado. */
+function patchMaterials(f: NonNullable<DiceBoxLike["DiceFactory"]>) {
+  const any = f as unknown as Record<string, unknown> & { createMaterials?: (...a: unknown[]) => unknown; applyColorSet?: (c: unknown) => void; setMaterialInfo?: () => void; __colorsetFor?: (t: string) => unknown; __mpatched?: boolean };
+  if (any.__mpatched || !any.createMaterials) return;
+  const original = any.createMaterials.bind(f);
+  any.createMaterials = (...args: unknown[]) => {
+    const die = args[0] as { type?: string } | undefined;
+    const cs = any.__colorsetFor?.(die?.type ?? "");
+    if (!cs || !any.applyColorSet) return original(...args);
+    const saved = Object.fromEntries(COLOR_FIELDS.map((k) => [k, any[k]]));
+    any.applyColorSet(cs);
+    any.setMaterialInfo?.();
+    try {
+      return original(...args);
+    } finally {
+      Object.assign(any, saved);
+    }
+  };
+  any.__mpatched = true;
+}
+
+/**
+ * Rola uma notação da biblioteca ("1d20+2d6@17,3,4") com o estilo. Tipos de dado com estilo próprio (porDado) ganham a
+ * sua cor, material e textura no mesmo lançamento. `append`: soma aos dados que já estão na mesa.
+ */
+export async function rollStyled(b: DiceBoxLike, prefs: DicePrefs, color: string | undefined, notation: string, append = false, relabel: Relabel = {}): Promise<unknown> {
+  const { before, after } = await prepareDice(b, prefs, color, relabel);
+  const f = b.DiceFactory as (NonNullable<DiceBoxLike["DiceFactory"]> & { __colorsetFor?: (t: string) => unknown }) | undefined;
+  const colors = (b as unknown as { DiceColors?: { makeColorSet: (c: Record<string, unknown>) => Promise<unknown> } }).DiceColors;
+  if (f && colors) {
+    patchMaterials(f);
+    const sets: Record<string, unknown> = {};
+    for (const [die, own] of Object.entries(prefs.porDado ?? {})) {
+      if (!own) continue;
+      const p = prefsForDie(prefs, die);
+      const background = p.cor ?? color ?? "#7a1e2b";
+      const foreground = p.numeros ?? readableOn(background);
+      const material = DICE_MATERIALS.find((m) => m.id === p.material)?.lib ?? "plastic";
+      const outline = outlineColor(p, background, foreground);
+      sets[die] = await colors.makeColorSet({ name: `s-${die}-${background}-${foreground}-${outline}-${material}-${p.textura}`, foreground, background, outline, texture: p.textura, material });
+    }
+    f.__colorsetFor = (t: string) => sets[t];
+  }
+  before();
+  const run = append ? b.add(notation) : b.roll(notation);
+  after();
+  return run;
 }
 
 // ASCII: sete segmentos em três linhas (fonte monoespaçada).
@@ -477,7 +551,10 @@ const originals = new Map<string, unknown[]>();
  * da rolagem, sem nada assíncrono no meio: `before` põe fonte e rótulos nos moldes; `after` ajusta o vidro e
  * devolve os moldes ao normal.
  */
-export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?: string) {
+import type { Relabel } from "./diceNotation";
+export type { Relabel };
+
+export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?: string, relabel: Relabel = {}) {
   const family = await loadDiceFont(prefs.fonte);
   const font = prefs.numerais === "ascii" ? `${terminalFont.style.fontFamily}, monospace` : `${family}, sans-serif`;
   if (prefs.numerais === "ascii") await loadDiceFont("terminal");
@@ -530,6 +607,13 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
       const maxLabel = base[base.length - 1];
       const minLabel = base.find((l) => typeof l === "string" && l.trim() !== "");
       if (max || min) labels = labels.map((l, i) => (max && base[i] === maxLabel ? max : min && base[i] === minLabel ? min : l));
+      const rl = relabel[t];
+      if (rl) {
+        // Valor de cada rótulo pela posição (o "0" do d10 é o 10); a lista vem duplicada, as duas cópias iguais.
+        const faces = base.filter((l) => typeof l === "string" && l.trim() !== "").length / 2 || 1;
+        let k = 0;
+        labels = base.map((l) => (typeof l === "string" && l.trim() !== "" ? rl((k++ % faces) + 1) : l));
+      }
       die.labels = labels;
     }
     f.materials_cache = {};
@@ -564,3 +648,5 @@ export function critOf(dice: Array<{ sides: number; value: number; discarded?: b
   if (d20.length && d20.every((d) => d.value === 1)) return "falha";
   return null;
 }
+
+export { diceNotation } from "./diceNotation";

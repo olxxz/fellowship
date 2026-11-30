@@ -136,6 +136,8 @@ export interface AdventureScene {
   fim?: "vitoria" | "parcial" | "derrota";
   /** Nota só para quem mestra (aparece no roteiro, nunca para os jogadores). */
   mestre?: string;
+  /** Cena secreta (ex.: final escondido): não aparece na árvore até alguém chegar nela. */
+  secreto?: boolean;
 }
 
 /** Lugar da história: vira entrada do compêndio quando a aventura é levada para uma campanha. */
@@ -226,8 +228,16 @@ export interface AdventureSaga {
   id: string;
   nome: string;
   ordem: number;
-  /** Como esta história aparece na saga ("Prelúdio", "Parte 1"...). */
+  /** Como esta história aparece na saga ("Prelúdio", "Capítulo 1"...). */
   rotulo?: string;
+  /** Capítulos de uma história só: os itens e as marcas do capítulo anterior seguem para este. */
+  continua?: boolean;
+}
+
+/** O que vem do capítulo anterior (itens e marcas). */
+export interface AdventureCarry {
+  itens?: string[];
+  flags?: string[];
 }
 
 export interface AdventureState {
@@ -239,8 +249,34 @@ export interface AdventureState {
   caminho: string[];
 }
 
-export function startAdventure(a: Adventure): AdventureState {
-  return enter(a, { cena: a.inicio, vida: a.vida, itens: [], flags: [], caminho: [] }, a.inicio, newCtx());
+export function startAdventure(a: Adventure, carry: AdventureCarry = {}): AdventureState {
+  // Itens do capítulo anterior só seguem se este capítulo conhece o item; as marcas seguem todas.
+  const itens = (carry.itens ?? []).filter((i) => i in a.itens);
+  const flags = [...new Set(carry.flags ?? [])];
+  return enter(a, { cena: a.inicio, vida: a.vida, itens, flags, caminho: [] }, a.inicio, newCtx());
+}
+
+/** Marcas e itens que uma aventura dá e que ela pergunta (para ligar capítulos e para o validador). */
+export function adventureUsage(a: Adventure) {
+  const da = { item: new Map<string, string[]>(), flag: new Map<string, string[]>() };
+  const usa = { item: new Map<string, string[]>(), flag: new Map<string, string[]>() };
+  const add = (m: Map<string, string[]>, k: string, cena: string) => m.set(k, [...new Set([...(m.get(k) ?? []), cena])]);
+  for (const [id, scene] of Object.entries(a.cenas)) {
+    const effects = [...(scene.efeitos ?? []), ...(scene.escolhas ?? []).flatMap((c) => [...(c.efeitos ?? []), ...(c.teste?.efeitosFalha ?? [])])];
+    for (const e of effects) {
+      if ("item" in e) add(da.item, e.item, id);
+      if ("flag" in e) add(da.flag, e.flag, id);
+    }
+    for (const c of scene.escolhas ?? []) {
+      const conds = [choiceCondition(c), ...gotoConditions(c.ir), ...gotoConditions(c.teste?.sucesso), ...gotoConditions(c.teste?.falha)].filter((x): x is AdventureCondition => !!x);
+      for (const cond of conds) {
+        const r = conditionRefs(cond);
+        r.item.forEach((k) => add(usa.item, k, id));
+        r.flag.forEach((k) => add(usa.flag, k, id));
+      }
+    }
+  }
+  return { da, usa };
 }
 
 function apply(a: Adventure, s: AdventureState, effects: AdventureEffect[] = [], ctx: Ctx): AdventureState {
@@ -300,7 +336,8 @@ export function choose(a: Adventure, s: AdventureState, choice: AdventureChoice,
 }
 
 /** Problemas da história: links quebrados, cenas inalcançáveis, becos sem saída, itens e flags que ninguém dá. */
-export function validateAdventure(a: Adventure): string[] {
+/** `externos`: itens e marcas que vêm de capítulos anteriores (não são erro se nenhuma cena daqui os dá). */
+export function validateAdventure(a: Adventure, { externos }: { externos?: AdventureCarry } = {}): string[] {
   const errors: string[] = [];
   const ids = new Set(Object.keys(a.cenas));
   const stats = new Set(a.stats.map((s) => s.key));
@@ -310,6 +347,8 @@ export function validateAdventure(a: Adventure): string[] {
       if ("item" in e) given.item.add(e.item);
       if ("flag" in e) given.flag.add(e.flag);
     });
+  externos?.itens?.forEach((i) => given.item.add(i));
+  externos?.flags?.forEach((f) => given.flag.add(f));
   for (const scene of Object.values(a.cenas)) {
     collect(scene.efeitos);
     scene.escolhas?.forEach((c) => {

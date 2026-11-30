@@ -110,7 +110,7 @@ export function MesaRoom(props: {
   // Combate: o da cena aberta (ou o conjunto, de várias cenas).
   const combat = useCombats(campaign.id);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
-  const currentCombatant = activeCombat ? ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null : null;
+  const currentCombatant = activeCombat ? (ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null) : null;
   const grid: GridSpec = gridPreview ?? { cell: scene?.grid_cell ?? null, x: 0, y: 0, show: scene?.grid_show ?? true };
   // Mestre com o painel "Ajustar cena" aberto: as imagens do mapa podem ser arrastadas.
   const [editTiles, setEditTiles] = useState(false);
@@ -216,9 +216,12 @@ export function MesaRoom(props: {
 
   // Chat sobre o mapa: ingame e outgame juntos (só as mensagens). Começa com o que já veio do servidor.
   const [feed, setFeed] = useState<FeedMsg[]>(() =>
-    [...(ingame?.messages ?? []).map((m) => ({ ...m, scope: "ingame" as const, arrived: 0 })), ...(outgame?.messages ?? []).map((m) => ({ ...m, scope: "outgame" as const, arrived: 0 }))].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    [...(ingame?.messages ?? []).map((m) => ({ ...m, scope: "ingame" as const, arrived: 0 })), ...(outgame?.messages ?? []).map((m) => ({ ...m, scope: "outgame" as const, arrived: 0 }))].sort(
+      (a, b) => a.created_at.localeCompare(b.created_at),
+    ),
   );
-  const pushFeed = (m: ChatMsg, scope: "ingame" | "outgame") => setFeed((all) => (all.some((x) => x.id === m.id) ? all : [...all, { ...m, scope, character_id: m.character_id ?? null, arrived: Date.now() }].slice(-200)));
+  const pushFeed = (m: ChatMsg, scope: "ingame" | "outgame") =>
+    setFeed((all) => (all.some((x) => x.id === m.id) ? all : [...all, { ...m, scope, character_id: m.character_id ?? null, arrived: Date.now() }].slice(-200)));
   useMesaFeed(outgame?.channel.id, (m) => pushFeed(m, "outgame"));
   const [speakAs, setSpeakAs] = useState<{ id: string; name: string } | null>(null);
   const masterIds = useMemo(() => new Set(members.filter((m) => m.role === "mestre").map((m) => m.user_id)), [members]);
@@ -262,7 +265,11 @@ export function MesaRoom(props: {
   /** Rola na mesa e devolve o total (para iniciativa). */
   async function rollTotal(formula: string, label: string, characterId: string | null, hidden: boolean): Promise<number | null> {
     if (!ingame) return null;
-    const res = await fetch("/api/rolar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channelId: ingame.channel.id, formula, label, hidden, characterId }) });
+    const res = await fetch("/api/rolar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channelId: ingame.channel.id, formula, label, hidden, characterId }),
+    });
     const data = (await res.json().catch(() => ({}))) as { message?: { content: string }; error?: string };
     if (!res.ok || !data.message) {
       toast.error(data.error ?? "Não foi possível rolar.");
@@ -654,7 +661,14 @@ export function MesaRoom(props: {
                   isMaster && activeCombat
                     ? async (t) => {
                         if (combat.combatants.some((c) => c.combat_id === activeCombat.id && c.token_id === t.id)) return void toast.info(`${t.label} já está no combate.`);
-                        const { error } = await getBrowserClient().rpc("add_combatant", { p_combat: activeCombat.id, p_label: t.label, p_color: t.color, p_token: t.id, p_character: t.character_id, p_hidden: t.hidden });
+                        const { error } = await getBrowserClient().rpc("add_combatant", {
+                          p_combat: activeCombat.id,
+                          p_label: t.label,
+                          p_color: t.color,
+                          p_token: t.id,
+                          p_character: t.character_id,
+                          p_hidden: t.hidden,
+                        });
                         if (error) toast.error(error.message);
                         else void combat.reload();
                       }
@@ -666,9 +680,7 @@ export function MesaRoom(props: {
               </div>
               {isMaster && editTiles && (
                 <div className={styles.preparing} role="status" style={{ bottom: "auto", top: "var(--space-3)" }}>
-                  <span>
-                    Ajustando as imagens do mapa: arraste para mover, a alça no canto muda o tamanho, clique direito para mais.
-                  </span>
+                  <span>Ajustando as imagens do mapa: arraste para mover, a alça no canto muda o tamanho, clique direito para mais.</span>
                   <Button variant="primary" onClick={() => setEditTiles(false)}>
                     Concluir
                   </Button>
@@ -742,31 +754,28 @@ export function MesaRoom(props: {
                   <span className={styles.sceneName}>{campaign.scene_name ?? campaign.name}</span>
                 </div>
                 {isMaster && (
-                  <MasterTools
-                    spaceId={spaceId}
-                    campaign={campaign}
-                    session={session}
-                    meId={me.id}
-                    api={map}
-                    viewId={viewId}
-                    setViewId={setViewId}
-                    onHandout={() => setHandoutOpen(true)}
-                  />
+                  <MasterTools spaceId={spaceId} campaign={campaign} session={session} meId={me.id} api={map} viewId={viewId} setViewId={setViewId} onHandout={() => setHandoutOpen(true)} />
                 )}
               </div>
               {seatCards}
-
             </>
           )}
 
-          <DiceStage ref={dice} />
+          <DiceStage ref={dice} campaignId={campaign.id} />
           {activeCombat && (
             <InitiativeBar
               combat={activeCombat}
               combatants={combat.combatants}
               isMaster={isMaster}
               myCharacterIds={new Set(myCharacters.map((c) => c.id))}
-              rollFor={(c) => rollTotal(`1d${campaign.default_die ?? 20}`, `Iniciativa: ${c.label}`, c.character_id && (isMaster || myCharacters.some((m) => m.id === c.character_id)) ? c.character_id : null, isMaster && c.hidden)}
+              rollFor={(c) =>
+                rollTotal(
+                  `1d${campaign.default_die ?? 20}`,
+                  `Iniciativa: ${c.label}`,
+                  c.character_id && (isMaster || myCharacters.some((m) => m.id === c.character_id)) ? c.character_id : null,
+                  isMaster && c.hidden,
+                )
+              }
               onChange={() => void combat.reload()}
               tokens={map.data.tokens}
               characters={characters}
@@ -845,7 +854,9 @@ export function MesaRoom(props: {
           folder={uploadFolder}
           open={handoutOpen}
           onClose={() => setHandoutOpen(false)}
-          people={members.filter((m) => m.user_id !== me.id).map((m) => ({ id: m.user_id, name: profiles[m.user_id]?.display_name ?? "Alguém", avatarUrl: profiles[m.user_id]?.avatar_url ?? null, color: profiles[m.user_id]?.color ?? "#9b9ba5" }))}
+          people={members
+            .filter((m) => m.user_id !== me.id)
+            .map((m) => ({ id: m.user_id, name: profiles[m.user_id]?.display_name ?? "Alguém", avatarUrl: profiles[m.user_id]?.avatar_url ?? null, color: profiles[m.user_id]?.color ?? "#9b9ba5" }))}
         />
       )}
       {handoutPopup.shown && (
@@ -856,6 +867,7 @@ export function MesaRoom(props: {
       <MarkerModal open={markerModal} isMaster={isMaster} onClose={() => setMarkerModal(false)} onSave={(k, n) => (setMarkerModal(false), void addMarker(k, n))} />
       <QuickRollModal
         die={campaign.default_die}
+        campaignLink={`/dados?campanha=${campaign.id}&nome=${encodeURIComponent(campaign.name)}`}
         state={quickRoll}
         onClose={() => setQuickRoll(null)}
         onRoll={(f, hidden) => {
@@ -928,11 +940,28 @@ function MarkerModal({ open, isMaster, onClose, onSave }: { open: boolean; isMas
 }
 
 /** Rolagem rápida (Ctrl/⌘ D) ou oculta (Ctrl/⌘ Shift D): escreve a fórmula e Enter. Lembra a última. */
-function QuickRollModal({ state, onClose, onRoll, die = 20 }: { state: { hidden: boolean; character?: { id: string; name: string } } | null; onClose: () => void; onRoll: (formula: string, hidden: boolean) => void; die?: number }) {
+function QuickRollModal({
+  state,
+  onClose,
+  onRoll,
+  die = 20,
+  campaignLink,
+}: {
+  state: { hidden: boolean; character?: { id: string; name: string } } | null;
+  onClose: () => void;
+  onRoll: (formula: string, hidden: boolean) => void;
+  die?: number;
+  campaignLink?: string;
+}) {
   const [formula, setFormula] = useState(`1d${die}`);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Modal open={!!state} onOpenChange={(o) => !o && onClose()} title={state?.character ? `Rolar com ${state.character.name}` : state?.hidden ? "Rolagem oculta" : "Rolagem rápida"} description={state?.hidden ? "Só você (mestre) vê o resultado." : "Todos veem os dados caírem na mesa."}>
+    <Modal
+      open={!!state}
+      onOpenChange={(o) => !o && onClose()}
+      title={state?.character ? `Rolar com ${state.character.name}` : state?.hidden ? "Rolagem oculta" : "Rolagem rápida"}
+      description={state?.hidden ? "Só você (mestre) vê o resultado." : "Todos veem os dados caírem na mesa."}
+    >
       <form
         className={styles.sceneForm}
         onSubmit={(e) => {
@@ -946,11 +975,26 @@ function QuickRollModal({ state, onClose, onRoll, die = 20 }: { state: { hidden:
           onRoll(formula, !!state?.hidden);
         }}
       >
-        <input className={styles.sceneInput} autoFocus value={formula} onChange={(e) => setFormula(e.target.value)} aria-label="Fórmula" placeholder="1d20+5" onFocus={(e) => e.currentTarget.select()} />
+        <input
+          className={styles.sceneInput}
+          autoFocus
+          value={formula}
+          onChange={(e) => setFormula(e.target.value)}
+          aria-label="Fórmula"
+          placeholder="1d20+5"
+          onFocus={(e) => e.currentTarget.select()}
+        />
         {error && <p className={styles.voiceError}>{error}</p>}
-        <a href="/ajuda/dados" target="_blank" rel="noreferrer" className={styles.helpLink}>
-          Como escrever fórmulas
-        </a>
+        <span className={styles.helpLinks}>
+          <a href="/ajuda/dados" target="_blank" rel="noreferrer" className={styles.helpLink}>
+            Como escrever fórmulas
+          </a>
+          {campaignLink && (
+            <a href={campaignLink} target="_blank" rel="noreferrer" className={styles.helpLink}>
+              Dados desta campanha
+            </a>
+          )}
+        </span>
         <Button type="submit" variant="mesa" icon="dice">
           Rolar
         </Button>
@@ -1056,7 +1100,11 @@ function MapToolbar({
                 onClick={async () => {
                   const { error } = await getBrowserClient().rpc("start_combat", { p_campaign: campaign.id, p_scene: mode === "cena" ? scene.id : null });
                   if (error) toast.error(error.message);
-                  else toast.success(mode === "cena" ? "Combate começou nesta cena" : "Combate conjunto começou", mode === "cena" ? "Quem está na cena entrou. Rolem a iniciativa." : "Ponha os combatentes das outras cenas pela barra de iniciativa.");
+                  else
+                    toast.success(
+                      mode === "cena" ? "Combate começou nesta cena" : "Combate conjunto começou",
+                      mode === "cena" ? "Quem está na cena entrou. Rolem a iniciativa." : "Ponha os combatentes das outras cenas pela barra de iniciativa.",
+                    );
                   onCombat();
                 }}
               >
@@ -1068,7 +1116,6 @@ function MapToolbar({
       </Popover.Root>
       <span className={styles.hudToolsSep} />
       <div ref={zoomRef} />
-
     </div>
   );
 }
@@ -1154,21 +1201,38 @@ function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { 
           </Button>
           <div className={styles.mapSep} />
           {calling ? (
-            <Button type="button" variant="secondary" icon="close" disabled={pending} onClick={() => start(async () => {
-              const r = await cancelCallAction(spaceId, campaign.id);
-              if (r.error) return void toast.error(r.error);
-              router.refresh();
-            })}>
+            <Button
+              type="button"
+              variant="secondary"
+              icon="close"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const r = await cancelCallAction(spaceId, campaign.id);
+                  if (r.error) return void toast.error(r.error);
+                  router.refresh();
+                })
+              }
+            >
               Chamando o grupo… cancelar
             </Button>
           ) : (
-            <Button type="button" variant="mesa" icon="bell" disabled={pending} title="Avisa todos (notificação e Início) que a sessão está começando, sem abrir ainda: nada conta nem é gravado." onClick={() => start(async () => {
-              const r = await callSessionAction(spaceId, campaign.id);
-              if (r.error) return void toast.error(r.error);
-              void fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "chamada", campaignId: campaign.id }) });
-              toast.success("Grupo chamado", "Todos receberam o aviso. Abra a sessão quando chegarem.");
-              router.refresh();
-            })}>
+            <Button
+              type="button"
+              variant="mesa"
+              icon="bell"
+              disabled={pending}
+              title="Avisa todos (notificação e Início) que a sessão está começando, sem abrir ainda: nada conta nem é gravado."
+              onClick={() =>
+                start(async () => {
+                  const r = await callSessionAction(spaceId, campaign.id);
+                  if (r.error) return void toast.error(r.error);
+                  void fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "chamada", campaignId: campaign.id }) });
+                  toast.success("Grupo chamado", "Todos receberam o aviso. Abra a sessão quando chegarem.");
+                  router.refresh();
+                })
+              }
+            >
               Chamar o grupo (ainda sem abrir)
             </Button>
           )}
@@ -1177,20 +1241,34 @@ function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { 
             <input className={styles.sceneInput} type="datetime-local" value={nextAt} onChange={(e) => setNextAt(e.target.value)} aria-label="Data e hora da próxima sessão" />
           </label>
           <div className={styles.mapRow}>
-            <Button type="button" variant="secondary" disabled={pending || !nextAt} onClick={() => start(async () => {
-              const r = await setNextSessionAction(spaceId, campaign.id, new Date(nextAt).toISOString());
-              if (r.error) return void toast.error(r.error);
-              toast.success("Sessão marcada", "Aparece no Início de todos da campanha.");
-              router.refresh();
-            })}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={pending || !nextAt}
+              onClick={() =>
+                start(async () => {
+                  const r = await setNextSessionAction(spaceId, campaign.id, new Date(nextAt).toISOString());
+                  if (r.error) return void toast.error(r.error);
+                  toast.success("Sessão marcada", "Aparece no Início de todos da campanha.");
+                  router.refresh();
+                })
+              }
+            >
               Marcar
             </Button>
             {campaign.next_session_at && (
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => start(async () => {
-                await setNextSessionAction(spaceId, campaign.id, null);
-                setNextAt("");
-                router.refresh();
-              })}>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    await setNextSessionAction(spaceId, campaign.id, null);
+                    setNextAt("");
+                    router.refresh();
+                  })
+                }
+              >
                 Desmarcar
               </Button>
             )}
@@ -1258,7 +1336,14 @@ function MasterTools({
               });
             }}
           >
-            <input className={styles.sceneInput} value={sceneName} maxLength={80} placeholder="Onde estão (ex.: A taverna do Corvo)" aria-label="Onde estão" onChange={(e) => setSceneName(e.target.value)} />
+            <input
+              className={styles.sceneInput}
+              value={sceneName}
+              maxLength={80}
+              placeholder="Onde estão (ex.: A taverna do Corvo)"
+              aria-label="Onde estão"
+              onChange={(e) => setSceneName(e.target.value)}
+            />
             <ImageUploadField
               label="Imagem de fundo"
               name="scene"
@@ -1299,7 +1384,6 @@ function MasterTools({
           <ScenesPanel api={api} campaignId={campaign.id} viewId={viewId} setViewId={setViewId} folder={`${spaceId}/personagens/${meId}`} />
         </Popover.Popup>
       </Popover.Root>
-
     </div>
   );
 }
@@ -1335,12 +1419,15 @@ function MesaComposer({
   const [scope, setScope] = useState<"ingame" | "outgame">(ingameId ? "ingame" : "outgame");
   const [sending, setSending] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  if (!open)
-    return <IconButton icon="pencil" label="Escrever na Mesa" onClick={() => setOpen(true)} />;
+  if (!open) return <IconButton icon="pencil" label="Escrever na Mesa" onClick={() => setOpen(true)} />;
   const prefix = text.match(/^\/(o|i)\s/i);
   const effective = prefix ? (prefix[1]!.toLowerCase() === "o" ? "outgame" : "ingame") : scope;
   // "/s nome texto": sussurro (só você e a pessoa veem). O nome pode ser da pessoa ou do personagem dela.
-  const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const norm = (v: string) =>
+    v
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
   const ws = text.match(/^\/s\s+(\S+)\s?/i);
   const whisperTo = ws ? (people.find((p) => p.names.some((n) => norm(n).startsWith(norm(ws[1]!)))) ?? null) : null;
   return (
@@ -1373,7 +1460,9 @@ function MesaComposer({
         <button
           type="button"
           className={cx(styles.scopeToggle, effective === "outgame" && styles.scopeOut)}
-          title={effective === "ingame" ? "Falando no jogo (ingame). Clique para falar fora do jogo, ou comece com /o" : "Falando fora do jogo (outgame). Clique para voltar ao ingame, ou comece com /i"}
+          title={
+            effective === "ingame" ? "Falando no jogo (ingame). Clique para falar fora do jogo, ou comece com /o" : "Falando fora do jogo (outgame). Clique para voltar ao ingame, ou comece com /i"
+          }
           onClick={() => setScope(scope === "ingame" ? "outgame" : "ingame")}
         >
           {effective === "ingame" ? "In" : "Out"}

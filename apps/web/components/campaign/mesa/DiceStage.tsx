@@ -3,31 +3,25 @@
 import type { RollPayload } from "@fellowship/db";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { DiceCrit } from "@/components/dice/DiceCrit";
-import { createDiceBox, critOf, type DiceBoxLike, loadDicePrefs, prepareDice } from "@/lib/dice3d";
+import { createDiceBox, critOf, type DiceBoxLike, diceNotation, loadDicePrefs, rollStyled } from "@/lib/dice3d";
 import styles from "./Mesa.module.sass";
 
 // Dados 3D por cima do palco. O resultado já vem do servidor: a física só anima até a face sorteada
 // (notação "2d20@15,3" da biblioteca). A biblioteca (three.js + física) só baixa na primeira rolagem.
 
-const SIDES = new Set([4, 6, 8, 10, 12, 20, 100]);
 const MAX_DICE = 12;
 
 export interface DiceStageHandle {
   show: (roll: RollPayload, color?: string) => void;
 }
 
-/** "1d20+2d6@15,3,4": agrupa por tipo de dado, na ordem, com os valores sorteados. */
+/** "1d20+2d6@15,3,4": agrupa por tipo de dado, na ordem, com os valores sorteados (dados que não existem viram outros). */
 export function toNotation(roll: RollPayload) {
-  const dice = roll.dice.filter((d) => SIDES.has(d.sides)).slice(0, MAX_DICE);
-  if (!dice.length) return null;
-  const groups = new Map<number, number[]>();
-  for (const d of dice) groups.set(d.sides, [...(groups.get(d.sides) ?? []), d.value]);
-  const parts = [...groups].map(([sides, values]) => `${values.length}d${sides}`);
-  const values = [...groups.values()].flat();
-  return `${parts.join("+")}@${values.join(",")}`;
+  return diceNotation(roll.dice.slice(0, MAX_DICE))?.notation ?? null;
 }
 
-export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) {
+/** `campaignId`: usa o estilo de dados que a pessoa fez para esta campanha, se houver. */
+export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string }>(function DiceStage({ campaignId }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const box = useRef<Promise<DiceBoxLike> | null>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -46,7 +40,8 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
 
   useImperativeHandle(ref, () => ({
     show(roll, color) {
-      const notation = toNotation(roll);
+      const prepared = diceNotation(roll.dice.slice(0, MAX_DICE));
+      const notation = prepared?.notation;
       const el = container.current;
       if (!notation || !el) return;
       clearTimeout(hide.current);
@@ -54,12 +49,9 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
       queue.current = queue.current
         .then(() => getBox())
         .then(async (b) => {
-          const prefs = loadDicePrefs();
-          const { before, after } = await prepareDice(b, prefs, color);
-          before();
+          const prefs = loadDicePrefs(campaignId);
           // Já tem dado na mesa: soma este (não apaga os outros). Sem nada: rola do zero.
-          const run = onTable.current ? b.add(notation) : b.roll(notation);
-          after();
+          const run = rollStyled(b, prefs, color, notation!, onTable.current, prepared!.relabel);
           // O crítico vem do servidor (segue o dado principal da campanha); sem ele, olha o d20.
           const crit = !prefs.criticos ? null : roll.critical ? (roll.critical.kind === "success" ? "sucesso" : "falha") : critOf(roll.dice);
           if (crit) void run.then(() => setCrit((c) => ({ kind: crit, id: c.id + 1 })));

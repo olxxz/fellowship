@@ -93,3 +93,27 @@ describe("condições compostas", () => {
     expect(resolveGoto({ se: { item: "badalo" }, entao: "torre", senao: { se: { item: "tocha" }, entao: "acender", senao: "escuro" } }, s)).toBe("acender");
   });
 });
+
+describe("capítulos", () => {
+  const cap2: Adventure = {
+    ...mini,
+    id: "c2",
+    itens: { chave: "Chave" },
+    cenas: {
+      a: { titulo: "A", texto: "", escolhas: [{ texto: "Usar o que trouxe", ir: { se: { flag: "diario" }, entao: "fim", senao: "b" } }] },
+      b: { titulo: "B", texto: "", fim: "parcial" },
+      fim: { titulo: "Fim", texto: "", fim: "vitoria", secreto: true },
+    },
+  };
+  it("começa com os itens e as marcas do capítulo anterior (só itens que o capítulo conhece)", async () => {
+    const { startAdventure: start } = await import("./adventure");
+    const s = start(cap2, { itens: ["chave", "lanterna"], flags: ["diario"] });
+    expect(s.itens).toEqual(["chave"]);
+    expect(s.flags).toContain("diario");
+  });
+  it("o validador aceita marcas que vêm de capítulos anteriores", async () => {
+    const { validateAdventure: v } = await import("./adventure");
+    expect(v(cap2).some((e) => e.includes("diario"))).toBe(true);
+    expect(v(cap2, { externos: { flags: ["diario"] } }).some((e) => e.includes("diario"))).toBe(false);
+  });
+});

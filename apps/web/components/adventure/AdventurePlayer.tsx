@@ -7,6 +7,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/DiceStage";
 import { adventuresVersion, loadSave, storeSave, subscribeAdventures, type AdventureSave } from "@/lib/adventures/progress";
 import { asset } from "@/lib/adventures/asset";
+import { carriedItemNames, carryFor } from "@/lib/adventures/chapters";
 import styles from "./Adventure.module.sass";
 import { AsciiArt } from "./AsciiArt";
 import { useHotkey } from "@/lib/hotkeys";
@@ -44,7 +45,15 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
   const top = useRef<HTMLDivElement>(null);
 
   const stored = saved ? loadSave(a.id) : null;
-  const current: AdventureSave = stored && a.cenas[stored.state.cena] ? stored : { state: startAdventure(a), check: null };
+  // Capítulo de uma história: começa com o que você trouxe do capítulo anterior.
+  const client = useSyncExternalStore(
+    subscribeAdventures,
+    () => true,
+    () => false,
+  );
+  const chapter: ReturnType<typeof carryFor> = client ? carryFor(a) : { carry: {}, finished: false };
+  const fresh = () => startAdventure(a, chapter.carry);
+  const current: AdventureSave = stored && a.cenas[stored.state.cena] ? stored : { state: fresh(), check: null };
   const { state, check, danos = [] } = current;
   const lost = danos.reduce((t, d) => t + d.total, 0);
   const scene = a.cenas[state.cena]!;
@@ -111,6 +120,21 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
           {a.genero} · solo · ~{a.duracao} min · {a.autor}
         </p>
         <p className={styles.paragraph}>{a.resumo}</p>
+        {chapter.from && (
+          <div className={styles.introBlock}>
+            <span className={styles.statusLabel}>{chapter.finished ? `Do capítulo anterior (${chapter.from.titulo})` : "Capítulo anterior"}</span>
+            {chapter.finished ? (
+              <p>
+                Suas escolhas seguem com você
+                {carriedItemNames(chapter.from, chapter.carry).length ? `, e você traz: ${carriedItemNames(chapter.from, chapter.carry).join(", ")}` : ""}. Elas podem abrir (ou fechar) caminhos aqui.
+              </p>
+            ) : (
+              <p>
+                Este capítulo continua <Link href={`/a/${chapter.from.id}`}>{chapter.from.titulo}</Link>. Jogue antes para trazer o que você fez de lá, ou comece assim mesmo.
+              </p>
+            )}
+          </div>
+        )}
         {a.personagem && (
           <div className={styles.introBlock}>
             <span className={styles.statusLabel}>{a.personagem.nome ?? "Quem é você"}</span>
@@ -129,7 +153,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
             icon="book"
             onClick={() => {
               setIntroDone(true);
-              go({ state: startAdventure(a), check: null });
+              go({ state: fresh(), check: null });
             }}
           >
             Começar
@@ -263,7 +287,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
             {ENDING[scene.fim].text} Você passou por {new Set(state.caminho).size} de {Object.keys(a.cenas).length} cenas.
           </span>
           <div className={styles.endingActions}>
-            <Button variant="primary" icon="dice" onClick={() => go({ state: startAdventure(a), check: null })}>
+            <Button variant="primary" icon="dice" onClick={() => go({ state: fresh(), check: null })}>
               Jogar de novo
             </Button>
             {treeHref && (

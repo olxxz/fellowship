@@ -4,7 +4,10 @@ import { Button, ColorPicker, cx, Icon } from "@fellowship/ui";
 import { useState } from "react";
 import { readableOn } from "@fellowship/ui";
 import {
+  campaignDiceKey,
   DEFAULT_DICE,
+  type DieStyle,
+  prefsForDie,
   DICE_FONTS,
   diceFont,
   DIE_TYPES,
@@ -46,17 +49,47 @@ const SWATCHES = ["#7a1e2b", "#a8322c", "#d4a24c", "#a8762f", "#2f6b3a", "#3d6e8
  * Editor de dados: à esquerda os dados rolando e as faces de perto (para acertar a posição dos números); à direita,
  * cada parte do estilo com amostras. Tudo fica salvo neste navegador e vale para os seus dados na Mesa.
  */
-export function DiceStudio() {
-  const [raw, setRaw] = usePref<string>("dados", "");
+export function DiceStudio({ campaign }: { campaign?: { id: string; name: string } }) {
+  // Estilo geral ou o de uma campanha (sobrepõe o geral só nela; vazio = usa o geral).
+  const [generalRaw, setGeneral] = usePref<string>("dados", "");
+  const [campaignRaw, setCampaign] = usePref<string>(campaign ? campaignDiceKey(campaign.id) : "dados:sem-campanha", "");
+  const ownCampaign = !!campaign && !!campaignRaw;
+  const raw = ownCampaign ? campaignRaw : generalRaw;
+  const setRaw = ownCampaign ? setCampaign : setGeneral;
   const prefs = parseDicePrefs(raw || null);
   const set = (patch: Partial<DicePrefs>) => setRaw(JSON.stringify({ ...prefs, ...patch }));
+  // Cor, material e textura: de todos os dados ou de um tipo só.
+  const [styleDie, setStyleDie] = useState<string>("todos");
+  const eff = styleDie === "todos" ? prefs : prefsForDie(prefs, styleDie);
+  const setStyle = (patch: DieStyle) => (styleDie === "todos" ? set(patch) : set({ porDado: { ...prefs.porDado, [styleDie]: { ...prefs.porDado?.[styleDie], ...patch } } }));
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("numeros");
   // Ajuste da fonte inteira ("todos") ou de um dado só (soma ao da fonte).
   const [die, setDie] = useState<DieType | "todos">("todos");
   const adjKey = die === "todos" ? prefs.fonte : `${prefs.fonte}:${die}`;
   const adj: DiceAdjust = { ...NO_ADJUST, ...prefs.ajustes[adjKey] };
   const setAdj = (patch: Partial<DiceAdjust>) => set({ ajustes: { ...prefs.ajustes, [adjKey]: { ...adj, ...patch } } });
-  const bodyColor = prefs.cor ?? SAMPLE;
+  const bodyColor = eff.cor ?? SAMPLE;
+  const dieChips = (
+    <div className={styles.chips} role="radiogroup" aria-label="Para quais dados">
+      {["todos", ...DIE_TYPES, "d100"].map((d) => (
+        <button
+          key={d}
+          type="button"
+          role="radio"
+          aria-checked={styleDie === d}
+          className={cx(styles.chip, styleDie === d && styles.chipOn, d !== "todos" && prefs.porDado?.[d] && styles.chipMark)}
+          onClick={() => setStyleDie(d)}
+        >
+          {d === "todos" ? "Todos os dados" : d}
+        </button>
+      ))}
+      {styleDie !== "todos" && prefs.porDado?.[styleDie] && (
+        <button type="button" className={styles.chip} onClick={() => set({ porDado: Object.fromEntries(Object.entries(prefs.porDado).filter(([k]) => k !== styleDie)) })}>
+          Usar o de todos no {styleDie}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className={styles.studio}>
@@ -70,6 +103,26 @@ export function DiceStudio() {
       </div>
 
       <div className={styles.studioControls}>
+        {campaign && (
+          <div className={styles.scope}>
+            <strong>Campanha {campaign.name}</strong>
+            {ownCampaign ? (
+              <>
+                <span className={styles.help}>Estes dados valem só nesta campanha.</span>
+                <button type="button" className={styles.chip} onClick={() => setCampaign("")}>
+                  Voltar a usar o meu estilo geral
+                </button>
+              </>
+            ) : (
+              <>
+                <span className={styles.help}>Esta campanha usa o seu estilo geral.</span>
+                <button type="button" className={cx(styles.chip, styles.chipOn)} onClick={() => setCampaign(generalRaw || JSON.stringify(DEFAULT_DICE))}>
+                  Personalizar só para esta campanha
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <nav className={styles.tabs} role="tablist" aria-label="Partes do dado">
           {TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={cx(styles.tab, tab === t.id && styles.tabOn)} onClick={() => setTab(t.id)}>
@@ -181,27 +234,27 @@ export function DiceStudio() {
             <section className={styles.group}>
               <h2 className={styles.h2}>Cor do dado</h2>
               <div className={styles.swatches}>
-                <button type="button" className={cx(styles.swatchBtn, styles.swatchAuto, prefs.cor === null && styles.tileOn)} onClick={() => set({ cor: null })} title="Cor de quem rolou">
+                <button type="button" className={cx(styles.swatchBtn, styles.swatchAuto, eff.cor === null && styles.tileOn)} onClick={() => setStyle({ cor: null })} title="Cor de quem rolou">
                   <Icon name="users" size={16} />
                 </button>
                 {SWATCHES.map((c) => (
-                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.cor === c && styles.tileOn)} style={swatch(c)} onClick={() => set({ cor: c })} aria-label={c} />
+                  <button key={c} type="button" className={cx(styles.swatchBtn, eff.cor === c && styles.tileOn)} style={swatch(c)} onClick={() => setStyle({ cor: c })} aria-label={c} />
                 ))}
               </div>
-              <p className={styles.help}>{prefs.cor === null ? "Cada personagem rola na própria cor." : "Uma cor só, para todos os seus dados."}</p>
-              {prefs.cor !== null && <ColorPicker label="Outra cor" value={prefs.cor} onChange={(cor) => set({ cor })} />}
+              <p className={styles.help}>{eff.cor === null ? "Cada personagem rola na própria cor." : "Uma cor só, para todos os seus dados."}</p>
+              {eff.cor !== null && <ColorPicker label="Outra cor" value={eff.cor} onChange={(cor) => setStyle({ cor })} />}
             </section>
             <section className={styles.group}>
               <h2 className={styles.h2}>Cor dos números</h2>
               <div className={styles.swatches}>
-                <button type="button" className={cx(styles.swatchBtn, styles.swatchAuto, prefs.numeros === null && styles.tileOn)} onClick={() => set({ numeros: null })} title="Automática">
+                <button type="button" className={cx(styles.swatchBtn, styles.swatchAuto, eff.numeros === null && styles.tileOn)} onClick={() => setStyle({ numeros: null })} title="Automática">
                   A
                 </button>
                 {["#ffffff", "#fff1c9", "#f2e28b", "#7fd18b", "#e8e6e1", "#2a2a2e", "#4a3218", "#0d0f0c"].map((c) => (
-                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.numeros === c && styles.tileOn)} style={swatch(c)} onClick={() => set({ numeros: c })} aria-label={c} />
+                  <button key={c} type="button" className={cx(styles.swatchBtn, eff.numeros === c && styles.tileOn)} style={swatch(c)} onClick={() => setStyle({ numeros: c })} aria-label={c} />
                 ))}
               </div>
-              {prefs.numeros !== null && <ColorPicker label="Outra cor" value={prefs.numeros} onChange={(numeros) => set({ numeros })} />}
+              {eff.numeros !== null && <ColorPicker label="Outra cor" value={eff.numeros} onChange={(numeros) => setStyle({ numeros })} />}
             </section>
             <section className={styles.group}>
               <h2 className={styles.h2}>Contorno dos números</h2>
@@ -233,7 +286,7 @@ export function DiceStudio() {
               <h2 className={styles.h2}>Material</h2>
               <div className={styles.tiles4}>
                 {DICE_MATERIALS.map((m) => (
-                  <button key={m.id} type="button" className={cx(styles.matTile, prefs.material === m.id && styles.tileOn)} onClick={() => set({ material: m.id })}>
+                  <button key={m.id} type="button" className={cx(styles.matTile, eff.material === m.id && styles.tileOn)} onClick={() => setStyle({ material: m.id })}>
                     <span className={styles.matArt} data-material={m.id} style={{ ["--mat" as string]: bodyColor }} />
                     {m.nome}
                   </button>
@@ -246,9 +299,10 @@ export function DiceStudio() {
 
         {tab === "textura" && (
           <section className={styles.group}>
+            {dieChips}
             <div className={styles.texGrid}>
               {DICE_TEXTURES.map((t) => (
-                <button key={t.id} type="button" className={cx(styles.texTile, prefs.textura === t.id && styles.tileOn)} onClick={() => set({ textura: t.id })}>
+                <button key={t.id} type="button" className={cx(styles.texTile, eff.textura === t.id && styles.tileOn)} onClick={() => setStyle({ textura: t.id })}>
                   <span className={styles.texArt} style={{ backgroundColor: bodyColor, backgroundImage: texUrl(t.id) }} />
                   {t.nome}
                 </button>
