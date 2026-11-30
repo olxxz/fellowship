@@ -551,6 +551,11 @@ export function MapBoard({
                   )}
                 </>
               )}
+              {onAddToCombat && ctxToken.kind !== "objeto" && (
+                <Menu.Item icon="sword" onClick={() => onAddToCombat(ctxToken)}>
+                  Pôr no combate
+                </Menu.Item>
+              )}
               <Menu.Item
                 icon="bell"
                 onClick={() =>
