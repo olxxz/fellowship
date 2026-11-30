@@ -33,6 +33,7 @@ import { useShell } from "@/components/shell/ShellContext";
 import { useMesaPresence } from "@/lib/useMesaPresence";
 import { setCurrentMesa } from "@/lib/currentMesa";
 import { createNpc } from "@/lib/npc";
+import { useTranscriber } from "@/lib/useTranscriber";
 import { useHotkey } from "@/lib/hotkeys";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
@@ -299,6 +300,7 @@ export function MesaRoom(props: {
   // Marcadores: Ctrl/⌘ B marca o momento; Ctrl/⌘ Shift B pede tipo e texto; Ctrl/⌘ Alt B (mestre) marca o início e,
   // da vez seguinte, o fim "de verdade" da sessão.
   const [markerModal, setMarkerModal] = useState(false);
+  const transcriber = useTranscriber(campaign.id);
   const [handoutOpen, setHandoutOpen] = useState(false);
   const handoutPopup = useHandoutPopup(campaign.id, !isMaster);
   const realStarted = useRef(false);
@@ -533,6 +535,15 @@ export function MesaRoom(props: {
     <span className={styles.headerApp}>
       <span className={styles.headerGroup} role="group" aria-label="Voz">
         {voiceControls}
+        {session && (
+          <IconButton
+            icon="quote"
+            variant={transcriber.on ? "primary" : "secondary"}
+            aria-pressed={transcriber.on}
+            label={transcriber.on ? `Transcrevendo (teste)${transcriber.last ? `: “${transcriber.last}”` : ""}. Clique para parar.` : "Transcrever a minha voz (teste, sem custo)"}
+            onClick={() => (transcriber.on ? transcriber.stop() : transcriber.start())}
+          />
+        )}
         {leaveVoice}
       </span>
       {isMaster && (
@@ -757,6 +768,17 @@ export function MesaRoom(props: {
               myCharacterIds={new Set(myCharacters.map((c) => c.id))}
               rollFor={(c) => rollTotal("1d20", `Iniciativa: ${c.label}`, c.character_id && (isMaster || myCharacters.some((m) => m.id === c.character_id)) ? c.character_id : null, isMaster && c.hidden)}
               onChange={() => void combat.reload()}
+              tokens={map.data.tokens}
+              characters={characters}
+              onAddScene={
+                isMaster && scene
+                  ? async () => {
+                      const { error } = await getBrowserClient().rpc("start_combat", { p_campaign: campaign.id, p_scene: scene.id });
+                      if (error) toast.error(error.message);
+                      void combat.reload();
+                    }
+                  : undefined
+              }
             />
           )}
           {bubbles.length > 0 && (

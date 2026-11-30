@@ -13,7 +13,10 @@ export default async function SessionsPage({ params, searchParams }: { params: P
   const c = await loadCampaign(space, campaign, `/c/${space}/k/${campaign}/sessoes`);
   const texts = c.channels.filter((ch) => ch.kind === "texto");
   const { data: sessions } = await c.supabase.from("campaign_sessions").select("id, campaign_id, number, title, started_at, ended_at").eq("campaign_id", campaign).order("number", { ascending: false });
-  const { data: markers } = await c.supabase.from("session_markers").select("id, session_id, kind, note, at, created_by").eq("campaign_id", campaign).order("at");
+  const [{ data: markers }, { data: lines }] = await Promise.all([
+    c.supabase.from("session_markers").select("id, session_id, kind, note, at, created_by").eq("campaign_id", campaign).order("at"),
+    c.supabase.from("session_transcripts").select("id, session_id, user_id, text, at").eq("campaign_id", campaign).order("at").limit(3000),
+  ]);
   const term = q.trim().slice(0, 80);
   let results: Array<{ id: string; content: string; created_at: string; author_id: string; channel_id: string; session_id: string | null }> = [];
   if (term && texts.length) {
@@ -35,6 +38,7 @@ export default async function SessionsPage({ params, searchParams }: { params: P
       <SessionMarkers
         sessions={((sessions ?? []) as CampaignSession[]).map((x) => ({ id: x.id, number: x.number, title: x.title }))}
         markers={(markers ?? []).map((m) => ({ ...m, who: c.profiles[m.created_by as string]?.display_name ?? "Alguém" }))}
+        lines={(lines ?? []).map((l) => ({ ...l, who: c.profiles[l.user_id as string]?.display_name ?? "Alguém" }))}
       />
       <CampaignSessions
         spaceId={space}

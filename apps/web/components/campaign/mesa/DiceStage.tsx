@@ -13,6 +13,7 @@ const MAX_DICE = 12;
 interface DiceBoxLike {
   initialize: () => Promise<void>;
   roll: (notation: string) => Promise<unknown>;
+  add: (notation: string) => Promise<unknown>;
   clearDice: () => void;
   updateConfig: (config: Record<string, unknown>) => Promise<void> | void;
 }
@@ -36,6 +37,10 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
   const container = useRef<HTMLDivElement>(null);
   const box = useRef<Promise<DiceBoxLike> | null>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Fila: rolagens que chegam juntas (iniciativa de todos, dois jogadores ao mesmo tempo) somam na mesa,
+  // cada uma na cor de quem rolou, em vez de uma apagar a outra.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const onTable = useRef(false);
   // A biblioteca acha o palco por seletor CSS: o id do React vira só letras e números.
   const id = useRef(`dados-${useId().replace(/[^a-zA-Z0-9]/g, "")}`);
 
@@ -65,17 +70,27 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
       if (!notation || !el) return;
       clearTimeout(hide.current);
       el.dataset.visible = "";
-      void getBox()
+      queue.current = queue.current
+        .then(() => getBox())
         .then(async (b) => {
-          if (color) await b.updateConfig({ theme_customColorset: { name: `c${color}`, foreground: "#ffffff", background: color, outline: "#111111", texture: "none", material: "plastic" } });
-          await b.roll(notation);
-          // Fica um instante na mesa e some.
-          hide.current = setTimeout(() => {
-            delete el.dataset.visible;
-            setTimeout(() => b.clearDice(), 400);
-          }, 2600);
+          await b.updateConfig({ theme_customColorset: { name: `c${color ?? "padrao"}`, foreground: "#ffffff", background: color ?? "#7a1e2b", outline: "#111111", texture: "none", material: "plastic" } });
+          // Já tem dado na mesa: soma este (não apaga os outros). Sem nada: rola do zero.
+          const run = onTable.current ? b.add(notation) : b.roll(notation);
+          onTable.current = true;
+          void run.then(() => {
+            clearTimeout(hide.current);
+            // Fica um instante na mesa e some (depois da última rolagem que chegou).
+            hide.current = setTimeout(() => {
+              delete el.dataset.visible;
+              onTable.current = false;
+              setTimeout(() => b.clearDice(), 400);
+            }, 2600);
+          });
         })
-        .catch(() => delete el.dataset.visible);
+        .catch(() => {
+          delete el.dataset.visible;
+          onTable.current = false;
+        });
     },
   }));
 

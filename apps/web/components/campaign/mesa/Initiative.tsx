@@ -3,6 +3,8 @@
 import { Button, Icon, IconButton, cx, toast } from "@fellowship/ui";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
+import type { Character, MapToken } from "@fellowship/db";
+import { TokenFace } from "./map/TokenFace";
 import { useHotkey } from "@/lib/hotkeys";
 import { getBrowserClient } from "@/lib/supabase/client";
 import styles from "./Mesa.module.sass";
@@ -89,7 +91,15 @@ export function InitiativeBar({
   myCharacterIds,
   rollFor,
   onChange,
+  tokens,
+  characters,
+  onAddScene,
 }: {
+  /** Tokens do mapa (para mostrar o rosto de cada combatente). */
+  tokens: MapToken[];
+  characters: Character[];
+  /** Pôr no combate quem está na cena e ainda não entrou. */
+  onAddScene?: () => void;
   combat: Combat;
   combatants: Combatant[];
   isMaster: boolean;
@@ -99,6 +109,7 @@ export function InitiativeBar({
   onChange: () => void;
 }) {
   const list = ordered(combatants.filter((c) => c.combat_id === combat.id));
+  const tokenOf = (c: Combatant) => (c.token_id ? tokens.find((t) => t.id === c.token_id) : undefined);
   const current = list[combat.turn] ?? null;
   const step = async (n: number) => {
     await rpc("advance_turn", { p_combat: combat.id, p_step: n });
@@ -125,8 +136,12 @@ export function InitiativeBar({
           const canSet = isMaster || mine;
           return (
             <li key={c.id} className={cx(styles.initItem, current?.id === c.id && styles.initCurrent, c.hidden && styles.initHidden)} style={{ ["--init" as string]: c.color }}>
-              <span className={styles.initName} title={c.label}>
-                {c.label}
+              <span className={styles.initFace} title={c.label}>
+                <TokenFace
+                  look={tokenOf(c) ?? { kind: "ficha", label: c.label, color: c.color, image_url: null, icon: null, fill: null, icon_color: null, icon_fill: false }}
+                  portrait={c.character_id ? characters.find((x) => x.id === c.character_id)?.portrait_url : null}
+                  px={30}
+                />
               </span>
               {canSet ? (
                 <span className={styles.initValue}>
@@ -149,15 +164,14 @@ export function InitiativeBar({
       </ol>
       {isMaster && (
         <span className={styles.initControls}>
+          {onAddScene && <IconButton icon="users" label="Pôr no combate quem está na cena" tooltipSide="bottom" onClick={onAddScene} />}
           {list.some((c) => c.initiative == null) && (
             <Button
               icon="dice"
-              onClick={async () => {
-                for (const c of list.filter((x) => x.initiative == null && !x.character_id)) await rollInit(c);
-              }}
-              title="Rola 1d20 para quem não é de jogador e ainda não tem iniciativa"
+              onClick={() => void Promise.all(list.filter((x) => x.initiative == null).map((c) => rollInit(c)))}
+              title="Rola a iniciativa de todo mundo que ainda não tem, de uma vez: os dados caem juntos, cada um na cor de quem é"
             >
-              Rolar NPCs
+              Rolar todos
             </Button>
           )}
           <IconButton icon="back" label="Turno anterior (Shift+N)" tooltipSide="bottom" onClick={() => void step(-1)} />
