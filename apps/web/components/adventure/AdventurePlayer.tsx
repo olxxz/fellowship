@@ -109,6 +109,8 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
 
   // Abertura: aparece antes da primeira cena de quem ainda não começou esta aventura.
   const showIntro = !stored && !introDone;
+  // Capítulos em ordem: o seguinte só abre depois de terminar o anterior (com qualquer final, menos a derrota).
+  const locked = !!chapter.from && !chapter.finished && !stored;
   const intro = (
     <main className={styles.wrap}>
       <section className={styles.intro}>
@@ -133,7 +135,7 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
               </p>
             ) : (
               <p>
-                Este capítulo continua <Link href={`/a/${chapter.from.id}`}>{chapter.from.titulo}</Link>. Jogue antes para trazer o que você fez de lá, ou comece assim mesmo.
+                <Icon name="lock" size={14} /> Este capítulo abre depois de <Link href={`/a/${chapter.from.id}`}>{chapter.from.titulo}</Link>. Termine o anterior: o que você fizer lá segue para cá.
               </p>
             )}
           </div>
@@ -153,7 +155,8 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
         <div>
           <Button
             variant="primary"
-            icon="book"
+            icon={locked ? "lock" : "book"}
+            disabled={locked}
             onClick={() => {
               setIntroDone(true);
               go({ state: fresh(), check: null });
