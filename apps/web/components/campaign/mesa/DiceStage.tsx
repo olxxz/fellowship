@@ -1,8 +1,9 @@
 "use client";
 
 import type { RollPayload } from "@fellowship/db";
-import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef } from "react";
-import { createDiceBox, type DiceBoxLike, diceStyle, loadDiceStyle, prepareStyle } from "@/lib/dice3d";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import { DiceCrit } from "@/components/dice/DiceCrit";
+import { createDiceBox, critOf, type DiceBoxLike, loadDicePrefs, prepareDice } from "@/lib/dice3d";
 import styles from "./Mesa.module.sass";
 
 // Dados 3D por cima do palco. O resultado já vem do servidor: a física só anima até a face sorteada
@@ -34,6 +35,7 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
   // cada uma na cor de quem rolou, em vez de uma apagar a outra.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const onTable = useRef(false);
+  const [crit, setCrit] = useState<{ kind: "sucesso" | "falha" | null; id: number }>({ kind: null, id: 0 });
   // A biblioteca acha o palco por seletor CSS: o id do React vira só letras e números.
   const id = useRef(`dados-${useId().replace(/[^a-zA-Z0-9]/g, "")}`);
 
@@ -52,10 +54,14 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
       queue.current = queue.current
         .then(() => getBox())
         .then(async (b) => {
-          const apply = await prepareStyle(b, diceStyle(loadDiceStyle()), color);
-          apply();
+          const prefs = loadDicePrefs();
+          const { before, after } = await prepareDice(b, prefs, color);
+          before();
           // Já tem dado na mesa: soma este (não apaga os outros). Sem nada: rola do zero.
           const run = onTable.current ? b.add(notation) : b.roll(notation);
+          after();
+          const crit = prefs.criticos ? critOf(roll.dice) : null;
+          if (crit) void run.then(() => setCrit((c) => ({ kind: crit, id: c.id + 1 })));
           onTable.current = true;
           void run.then(() => {
             clearTimeout(hide.current);
@@ -76,5 +82,9 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
 
   useEffect(() => () => clearTimeout(hide.current), []);
 
-  return <div ref={container} id={id.current} className={styles.diceStage} aria-hidden="true" />;
+  return (
+    <div ref={container} id={id.current} className={styles.diceStage} aria-hidden="true">
+      <DiceCrit kind={crit.kind} id={crit.id} />
+    </div>
+  );
 });

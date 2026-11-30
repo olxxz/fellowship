@@ -2,47 +2,62 @@
 
 import { Button } from "@fellowship/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { createDiceBox, type DiceBoxLike, type DiceStyle, prepareStyle } from "@/lib/dice3d";
+import { createDiceBox, type DiceBoxLike, type DicePrefs, prepareDice } from "@/lib/dice3d";
+import { DiceCrit } from "./DiceCrit";
 import styles from "./Dice.module.sass";
 
 // Mesma rolagem em todas as prévias, para comparar: d20, d12, d10, d8, d6 e d4.
-const NOTATION = "1d20+1d12+1d10+1d8+1d6+1d4@17,12,7,8,5,3";
-// As prévias rolam uma de cada vez: a fonte fica num cache global da biblioteca e cada uma troca a sua antes de rolar.
+const NORMAL = "1d20+1d12+1d10+1d8+1d6+1d4@17,12,7,8,5,3";
+const ROLLS = { normal: NORMAL, sucesso: "1d20+1d6@20,6", falha: "1d20+1d6@1,2" } as const;
+// As prévias rolam uma de cada vez: fonte e rótulos ficam num cache global da biblioteca.
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Uma mesinha de dados com o estilo, que rola sozinha quando aparece na tela. */
-export function DicePreview({ style, color }: { style: DiceStyle; color?: string }) {
+/** Mesinha de dados com o estilo. Rola quando aparece na tela e de novo quando o estilo muda. */
+export function DicePreview({ prefs, color, big, tests }: { prefs: DicePrefs; color?: string; big?: boolean; tests?: boolean }) {
   const id = `previa-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const el = useRef<HTMLDivElement>(null);
   const box = useRef<Promise<DiceBoxLike> | null>(null);
+  const visible = useRef(false);
   const [rolling, setRolling] = useState(false);
+  const [crit, setCrit] = useState<{ kind: "sucesso" | "falha" | null; id: number }>({ kind: null, id: 0 });
 
-  const roll = useCallback(() => {
-    setRolling(true);
-    queue = queue
-      .then(async () => {
-        box.current ??= createDiceBox(`#${id}`, { scale: 55 });
-        const b = await box.current;
-        const apply = await prepareStyle(b, style, color);
-        b.clearDice();
-        apply();
-        const done = b.roll(NOTATION);
-        // Espera os dados nascerem (a próxima prévia pode trocar a fonte depois disso).
-        await new Promise((r) => setTimeout(r, 150));
-        void done.finally(() => setRolling(false));
-      })
-      .catch((e: unknown) => {
-        console.error("dados", e);
-        setRolling(false);
-      });
-  }, [style, color, id]);
+  const roll = useCallback(
+    (kind: keyof typeof ROLLS = "normal") => {
+      setRolling(true);
+      queue = queue
+        .then(async () => {
+          box.current ??= createDiceBox(`#${id}`, { scale: big ? 80 : 55 });
+          const b = await box.current;
+          const { before, after } = await prepareDice(b, prefs, color);
+          b.clearDice();
+          before();
+          const done = b.roll(ROLLS[kind]);
+          after();
+          void done.finally(() => {
+            setRolling(false);
+            if (kind !== "normal" && prefs.criticos) setCrit((c) => ({ kind, id: c.id + 1 }));
+          });
+        })
+        .catch((e: unknown) => {
+          console.error("dados", e);
+          setRolling(false);
+        });
+    },
+    [prefs, color, big, id],
+  );
 
+  // Primeira rolagem quando aparece na tela; depois, a cada mudança de estilo.
   useEffect(() => {
     const node = el.current;
     if (!node) return;
+    if (visible.current) {
+      const t = setTimeout(() => roll(), 250);
+      return () => clearTimeout(t);
+    }
     const io = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) {
         io.disconnect();
+        visible.current = true;
         roll();
       }
     });
@@ -52,10 +67,21 @@ export function DicePreview({ style, color }: { style: DiceStyle; color?: string
 
   return (
     <div className={styles.preview}>
-      <div ref={el} id={id} className={styles.stage} aria-hidden="true" />
-      <Button icon="dice" onClick={roll} loading={rolling} loadingLabel="Rolando…">
-        Rolar de novo
-      </Button>
+      <div className={styles.stageWrap} data-big={big ? "" : undefined}>
+        <div ref={el} id={id} className={styles.stage} aria-hidden="true" />
+        <DiceCrit kind={crit.kind} id={crit.id} />
+      </div>
+      <div className={styles.previewActions}>
+        <Button icon="dice" onClick={() => roll()} loading={rolling} loadingLabel="Rolando…">
+          Rolar de novo
+        </Button>
+        {tests && (
+          <>
+            <Button onClick={() => roll("sucesso")}>Testar 20 natural</Button>
+            <Button onClick={() => roll("falha")}>Testar 1 natural</Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

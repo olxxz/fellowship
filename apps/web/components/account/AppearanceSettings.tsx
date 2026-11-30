@@ -2,7 +2,7 @@
 
 import { Icon, type IconName } from "@fellowship/ui";
 import Link from "next/link";
-import { DICE_STYLES } from "@/lib/dice3d";
+import { DICE_FONTS, parseDicePrefs } from "@/lib/dice3d";
 import { usePref } from "@/lib/prefs";
 import { applyTheme, type ThemeChoice } from "@/lib/theme";
 import styles from "./Settings.module.sass";
@@ -16,7 +16,8 @@ const OPTIONS: Array<[ThemeChoice, string, IconName]> = [
 /** Tema do app (salvo neste aparelho). Aplicar recarrega o app inteiro, para a barra do navegador acompanhar. */
 export function AppearanceSettings() {
   const [theme, setTheme] = usePref<ThemeChoice>("tema", "system");
-  const [dice, setDice] = usePref<string>("dados", "classico");
+  const [diceRaw] = usePref<string>("dados", "");
+  const dice = parseDicePrefs(diceRaw || null);
   return (
     <>
       <div className={styles.field} role="radiogroup" aria-label="Tema">
@@ -38,18 +39,11 @@ export function AppearanceSettings() {
           </label>
         ))}
       </div>
-      <div className={styles.field} role="radiogroup" aria-label="Estilo dos dados">
+      <div className={styles.field}>
         <span className={styles.label}>Dados</span>
-        {DICE_STYLES.filter((d) => d.status === "pronto").map((d) => (
-          <label key={d.id} className={styles.switchRow}>
-            <input type="radio" name="dados" checked={dice === d.id} onChange={() => setDice(d.id)} />
-            <span className={styles.label}>
-              {d.nome} <span className={styles.help}>{d.descricao}</span>
-            </span>
-          </label>
-        ))}
+        <span className={styles.help}>Fonte dos números ({DICE_FONTS.find((f) => f.id === dice.fonte)?.nome}), cor, material, textura, símbolo, críticos e som.</span>
         <Link href="/dados" className={styles.help}>
-          Ver todos os estilos, protótipos e ideias
+          Abrir a área de dados
         </Link>
       </div>
     </>
