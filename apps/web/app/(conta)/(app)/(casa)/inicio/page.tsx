@@ -5,6 +5,7 @@ import { NotificationsPrompt } from "@/components/account/NotificationsPrompt";
 import { LocalTime } from "@/components/common/LocalTime";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { adventures } from "@/lib/adventures";
+import { asset } from "@/lib/adventures/asset";
 import { getFriendsView, getMySpaces, requireAccount } from "@/lib/app/queries";
 import { appSpaceHref, campaignAppHref, createSpaceHref, dmHref, exploreHref, friendsHref } from "@/lib/routes";
 import styles from "./page.module.sass";
@@ -60,7 +61,12 @@ export default async function InicioPage() {
         {(live.length > 0 || calling.length > 0) && (
           <section className={styles.section} aria-label="Agora">
             {live.map((c) => (
-              <Link key={c.id} href={campaignAppHref(c.space_id, c.id)} className={styles.live} style={playerColorStyle(c.color, c.banner_url ? { ["--banner" as string]: `url("${c.banner_url}")` } : undefined)}>
+              <Link
+                key={c.id}
+                href={campaignAppHref(c.space_id, c.id)}
+                className={styles.live}
+                style={playerColorStyle(c.color, c.banner_url ? { ["--banner" as string]: `url("${c.banner_url}")` } : undefined)}
+              >
                 <span className={styles.liveBadge}>
                   <span className={styles.liveDot} aria-hidden="true" />
                   Ao vivo · Sessão {liveBy.get(c.id)}
@@ -73,7 +79,13 @@ export default async function InicioPage() {
               </Link>
             ))}
             {calling.map((c) => (
-              <Link key={c.id} href={campaignAppHref(c.space_id, c.id)} className={styles.live} data-calling="" style={playerColorStyle(c.color, c.banner_url ? { ["--banner" as string]: `url("${c.banner_url}")` } : undefined)}>
+              <Link
+                key={c.id}
+                href={campaignAppHref(c.space_id, c.id)}
+                className={styles.live}
+                data-calling=""
+                style={playerColorStyle(c.color, c.banner_url ? { ["--banner" as string]: `url("${c.banner_url}")` } : undefined)}
+              >
                 <span className={styles.liveBadge}>
                   <Icon name="bell" size={16} />
                   {c.role === "mestre" ? "Você chamou o grupo" : "O mestre está chamando"}
@@ -158,14 +170,20 @@ export default async function InicioPage() {
           <div className={styles.grid}>
             {adventures.map((a) => (
               <Link key={a.id} href={`/a/${a.id}`} className={styles.adventure} style={playerColorStyle(a.cor)}>
-                <span className={styles.adventureSigla} aria-hidden="true">
-                  {a.sigla}
-                </span>
+                {a.banner ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className={styles.adventureBanner} src={asset(a.banner)} alt="" />
+                ) : (
+                  <span className={styles.adventureSigla} aria-hidden="true">
+                    {a.sigla}
+                  </span>
+                )}
                 <span className={styles.spaceBody}>
                   <span className={styles.spaceName}>{a.titulo}</span>
                   <span className={styles.spaceText}>{a.resumo}</span>
                   <span className={styles.spaceText}>
-                    {a.genero} · solo · ~{a.duracao} min
+                    {a.saga ? `${a.saga.rotulo ?? `Parte ${a.saga.ordem}`} · Saga ${a.saga.nome} · ` : ""}
+                    {a.genero} · ~{a.duracao} min
                   </span>
                 </span>
               </Link>

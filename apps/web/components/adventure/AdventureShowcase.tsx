@@ -5,7 +5,19 @@ import { asset } from "@/lib/adventures/asset";
 import styles from "./Adventure.module.sass";
 
 /** Vitrine de aventuras: por enquanto só as de teste, para jogar sozinho, só com texto. */
-export function AdventureShowcase({ adventures, backHref, hrefBase = "/aventuras", embedded }: { adventures: Adventure[]; backHref?: string; hrefBase?: string; embedded?: boolean }) {
+export function AdventureShowcase({
+  adventures,
+  backHref,
+  hrefBase = "/aventuras",
+  embedded,
+  bare,
+}: {
+  adventures: Adventure[];
+  backHref?: string;
+  hrefBase?: string;
+  embedded?: boolean;
+  bare?: boolean;
+}) {
   // Sagas juntas e em ordem; as aventuras soltas ficam num grupo sem nome no fim.
   const sagas = new Map<string, { id: string; nome: string; items: Adventure[] }>();
   const soltas: Adventure[] = [];
@@ -20,20 +32,10 @@ export function AdventureShowcase({ adventures, backHref, hrefBase = "/aventuras
   for (const g of sagas.values()) g.items.sort((x, y) => (x.saga?.ordem ?? 0) - (y.saga?.ordem ?? 0));
   const groups = [...sagas.values(), ...(soltas.length ? [{ id: "soltas", nome: "", items: soltas }] : [])];
 
-  return (
-    <div className={embedded ? styles.embedded : styles.page}>
-      {backHref && (
-        <div className={styles.top}>
-          <Link href={backHref} className={styles.back}>
-            <Icon name="back" size={16} /> Voltar
-          </Link>
-        </div>
-      )}
-      <main className={styles.wrap}>
-        <div>
-          <h1 className={styles.heading}>Aventuras</h1>
-          <p className={styles.lead}>Histórias curtas: jogue sozinho, escolhendo o caminho, ou leve para a sua mesa e mestre para os amigos.</p>
-        </div>
+  const list = <>{groupsView()}</>;
+  function groupsView() {
+    return (
+      <>
         {groups.map((g) => (
           <section key={g.id} className={styles.sagaGroup}>
             {g.nome && (
@@ -64,6 +66,27 @@ export function AdventureShowcase({ adventures, backHref, hrefBase = "/aventuras
             </ul>
           </section>
         ))}
+      </>
+    );
+  }
+  // Sem moldura: só os grupos e cartões (para pôr dentro de outra página, como o Explorar).
+  if (bare) return <div className={styles.bare}>{list}</div>;
+
+  return (
+    <div className={embedded ? styles.embedded : styles.page}>
+      {backHref && (
+        <div className={styles.top}>
+          <Link href={backHref} className={styles.back}>
+            <Icon name="back" size={16} /> Voltar
+          </Link>
+        </div>
+      )}
+      <main className={styles.wrap}>
+        <div>
+          <h1 className={styles.heading}>Aventuras</h1>
+          <p className={styles.lead}>Histórias curtas: jogue sozinho, escolhendo o caminho, ou leve para a sua mesa e mestre para os amigos.</p>
+        </div>
+        {list}
         <p className={styles.soon}>Em breve: aventuras da comunidade, para jogar com o grupo ou sozinho, e um editor para escrever as suas.</p>
       </main>
     </div>

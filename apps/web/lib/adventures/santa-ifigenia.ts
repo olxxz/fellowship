@@ -24,6 +24,7 @@ const texto: Adventure = {
   duracao: 25,
   genero: "Mistério",
   banner: "/aventuras/banner-santa-ifigenia.webp",
+  icone: "/aventuras/icon-santa-ifigenia.webp",
   sigla: "SI",
   cor: "#3d6e8f",
   saga: { id: "sino-de-vel", nome: "O Sino de Vel", ordem: 1, rotulo: "Prelúdio" },

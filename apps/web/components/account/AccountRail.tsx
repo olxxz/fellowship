@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useParams, usePathname } from "next/navigation";
 import { adventureById } from "@/lib/adventures";
+import { asset } from "@/lib/adventures/asset";
 import { startedIds, subscribeAdventures } from "@/lib/adventures/progress";
 import { Rail, type RailSpace } from "@/components/shell/Rail";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -15,30 +16,19 @@ export function AccountRail({ spaces, initial, ...rest }: { spaces: RailSpace[];
   const { space, adventure } = useParams<{ space?: string; adventure?: string }>();
   const path = usePathname();
   const started = useSyncExternalStore(subscribeAdventures, startedIds, () => "");
-  // Histórias da mesma saga viram um ícone só (o da saga); o ícone fica ativo em qualquer uma delas.
+  // Cada história tem o seu ícone; as da mesma saga já nascem num grupo (que dá para desfazer e reorganizar).
   const list = started
     .split(",")
     .map((id) => adventureById(id))
     .filter((a) => !!a);
-  const adventures: RailSpace[] = [];
-  const seen = new Set<string>();
+  const adventures: RailSpace[] = list.map((a) => ({ id: a.id, name: a.titulo, short: a.sigla, color: a.cor, href: `/a/${a.id}`, iconUrl: a.icone ? asset(a.icone) : null }));
+  const sagaGroups: Record<string, { name: string; items: string[] }> = {};
   for (const a of list) {
-    if (!a.saga) {
-      adventures.push({ id: a.id, name: a.titulo, short: a.sigla, color: a.cor, href: `/a/${a.id}` });
-      continue;
-    }
-    if (seen.has(a.saga.id)) continue;
-    seen.add(a.saga.id);
-    const inSaga = list.filter((x) => x.saga?.id === a.saga!.id);
-    const active = inSaga.find((x) => x.id === adventure);
-    const initials = a.saga.nome
-      .split(/\s+/)
-      .filter((w) => w.length > 2)
-      .map((w) => w[0]!.toUpperCase())
-      .join("")
-      .slice(0, 2);
-    adventures.push({ id: active?.id ?? a.id, name: `Saga ${a.saga.nome}`, short: initials || a.sigla, color: a.cor, href: `/a/${active?.id ?? a.id}` });
+    if (!a.saga) continue;
+    const g = (sagaGroups[`saga-${a.saga.id}`] ??= { name: `Saga ${a.saga.nome}`, items: [] });
+    g.items.push(a.id);
   }
+  for (const g of Object.values(sagaGroups)) g.items.sort((x, y) => (adventureById(x)?.saga?.ordem ?? 0) - (adventureById(y)?.saga?.ordem ?? 0));
   const [counts, setCounts] = useState(initial);
   const load = useCallback(async () => {
     const { data } = await getBrowserClient().rpc("space_unread");
@@ -62,5 +52,15 @@ export function AccountRail({ spaces, initial, ...rest }: { spaces: RailSpace[];
     const t = setTimeout(() => void load(), 600);
     return () => clearTimeout(t);
   }, [path, load]);
-  return <Rail {...rest} activeSpaceId={space ?? adventure} adventuresHref="/a" adventures={adventures} adventuresActive={path === "/a"} spaces={spaces.map((s) => ({ ...s, unread: (counts[s.id]?.unread ?? 0) > 0, mentions: counts[s.id]?.mentions ?? 0 }))} />;
+  return (
+    <Rail
+      {...rest}
+      activeSpaceId={space ?? adventure}
+      adventuresHref="/a"
+      adventures={adventures}
+      adventureGroups={sagaGroups}
+      adventuresActive={path === "/a"}
+      spaces={spaces.map((s) => ({ ...s, unread: (counts[s.id]?.unread ?? 0) > 0, mentions: counts[s.id]?.mentions ?? 0 }))}
+    />
+  );
 }

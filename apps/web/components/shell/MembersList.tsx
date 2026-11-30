@@ -32,12 +32,7 @@ export function MembersList({ groups, label }: { groups: Array<{ title: string; 
   const { membersOpen, mobileMembersOpen } = useShell();
   const mobile = useIsMobile();
   return (
-    <aside
-      className={cx(styles.members, !membersOpen && styles.desktopHidden)}
-      aria-label={label}
-      data-drawer="members"
-      inert={mobile && !mobileMembersOpen ? true : undefined}
-    >
+    <aside className={cx(styles.members, !membersOpen && styles.desktopHidden)} aria-label={label} data-drawer="members" inert={mobile && !mobileMembersOpen ? true : undefined}>
       {groups
         .filter((g) => g.members.length > 0)
         .map((group) => (

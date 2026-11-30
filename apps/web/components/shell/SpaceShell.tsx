@@ -14,11 +14,7 @@ export function SpaceShell({ spaceId, children }: { spaceId: string; children: R
   const space = spaceById(spaceId)!;
   const campaign = params.campaign ? campaignById(space, params.campaign) : undefined;
 
-  const sidebar = campaign ? (
-    <CampaignSidebar space={space} campaign={campaign} activeChannelId={params.channel ?? "mesa"} />
-  ) : (
-    <SpaceSidebar space={space} activeChannelId={params.channel} />
-  );
+  const sidebar = campaign ? <CampaignSidebar space={space} campaign={campaign} activeChannelId={params.channel ?? "mesa"} /> : <SpaceSidebar space={space} activeChannelId={params.channel} />;
 
   return (
     <AppShell rail={<DemoRail activeSpaceId={spaceId} />} sidebar={sidebar}>

@@ -33,10 +33,12 @@ export interface RailProps {
   adventures?: RailSpace[];
   /** Vitrine de aventuras aberta (o Início não fica ativo). */
   adventuresActive?: boolean;
+  /** Grupos prontos das aventuras (as histórias de cada saga). */
+  adventureGroups?: Record<string, { name: string; items: string[] }>;
 }
 
 /** Barra de Cenários: Início, um ícone por Cenário e o botão de criar. */
-export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHref, adventures = [], adventuresActive }: RailProps) {
+export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHref, adventures = [], adventuresActive, adventureGroups }: RailProps) {
   const homeActive = !activeSpaceId && !adventuresActive;
   const { closeDrawer } = useShell();
   return (
@@ -98,6 +100,7 @@ export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHr
           </ul>
           <RailList
             prefKey="barra:aventuras"
+            defaultGroups={adventureGroups}
             label="Aventuras começadas"
             items={adventures}
             activeId={activeSpaceId}

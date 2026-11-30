@@ -23,11 +23,7 @@ interface Item {
   run: () => void;
 }
 
-const norm = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
  * Paleta de comandos (Ctrl/⌘ K): ir para qualquer Cenário, canal, campanha ou aventura, ações rápidas (voz,
@@ -42,7 +38,11 @@ export function CommandPalette() {
   const [help, setHelp] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
-  const [data, setData] = useState<{ spaces: Array<{ id: string; name: string }>; channels: Array<{ id: string; name: string; space_id: string; kind: string; campaign_id: string | null }>; campaigns: Array<{ id: string; name: string; space_id: string }> } | null>(null);
+  const [data, setData] = useState<{
+    spaces: Array<{ id: string; name: string }>;
+    channels: Array<{ id: string; name: string; space_id: string; kind: string; campaign_id: string | null }>;
+    campaigns: Array<{ id: string; name: string; space_id: string }>;
+  } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // Números do Cenário aberto: digitar "12" ou "&12" (ou o nome) acha a entrada do compêndio ou o personagem.
   const assets = useAssetIndex(open ? params.space : undefined);
@@ -125,13 +125,22 @@ export function CommandPalette() {
           run: () => go(a.type === "entrada" ? `/c/${params.space}/compendio?n=${a.number}` : `/c/${params.space}/k/${a.campaignId}/personagens/${a.id}`),
         });
     }
-    if (params.space && q.length >= 2 && !num && !rollMatch) list.push({ id: "search", label: `Buscar “${q}” neste Cenário`, hint: "mensagens e compêndio", icon: "map", group: "Do Cenário", run: () => go(`/c/${params.space}/busca?q=${encodeURIComponent(q)}`) });
+    if (params.space && q.length >= 2 && !num && !rollMatch)
+      list.push({
+        id: "search",
+        label: `Buscar “${q}” neste Cenário`,
+        hint: "mensagens e compêndio",
+        icon: "map",
+        group: "Do Cenário",
+        run: () => go(`/c/${params.space}/busca?q=${encodeURIComponent(q)}`),
+      });
     const spaceName = new Map((data?.spaces ?? []).map((s) => [s.id, s.name]));
     for (const s of data?.spaces ?? []) {
       list.push({ id: `s:${s.id}`, label: s.name, hint: "Cenário", icon: "flag", group: "Cenários", run: () => go(appSpaceHref(s.id)) });
       list.push({ id: `cp:${s.id}`, label: `Compêndio de ${s.name}`, icon: "book", group: "Cenários", run: () => go(`/c/${s.id}/compendio`) });
     }
-    for (const k of data?.campaigns ?? []) list.push({ id: `k:${k.id}`, label: k.name, hint: `Mesa · ${spaceName.get(k.space_id) ?? ""}`, icon: "dice", group: "Campanhas", run: () => go(campaignAppHref(k.space_id, k.id)) });
+    for (const k of data?.campaigns ?? [])
+      list.push({ id: `k:${k.id}`, label: k.name, hint: `Mesa · ${spaceName.get(k.space_id) ?? ""}`, icon: "dice", group: "Campanhas", run: () => go(campaignAppHref(k.space_id, k.id)) });
     for (const c of data?.channels ?? []) {
       if (c.campaign_id) continue;
       const voiceKind = c.kind === "voz" || c.kind === "voz_dinamica";
@@ -139,7 +148,14 @@ export function CommandPalette() {
     }
     for (const a of adventures) list.push({ id: `a:${a.id}`, label: a.titulo, hint: "Aventura solo", icon: "book", group: "Aventuras", run: () => go(`/a/${a.id}`) });
     if (voice?.current) {
-      list.push({ id: "mute", label: voice.muted ? "Ativar microfone" : "Mutar microfone", hint: "M", icon: voice.muted ? "mic" : "micOff", group: "Voz", run: () => (setOpen(false), voice.setMuted(!voice.muted)) });
+      list.push({
+        id: "mute",
+        label: voice.muted ? "Ativar microfone" : "Mutar microfone",
+        hint: "M",
+        icon: voice.muted ? "mic" : "micOff",
+        group: "Voz",
+        run: () => (setOpen(false), voice.setMuted(!voice.muted)),
+      });
       list.push({ id: "leave", label: `Sair da voz (${voice.current.name})`, icon: "leave", group: "Voz", run: () => (setOpen(false), voice.leave()) });
     }
     list.push({ id: "help", label: "Atalhos de teclado", hint: `${modLabel()} /`, icon: "menu", group: "Ajuda", run: () => (setOpen(false), setHelp(true)) });
@@ -208,15 +224,7 @@ export function CommandPalette() {
                 return (
                   <div key={it.id}>
                     {header}
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={i === safeIndex}
-                      data-index={i}
-                      className={styles.item}
-                      onMouseMove={() => setIndex(i)}
-                      onClick={() => it.run()}
-                    >
+                    <button type="button" role="option" aria-selected={i === safeIndex} data-index={i} className={styles.item} onMouseMove={() => setIndex(i)} onClick={() => it.run()}>
                       <Icon name={it.icon} size={16} />
                       <span className={styles.label}>{it.label}</span>
                       {it.hint && <span className={styles.hint}>{it.hint}</span>}

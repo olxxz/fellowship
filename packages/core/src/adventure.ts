@@ -207,6 +207,8 @@ export interface Adventure {
   capaImagem?: string;
   /** Faixa larga (3:1) para a vitrine e o topo da barra; na direção de arte das sagas, ASCII renderizado em imagem. */
   banner?: string;
+  /** Ícone quadrado (barra de Cenários e cartões pequenos). */
+  icone?: string;
   personagem?: AdventureCharacter;
   /** Personagens da história (chave → ficha). */
   personagens?: Record<string, AdventureNpc>;

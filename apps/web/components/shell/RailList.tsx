@@ -1,6 +1,6 @@
 "use client";
 
-import { type AccentColor, Button, ContextMenu, cx, Menu, Modal, playerColorStyle } from "@fellowship/ui";
+import { type AccentColor, Button, ContextMenu, cx, Icon, Menu, Modal, playerColorStyle } from "@fellowship/ui";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { usePref } from "@/lib/prefs";
 import styles from "./Rail.module.sass";
@@ -16,13 +16,15 @@ interface Group {
 interface Layout {
   order: string[];
   groups: Record<string, Group>;
+  /** Grupos prontos (ex.: sagas) que a pessoa desfez: não voltam sozinhos. */
+  dissolved?: string[];
 }
 
 const EMPTY: Layout = { order: [], groups: {} };
 const parse = (raw: string): Layout => {
   try {
     const v = JSON.parse(raw) as Layout;
-    return { order: Array.isArray(v.order) ? v.order : [], groups: v.groups && typeof v.groups === "object" ? v.groups : {} };
+    return { order: Array.isArray(v.order) ? v.order : [], groups: v.groups && typeof v.groups === "object" ? v.groups : {}, dissolved: Array.isArray(v.dissolved) ? v.dissolved : [] };
   } catch {
     return EMPTY;
   }
@@ -31,8 +33,16 @@ const parse = (raw: string): Layout => {
 type Slot = { kind: "item"; id: string } | { kind: "group"; id: string; group: Group };
 
 /** Monta a lista na ordem salva: grupos no lugar deles, itens novos no fim, itens sumidos fora. */
-function slots(ids: string[], layout: Layout): Slot[] {
+function slots(ids: string[], saved: Layout, defaults: Record<string, { name: string; items: string[] }> = {}): Slot[] {
   const known = new Set(ids);
+  // Grupos prontos entram se a pessoa não desfez e se os itens não estão em outro grupo.
+  const layout: Layout = { ...saved, groups: { ...saved.groups } };
+  const taken = new Set(Object.values(saved.groups).flatMap((g) => g.items));
+  for (const [gid, d] of Object.entries(defaults)) {
+    if (layout.groups[gid] || saved.dissolved?.includes(gid)) continue;
+    const items = d.items.filter((i) => !taken.has(i));
+    if (items.length >= 2) layout.groups[gid] = { name: d.name, items, open: false };
+  }
   const grouped = new Set<string>();
   const groups: Record<string, Group> = {};
   for (const [gid, g] of Object.entries(layout.groups)) {
@@ -61,18 +71,21 @@ function slots(ids: string[], layout: Layout): Slot[] {
   return out;
 }
 
-export function RailList<T extends { id: string; color: AccentColor; name: string }>({
+export function RailList<T extends { id: string; color: AccentColor; name: string; short?: string; iconUrl?: string | null }>({
   prefKey,
   label,
   items,
   activeId,
   render,
+  defaultGroups,
 }: {
   prefKey: string;
   label: string;
   items: T[];
   activeId?: string;
   render: (item: T, opts: { small?: boolean }) => ReactNode;
+  /** Grupos que já nascem feitos (ex.: as histórias de uma saga). */
+  defaultGroups?: Record<string, { name: string; items: string[] }>;
 }) {
   const [raw, setRaw] = usePref<string>(prefKey, "");
   const layout = raw ? parse(raw) : EMPTY;
@@ -80,6 +93,7 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
   const list = slots(
     items.map((i) => i.id),
     layout,
+    defaultGroups,
   );
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ key: string; mode: "before" | "after" | "merge" } | null>(null);
@@ -87,7 +101,17 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
 
   const keyOf = (s: Slot) => (s.kind === "group" ? `g:${s.id}` : s.id);
   const save = (next: Layout) => setRaw(JSON.stringify(next));
-  const current = (): Layout => ({ order: list.map(keyOf), groups: Object.fromEntries(list.filter((s) => s.kind === "group").map((s) => [s.id, (s as Extract<Slot, { kind: "group" }>).group])) });
+  const current = (): Layout => ({
+    order: list.map(keyOf),
+    groups: Object.fromEntries(
+      list.filter((s) => s.kind === "group").map((s) => [s.id, { ...(s as Extract<Slot, { kind: "group" }>).group, items: [...(s as Extract<Slot, { kind: "group" }>).group.items] }]),
+    ),
+    dissolved: [...(layout.dissolved ?? [])],
+  });
+  const dissolve = (l: Layout, gid: string) => {
+    delete l.groups[gid];
+    if (defaultGroups?.[gid] && !l.dissolved!.includes(gid)) l.dissolved!.push(gid);
+  };
 
   function removeFrom(l: Layout, id: string) {
     l.order = l.order.filter((k) => k !== id);
@@ -97,7 +121,7 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
         // Grupo com um só: desfaz e deixa o que sobrou no lugar dele.
         const idx = l.order.indexOf(`g:${gid}`);
         if (idx >= 0) l.order.splice(idx, 1, ...g.items);
-        delete l.groups[gid];
+        dissolve(l, gid);
       }
     }
   }
@@ -130,6 +154,8 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
   const dragProps = (key: string, inGroup?: string, canMerge = true) => ({
     draggable: true,
     onDragStart: (e: DragEvent) => {
+      // Item dentro de um grupo: o grupo (que também é arrastável) não pode pegar este arraste.
+      e.stopPropagation();
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", key);
       setDrag(key);
@@ -141,6 +167,7 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
     onDragOver: (e: DragEvent) => {
       if (!drag || drag === key) return;
       e.preventDefault();
+      e.stopPropagation();
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const y = (e.clientY - r.top) / r.height;
       const mode = canMerge && !inGroup && !drag.startsWith("g:") && y > 0.3 && y < 0.7 ? "merge" : y < 0.5 ? "before" : "after";
@@ -149,6 +176,7 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
     onDragLeave: () => setOver((o) => (o?.key === key ? null : o)),
     onDrop: (e: DragEvent) => {
       e.preventDefault();
+      e.stopPropagation();
       if (over?.key === key) drop(key, over.mode, inGroup);
       setDrag(null);
       setOver(null);
@@ -178,11 +206,21 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
                 <ContextMenu.Root>
                   <ContextMenu.Trigger
                     render={
-                      <button type="button" className={cx(styles.item, hasActive && !g.open && styles.active)} onClick={toggle} aria-expanded={g.open} title={g.name} aria-label={`Grupo ${g.name}`}>
+                      <button
+                        type="button"
+                        className={cx(styles.item, hasActive && !g.open && styles.active)}
+                        onClick={toggle}
+                        aria-expanded={g.open}
+                        title={`${g.name} (${members.length})`}
+                        aria-label={`Grupo ${g.name}, ${members.length} itens`}
+                      >
                         <span className={cx(styles.icon, styles.folder)}>
-                          {members.slice(0, 4).map((m) => (
-                            <span key={m.id} className={styles.folderDot} style={playerColorStyle(m.color)} />
+                          {(members.length > 4 ? members.slice(0, 3) : members).map((m) => (
+                            <span key={m.id} className={styles.folderMini} style={playerColorStyle(m.color, m.iconUrl ? { backgroundImage: `url("${m.iconUrl}")` } : undefined)}>
+                              {!m.iconUrl && (m.short ?? m.name).slice(0, 2)}
+                            </span>
                           ))}
+                          {members.length > 4 && <span className={styles.folderMore}>+{members.length - 3}</span>}
                         </span>
                       </button>
                     }
@@ -197,7 +235,7 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
                         const l = current();
                         const idx = l.order.indexOf(`g:${s.id}`);
                         l.order.splice(idx, 1, ...g.items);
-                        delete l.groups[s.id];
+                        dissolve(l, s.id);
                         save(l);
                       }}
                     >
@@ -212,7 +250,7 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
                         key={m.id}
                         className={cx(styles.dragSlot, overClass(m.id), drag === m.id && styles.dragging)}
                         {...dragProps(m.id, s.id, false)}
-                        onDragStartCapture={(e) => e.stopPropagation()}
+                       
                       >
                         {render(m, { small: true })}
                       </li>
@@ -223,6 +261,29 @@ export function RailList<T extends { id: string; color: AccentColor; name: strin
             </li>
           );
         })}
+        {drag && (
+          // Soltar aqui: vai para o fim da lista (e sai do grupo, se estava num).
+          <li
+            className={cx(styles.dropEnd, over?.key === "__fim" && styles.dropEndOn)}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (over?.key !== "__fim") setOver({ key: "__fim", mode: "after" });
+            }}
+            onDragLeave={() => setOver((o) => (o?.key === "__fim" ? null : o))}
+            onDrop={(e) => {
+              e.preventDefault();
+              const l = current();
+              removeFrom(l, drag);
+              l.order.push(drag);
+              save(l);
+              setDrag(null);
+              setOver(null);
+            }}
+            aria-hidden="true"
+          >
+            <Icon name="plus" size={14} />
+          </li>
+        )}
       </ul>
       {renaming && (
         <Modal open onOpenChange={(o) => !o && setRenaming(null)} title="Renomear grupo">

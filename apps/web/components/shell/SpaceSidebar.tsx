@@ -43,7 +43,11 @@ export function SpaceSidebar({ space, activeChannelId }: { space: DemoSpace; act
         ))}
         <ChannelCategory name="Campanhas">
           {space.campaigns.length === 0
-            ? [<p key="vazio" className={styles.note}>Nenhuma campanha ainda.</p>]
+            ? [
+                <p key="vazio" className={styles.note}>
+                  Nenhuma campanha ainda.
+                </p>,
+              ]
             : space.campaigns.map((campaign) => (
                 <CampaignCard
                   key={campaign.id}
