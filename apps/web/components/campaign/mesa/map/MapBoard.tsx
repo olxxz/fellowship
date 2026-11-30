@@ -1,7 +1,7 @@
 "use client";
 
 import type { Character, MapScene, MapToken, TokenPreset } from "@fellowship/db";
-import { ContextMenu, IconButton, Menu, cx, toast } from "@fellowship/ui";
+import { ContextMenu, Icon, IconButton, Menu, cx, toast } from "@fellowship/ui";
 import { TokenFace } from "./TokenFace";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,8 +33,11 @@ let lastCenter = { x: 10, y: 6 };
 export const mapCenter = () => ({ ...lastCenter });
 
 /**
- * Tabuleiro do mapa: ocupa o palco inteiro. Roda do mouse ou pinça dão zoom, arrastar o fundo move a vista.
- * O mestre arrasta qualquer ficha; o jogador, as dos personagens dele. Alt+clique chama atenção num ponto.
+ * Tabuleiro do mapa: ocupa o palco inteiro. Roda do mouse ou pinça dão zoom; arrastar move a vista (em qualquer
+ * lugar, inclusive sobre fichas). Para mover uma ficha: toque nela (fica selecionada) e então arraste. Assim ninguém
+ * move uma ficha sem querer ao passear pelo mapa. Dois toques abrem a ficha. O mestre move qualquer ficha; o jogador,
+ * as dos personagens dele. Alt+clique chama atenção num ponto. Ajustando as imagens do mapa (mestre), a imagem
+ * selecionada ganha uma moldura com alças nos quatro cantos e uma barrinha (menor, maior, duplicar, tirar).
  * Soltar uma imagem sobre uma ficha troca a imagem dela; no mapa, cria uma ficha ali (mestre).
  */
 export function MapBoard({
@@ -58,6 +61,7 @@ export function MapBoard({
   onAddToCombat,
   editTiles = false,
   onCreateSheet,
+  onEditTiles,
 }: {
   api: MapApi;
   scene: MapScene;
@@ -86,6 +90,8 @@ export function MapBoard({
   editTiles?: boolean;
   /** Mestre: criar uma ficha de NPC para um token avulso (ex.: o lobo). */
   onCreateSheet?: (t: MapToken) => void;
+  /** Mestre: entrar no modo de ajustar as imagens do mapa (pelo menu do clique direito). */
+  onEditTiles?: () => void;
 }) {
   const { data, pings, rpc, ping, dragRef, moveLocal } = api;
   const viewport = useRef<HTMLDivElement>(null);
@@ -109,6 +115,13 @@ export function MapBoard({
     view: View;
   } | null>(null);
   const fitted = useRef<string | null>(null);
+  // Selecionada: a ficha (para mover) ou, ajustando as imagens, a peça de mapa.
+  const [selected, setSelected] = useState<string | null>(null);
+  // Toque em andamento no fundo (ou sobre uma ficha não selecionada): se não andar, vira um toque que seleciona.
+  const press = useRef<{ id: number; x: number; y: number; target: string | null; moved: boolean; multi: boolean } | null>(null);
+  const lastTap = useRef<{ id: string; t: number } | null>(null);
+  // Arrasto de uma ficha selecionada (começa só depois de andar uns pixels: um toque não a empurra).
+  const tokenDrag = useRef<{ id: string; x0: number; y0: number; dx: number; dy: number; started: boolean } | null>(null);
 
   const byChar = new Map(characters.map((c) => [c.id, c]));
   const sceneTokens = data.tokens.filter((t) => t.scene_id === scene.id);
@@ -119,6 +132,9 @@ export function MapBoard({
   const objects = tokens.filter((t) => t.kind === "objeto");
   const fichas = tokens.filter((t) => t.kind === "ficha");
   const tileH = (t: MapToken) => t.h ?? (t.w ?? 20) * (aspects[t.id] ?? 0.625);
+
+  const selectedTile = selected ? tiles.find((t) => t.id === selected) : undefined;
+  const selectedToken = selected ? tokens.find((t) => t.id === selected) : undefined;
 
   const cellPx = grid.cell ? CELL : null;
   const tokenPx = (t: MapToken) => CELL * t.size;
@@ -208,9 +224,19 @@ export function MapBoard({
   useEffect(() => {
     const vp = viewport.current;
     if (!vp) return;
+    // Trackpad: dois dedos movem a vista e a pinça (ctrlKey) dá zoom. Roda do mouse: zoom.
+    let trackpadUntil = 0;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = vp.getBoundingClientRect();
+      const legacy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+      const now = performance.now();
+      const looksTrackpad = e.deltaX !== 0 || (legacy ? legacy === -3 * e.deltaY && Math.abs(legacy) % 120 !== 0 : e.deltaMode === 0 && !Number.isInteger(e.deltaY));
+      if (looksTrackpad) trackpadUntil = now + 400;
+      if (!e.ctrlKey && (looksTrackpad || now < trackpadUntil)) {
+        setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+        return;
+      }
       const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       zoomAt(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
     };
@@ -288,6 +314,10 @@ export function MapBoard({
     }
     viewport.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) {
+      const target = (e.target as HTMLElement).closest<HTMLElement>("[data-token-id]")?.dataset.tokenId ?? null;
+      press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, target, moved: false, multi: false };
+    } else if (press.current) press.current.multi = true;
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
       const r = viewport.current!.getBoundingClientRect();
@@ -305,6 +335,8 @@ export function MapBoard({
     const prev = pointers.current.get(e.pointerId);
     if (!prev) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pr = press.current;
+    if (pr && pr.id === e.pointerId && !pr.moved && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 6) pr.moved = true;
     if (pointers.current.size === 2 && gesture.current) {
       const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
       const g = gesture.current;
@@ -327,10 +359,47 @@ export function MapBoard({
   }
 
   function onBackgroundUp(e: React.PointerEvent) {
+    const pr = press.current;
+    if (pr && pr.id === e.pointerId) {
+      press.current = null;
+      if (!pr.moved && !pr.multi && e.type === "pointerup") tap(pr.target);
+    }
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) gesture.current = null;
     if (pointers.current.size === 0) setPanning(false);
   }
+
+  /** Toque (sem arrastar): seleciona a ficha ou a peça tocada; no fundo, tira a seleção. Dois toques abrem a ficha. */
+  function tap(id: string | null) {
+    const t = id ? data.tokens.find((x) => x.id === id) : undefined;
+    if (t?.kind === "mapa" && !editTiles) id = null;
+    const now = performance.now();
+    if (t && t.kind !== "mapa" && lastTap.current?.id === t.id && now - lastTap.current.t < 380) {
+      lastTap.current = null;
+      if (t.character_id) onOpenSheet(t.character_id);
+      else if (isMaster) onNotes(t);
+      return;
+    }
+    lastTap.current = id ? { id, t: now } : null;
+    setSelected(id);
+  }
+
+  // Saiu do ajuste das imagens: a peça deixa de estar selecionada. Entrou com uma imagem só: já vem selecionada.
+  const [wasEditing, setWasEditing] = useState(editTiles);
+  if (wasEditing !== editTiles) {
+    setWasEditing(editTiles);
+    const cur = selected ? data.tokens.find((x) => x.id === selected) : undefined;
+    if (!editTiles && cur?.kind === "mapa") setSelected(null);
+    if (editTiles && tiles.length === 1) setSelected(tiles[0]!.id);
+  }
+
+  // Esc tira a seleção.
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
   // Soltar imagem: sobre uma ficha troca a imagem; no mapa cria uma ficha ali.
   async function onDropFile(e: React.DragEvent) {
@@ -377,25 +446,33 @@ export function MapBoard({
   }
 
   /** Arrastar uma imagem de mapa (mestre, ajustando a cena): encaixa mantendo o alinhamento da grade dela. */
+  const tileStart = useRef<{ id: string; cx: number; cy: number; px: number; py: number; x: number; y: number; started: boolean } | null>(null);
   function tileDrag(t: MapToken) {
-    let start: { px: number; py: number; x: number; y: number } | null = null;
     return {
       onPointerDown: (e: React.PointerEvent) => {
-        if (e.button !== 0) return;
+        // Peça não selecionada: o toque é do fundo (move a vista; um toque sem arrastar seleciona a peça).
+        if (e.button !== 0 || selected !== t.id) return;
         e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
         const p = toMap(e.clientX, e.clientY);
-        start = { px: p.x, py: p.y, x: t.x, y: t.y };
-        dragRef.current = t.id;
-        setDragging(t.id);
+        tileStart.current = { id: t.id, cx: e.clientX, cy: e.clientY, px: p.x, py: p.y, x: t.x, y: t.y, started: false };
       },
       onPointerMove: (e: React.PointerEvent) => {
-        if (!start || dragRef.current !== t.id) return;
+        const start = tileStart.current;
+        if (!start || start.id !== t.id) return;
+        if (!start.started) {
+          if (Math.hypot(e.clientX - start.cx, e.clientY - start.cy) < 4) return;
+          start.started = true;
+          dragRef.current = t.id;
+          setDragging(t.id);
+        }
         const p = toMap(e.clientX, e.clientY);
         moveLocal(t.id, start.x + p.x - start.px, start.y + p.y - start.py);
       },
       onPointerUp: (e: React.PointerEvent) => {
-        if (!start || dragRef.current !== t.id) return;
+        const start = tileStart.current;
+        tileStart.current = null;
+        if (!start || start.id !== t.id || !start.started) return;
         const p = toMap(e.clientX, e.clientY);
         let x = start.x + p.x - start.px;
         let y = start.y + p.y - start.py;
@@ -405,7 +482,6 @@ export function MapBoard({
           x = Math.round(x - fx) + fx;
           y = Math.round(y - fy) + fy;
         }
-        start = null;
         moveLocal(t.id, x, y);
         dragRef.current = null;
         setDragging(null);
@@ -414,31 +490,59 @@ export function MapBoard({
     };
   }
 
-  /** Alça no canto da imagem de mapa: arrastar muda a largura (a altura acompanha a proporção). */
-  function tileResize(t: MapToken) {
-    let start: { px: number; w: number } | null = null;
+  /**
+   * Alças nos quatro cantos da imagem de mapa: arrastar muda o tamanho mantendo a proporção, com o canto oposto
+   * parado. Solta encaixando a largura em 1/4 de quadrado (Alt: livre).
+   */
+  const resizeStart = useRef<{ ax: number; ay: number; aspect: number; fixedH: boolean } | null>(null);
+  function tileResize(t: MapToken, corner: { cx: 0 | 1; cy: 0 | 1 }) {
+    const geom = (e: React.PointerEvent, free: boolean) => {
+      const s = resizeStart.current!;
+      const p = toMap(e.clientX, e.clientY);
+      let w = Math.max(1, Math.abs(p.x - s.ax), Math.abs(p.y - s.ay) / s.aspect);
+      if (!free) w = Math.max(1, Math.round(w * 4) / 4);
+      const h = w * s.aspect;
+      return { w, h, x: corner.cx === 1 ? s.ax : s.ax - w, y: corner.cy === 1 ? s.ay : s.ay - h };
+    };
     return {
       onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0) return;
         e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
-        start = { px: toMap(e.clientX, e.clientY).x, w: t.w ?? 20 };
+        const w = t.w ?? 20;
+        const h = tileH(t);
+        resizeStart.current = { ax: t.x + (1 - corner.cx) * w, ay: t.y + (1 - corner.cy) * h, aspect: h / w, fixedH: !!t.h };
         dragRef.current = t.id;
+        setDragging(t.id);
       },
       onPointerMove: (e: React.PointerEvent) => {
-        if (!start) return;
-        const w = Math.max(1, start.w + toMap(e.clientX, e.clientY).x - start.px);
-        api.setLocal(t.id, { w });
+        if (!resizeStart.current) return;
+        const g = geom(e, true);
+        api.setLocal(t.id, { x: g.x, y: g.y, w: g.w, ...(resizeStart.current.fixedH ? { h: g.h } : {}) });
       },
       onPointerUp: (e: React.PointerEvent) => {
-        if (!start) return;
-        let w = Math.max(1, start.w + toMap(e.clientX, e.clientY).x - start.px);
-        if (!e.altKey) w = Math.round(w * 4) / 4;
-        start = null;
+        if (!resizeStart.current) return;
+        const g = geom(e, e.altKey);
+        const fixedH = resizeStart.current.fixedH;
+        resizeStart.current = null;
         dragRef.current = null;
-        api.setLocal(t.id, { w });
-        void rpc("set_map_tile", { p_token: t.id, p_x: t.x, p_y: t.y, p_w: w, p_h: t.h ?? null });
+        setDragging(null);
+        api.setLocal(t.id, { x: g.x, y: g.y, w: g.w, ...(fixedH ? { h: g.h } : {}) });
+        void rpc("set_map_tile", { p_token: t.id, p_x: g.x, p_y: g.y, p_w: g.w, p_h: fixedH ? g.h : null });
       },
     };
+  }
+
+  /** Muda o tamanho da peça em volta do centro dela (botões − e + da barrinha). */
+  function scaleTile(t: MapToken, k: number) {
+    const w = t.w ?? 20;
+    const h = tileH(t);
+    const nw = Math.max(1, w * k);
+    const nh = nw * (h / w);
+    const x = t.x + (w - nw) / 2;
+    const y = t.y + (h - nh) / 2;
+    api.setLocal(t.id, { x, y, w: nw, ...(t.h ? { h: nh } : {}) });
+    void rpc("set_map_tile", { p_token: t.id, p_x: x, p_y: y, p_w: nw, p_h: t.h ? nh : null });
   }
 
   function tokenProps(t: MapToken) {
@@ -448,30 +552,52 @@ export function MapBoard({
       "data-token-id": t.id,
       style: { left: t.x * CELL, top: t.y * CELL, width: px, height: px, ["--rot" as string]: `${t.kind === "objeto" ? t.rotation : 0}deg` },
       onPointerDown: (e: React.PointerEvent) => {
-        e.stopPropagation();
+        if (e.button === 2) return e.stopPropagation();
         if (e.button !== 0) return;
-        if (e.altKey) return ping({ x: t.x, y: t.y, color: myColor, sceneId: scene.id });
-        if (!movable) return;
+        if (e.altKey) {
+          e.stopPropagation();
+          return ping({ x: t.x, y: t.y, color: myColor, sceneId: scene.id });
+        }
+        // Não selecionada (ou de outra pessoa): o toque segue para o fundo, que move a vista ou seleciona.
+        if (!movable || selected !== t.id) return;
+        e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
-        dragRef.current = t.id;
-        setDragging(t.id);
+        const p = toMap(e.clientX, e.clientY);
+        tokenDrag.current = { id: t.id, x0: e.clientX, y0: e.clientY, dx: t.x - p.x, dy: t.y - p.y, started: false };
       },
       onPointerMove: (e: React.PointerEvent) => {
-        if (dragRef.current !== t.id) return;
+        const d = tokenDrag.current;
+        if (!d || d.id !== t.id) return;
+        if (!d.started) {
+          if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+          d.started = true;
+          dragRef.current = t.id;
+          setDragging(t.id);
+        }
         const p = toMap(e.clientX, e.clientY);
-        moveLocal(t.id, p.x, p.y);
+        moveLocal(t.id, p.x + d.dx, p.y + d.dy);
       },
       onPointerUp: (e: React.PointerEvent) => {
-        if (dragRef.current !== t.id) return;
-        const p = snap(t, toMap(e.clientX, e.clientY), e.altKey);
+        const d = tokenDrag.current;
+        if (!d || d.id !== t.id) return;
+        tokenDrag.current = null;
+        if (!d.started) return tap(t.id);
+        const m = toMap(e.clientX, e.clientY);
+        const p = snap(t, { x: m.x + d.dx, y: m.y + d.dy }, e.altKey);
         moveLocal(t.id, p.x, p.y);
         dragRef.current = null;
         setDragging(null);
         void drop(t.id, p.x, p.y);
       },
-      onDoubleClick: () => {
-        if (t.character_id) onOpenSheet(t.character_id);
-        else if (isMaster) onNotes(t);
+      onPointerCancel: () => {
+        const d = tokenDrag.current;
+        if (!d || d.id !== t.id) return;
+        tokenDrag.current = null;
+        if (!d.started) return;
+        const cur = data.tokens.find((x) => x.id === t.id);
+        dragRef.current = null;
+        setDragging(null);
+        if (cur) void drop(t.id, cur.x, cur.y);
       },
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.key === "Enter" && t.character_id) return onOpenSheet(t.character_id);
@@ -525,6 +651,7 @@ export function MapBoard({
           render={<div />}
           ref={viewport}
           className={cx(styles.viewport, panning && styles.panning, dropTarget && styles.dropTarget)}
+          data-no-swipe=""
           style={{
             ["--z" as string]: view.z,
             // Pontilhado atrás de tudo, seguindo a grade (tela infinita).
@@ -546,7 +673,7 @@ export function MapBoard({
           }}
           onDragLeave={() => setDropTarget(false)}
           onDrop={(e: React.DragEvent) => void onDropFile(e)}
-          aria-label={`Mapa: ${scene.name}. Roda do mouse para zoom, arraste o fundo para mover.`}
+          aria-label={`Mapa: ${scene.name}. Roda do mouse ou pinça para zoom, arraste para mover a vista; toque numa ficha para selecionar e depois arraste para movê-la.`}
         >
           {/* Camada 1: chão e imagens do mapa (peças). */}
           <div className={styles.board} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
@@ -557,7 +684,7 @@ export function MapBoard({
                 <img
                   key={t.id}
                   data-token-id={t.id}
-                  className={cx(styles.tile, editTiles && styles.tileEditable, dragging === t.id && styles.dragging)}
+                  className={cx(styles.tile, editTiles && styles.tileEditable, editTiles && selected === t.id && styles.tileSelected, dragging === t.id && styles.dragging)}
                   src={t.image_url ?? undefined}
                   alt=""
                   draggable={false}
@@ -572,14 +699,6 @@ export function MapBoard({
                   {...(editTiles && isMaster ? tileDrag(t) : {})}
                   onContextMenuCapture={() => editTiles && setCtx({ kind: "token", token: t, x: t.x, y: t.y })}
                 />
-                {editTiles && isMaster && (
-                  <span
-                    className={styles.tileHandle}
-                    title="Arraste para mudar o tamanho (mantém a proporção)"
-                    style={{ left: (t.x + (t.w ?? 20)) * CELL, top: (t.y + tileH(t)) * CELL }}
-                    {...tileResize(t)}
-                  />
-                )}
               </div>
             ))}
           </div>
@@ -593,7 +712,7 @@ export function MapBoard({
               <button
                 key={t.id}
                 type="button"
-                className={cx(styles.object, canMove(t) && styles.movable, dragging === t.id && styles.dragging, t.hidden && styles.hidden)}
+                className={cx(styles.object, canMove(t) && selected === t.id && styles.movable, selected === t.id && styles.selected, dragging === t.id && styles.dragging, t.hidden && styles.hidden)}
                 aria-label={t.label}
                 title={t.label}
                 {...tokenProps(t)}
@@ -614,13 +733,14 @@ export function MapBoard({
                   type="button"
                   className={cx(
                     styles.token,
-                    movable && styles.movable,
+                    movable && selected === t.id && styles.movable,
+                    selected === t.id && styles.selected,
                     dragging === t.id && styles.dragging,
                     c?.owner_id === meId && styles.mine,
                     t.hidden && styles.hidden,
                     activeTokenId === t.id && styles.activeTurn,
                   )}
-                  aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", arraste para mover (setas também)" : ""}`}
+                  aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", toque para selecionar e arraste para mover (setas também)" : ""}`}
                   title={t.label}
                   {...tokenProps(t)}
                 >
@@ -650,6 +770,87 @@ export function MapBoard({
                 />
               ))}
           </div>
+          {/* Camada 4 (em pixels da tela, sem zoom): moldura e barrinha do que está selecionado. */}
+          {selectedTile && editTiles && isMaster && (
+            <div className={styles.overlay}>
+              <div
+                className={styles.frame}
+                style={{
+                  left: view.x + selectedTile.x * CELL * view.z,
+                  top: view.y + selectedTile.y * CELL * view.z,
+                  width: (selectedTile.w ?? 20) * CELL * view.z,
+                  height: tileH(selectedTile) * CELL * view.z,
+                }}
+              >
+                {([0, 1] as const).flatMap((cy) =>
+                  ([0, 1] as const).map((cx) => (
+                    <span
+                      key={`${cx}${cy}`}
+                      className={styles.handle}
+                      data-corner={`${cy ? "b" : "t"}${cx ? "r" : "l"}`}
+                      title="Arraste para mudar o tamanho (mantém a proporção; Alt: sem encaixe)"
+                      {...tileResize(selectedTile, { cx, cy })}
+                    />
+                  )),
+                )}
+              </div>
+              <div className={styles.actionBar} style={barPosition(view.x + (selectedTile.x + (selectedTile.w ?? 20) / 2) * CELL * view.z, view.y + selectedTile.y * CELL * view.z, view.y + (selectedTile.y + tileH(selectedTile)) * CELL * view.z)} onPointerDown={(e) => e.stopPropagation()}>
+                <IconButton icon="minus" variant="ghost" label="Diminuir" onClick={() => scaleTile(selectedTile, 1 / 1.1)} />
+                <IconButton icon="plus" variant="ghost" label="Aumentar" onClick={() => scaleTile(selectedTile, 1.1)} />
+                <IconButton
+                  icon="copy"
+                  variant="ghost"
+                  label="Duplicar ao lado"
+                  onClick={() =>
+                    void rpc("add_map_token", {
+                      p_scene: scene.id,
+                      p_label: "Mapa",
+                      p_color: "#9b9ba5",
+                      p_image: selectedTile.image_url,
+                      p_kind: "mapa",
+                      p_size: 1,
+                      p_x: selectedTile.x + (selectedTile.w ?? 20),
+                      p_y: selectedTile.y,
+                      p_hidden: false,
+                      p_icon: null,
+                      p_w: selectedTile.w ?? 20,
+                    })
+                  }
+                />
+                <IconButton
+                  icon="trash"
+                  variant="ghost"
+                  label="Tirar esta imagem do mapa"
+                  onClick={() => {
+                    setSelected(null);
+                    void rpc("remove_map_token", { p_token: selectedTile.id });
+                  }}
+                />
+                <IconButton icon="check" variant="ghost" label="Pronto" onClick={() => setSelected(null)} />
+              </div>
+            </div>
+          )}
+          {selectedToken && !dragging && (
+            <div className={styles.overlay}>
+              <div
+                className={styles.actionBar}
+                style={barPosition(view.x + selectedToken.x * CELL * view.z, view.y + (selectedToken.y - selectedToken.size / 2) * CELL * view.z, view.y + (selectedToken.y + selectedToken.size / 2) * CELL * view.z + 18)}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                {canMove(selectedToken) && (
+                  <span className={styles.actionHint}>
+                    <Icon name="move" size={14} /> Arraste
+                  </span>
+                )}
+                {selectedToken.character_id && (
+                  <IconButton icon="sheet" variant="ghost" label="Abrir a ficha" onClick={() => onOpenSheet(selectedToken.character_id!)} />
+                )}
+                <IconButton icon="bell" variant="ghost" label="Chamar atenção aqui" onClick={() => ping({ x: selectedToken.x, y: selectedToken.y, color: myColor, sceneId: scene.id })} />
+                {isMaster && <IconButton icon="pencil" variant="ghost" label="Editar token" onClick={() => onEditToken(selectedToken)} />}
+                <IconButton icon="close" variant="ghost" label="Tirar a seleção" onClick={() => setSelected(null)} />
+              </div>
+            </div>
+          )}
         </ContextMenu.Trigger>
         <ContextMenu.Popup>
           {ctxToken?.kind === "mapa" ? (
@@ -897,6 +1098,11 @@ export function MapBoard({
                   Encaixar todas na grade
                 </Menu.Item>
               )}
+              {isMaster && !editTiles && tiles.length > 0 && onEditTiles && (
+                <Menu.Item icon="layers" onClick={onEditTiles}>
+                  Ajustar as imagens do mapa
+                </Menu.Item>
+              )}
               <Menu.Separator />
               <Menu.Item icon="fullscreen" onClick={fit}>
                 Encaixar o mapa na tela
@@ -942,4 +1148,9 @@ export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPre
       p_hp: p.hp_max,
       p_hp_max: p.hp_max,
     });
+}
+
+/** Barrinha de ações acima do que está selecionado (abaixo, se não couber em cima). Em pixels da tela. */
+function barPosition(x: number, top: number, bottom: number): React.CSSProperties {
+  return top > 64 ? { left: x, top: top - 10, transform: "translate(-50%, -100%)" } : { left: x, top: bottom + 10, transform: "translate(-50%, 0)" };
 }

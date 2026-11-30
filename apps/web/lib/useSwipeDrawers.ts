@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { MOBILE_QUERY } from "./useIsMobile";
 import { inSystemEdge, lockAxis, shouldCommit, velocity, type Axis, type Sample } from "./gesture";
 
 type Kind = "openNav" | "closeNav" | "openMembers" | "closeMembers";
@@ -53,7 +54,7 @@ export function useSwipeDrawers(
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const mobile = window.matchMedia("(max-width: 767px)");
+    const mobile = window.matchMedia(MOBILE_QUERY);
     // Instalado como app não há gesto de voltar do navegador na borda.
     const standalone = window.matchMedia("(display-mode: standalone)").matches;
     let drag: Drag | null = null;

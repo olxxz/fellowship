@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon, IconButton, Modal, Popover, Sheet, Tabs, cx, playerColorStyle, toast } from "@fellowship/ui";
+import { Button, Icon, IconButton, Menu, Modal, Popover, Sheet, Tabs, cx, playerColorStyle, toast } from "@fellowship/ui";
 import { roll as parseRoll } from "@fellowship/core";
 import type { Campaign, CampaignMember, CampaignSession, Channel, Character, MapToken, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
 import dynamic from "next/dynamic";
@@ -16,6 +16,7 @@ import { callSessionAction, cancelCallAction, endSessionAction, reopenSessionAct
 import type { ChatAuthor, ChatMsg } from "@/lib/chat/source";
 import { useVoice } from "@/lib/livekit/VoiceProvider";
 import { useFlag, usePref } from "@/lib/prefs";
+import { MOBILE_QUERY } from "@/lib/useIsMobile";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { appSpaceHref } from "@/lib/routes";
 import { useSpaceVoicePresence } from "@/components/account/VoicePeople";
@@ -89,11 +90,11 @@ export function MesaRoom(props: {
   // Celular em pé ou deitado com pouca altura: o chat sobre o mapa fica compacto (o histórico está na aba Chat).
   const compact = useSyncExternalStore(
     (cb) => {
-      const mq = window.matchMedia("(max-width: 767px), (max-height: 500px) and (orientation: landscape)");
+      const mq = window.matchMedia(MOBILE_QUERY);
       mq.addEventListener("change", cb);
       return () => mq.removeEventListener("change", cb);
     },
-    () => window.matchMedia("(max-width: 767px), (max-height: 500px) and (orientation: landscape)").matches,
+    () => window.matchMedia(MOBILE_QUERY).matches,
     () => false,
   );
   const [chatTab, setChatTab] = useState<string>("ingame");
@@ -177,6 +178,12 @@ export function MesaRoom(props: {
   }, [immersive]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => () => shell.setImmersive(false), []);
+  // Tela cheia só onde o navegador deixa (no iPhone não existe para páginas: lá o modo imersivo faz esse papel).
+  const canFullscreen = useSyncExternalStore(
+    () => () => {},
+    () => !!document.fullscreenEnabled,
+    () => false,
+  );
 
   const authors = useMemo(() => profiles as Record<string, ChatAuthor>, [profiles]);
   const myCharacters = characters.filter((c) => c.kind === "pc" && c.owner_id === me.id);
@@ -349,7 +356,7 @@ export function MesaRoom(props: {
   }
 
   function openSheet() {
-    if (window.matchMedia("(max-width: 767px)").matches) setMobileTab("ficha");
+    if (window.matchMedia(MOBILE_QUERY).matches) setMobileTab("ficha");
     else setSheetOpen(true);
   }
 
@@ -443,6 +450,7 @@ export function MesaRoom(props: {
     </span>
   );
 
+  const joinVoice = () => voiceChannel && voice.requestJoin({ id: voiceChannel.id, name: voiceChannel.name, spaceId });
   // Ações do app (voz, sessão, sair) e do jogo (dados, falar, ficha). No mapa ficam em lugares diferentes.
   const voiceControls = (
     <>
@@ -451,13 +459,7 @@ export function MesaRoom(props: {
           variant="secondary"
           icon="mic"
           className={styles.joinVoice}
-          onClick={() =>
-            voice.requestJoin({
-              id: voiceChannel.id,
-              name: voiceChannel.name,
-              spaceId,
-            })
-          }
+          onClick={joinVoice}
         >
           Entrar na voz
         </Button>
@@ -580,6 +582,75 @@ export function MesaRoom(props: {
     </span>
   ) : null;
 
+  // Celular: o cabeçalho tem pouco espaço. Ficam à vista a voz, a sessão (mestre) e o modo imersivo; o resto vai
+  // para o menu "Mais" (tela cheia, retratos, câmera, transcrição, sair).
+  const compactActions = (
+    <span className={styles.headerApp}>
+      {mapMode && voice.enabled && voiceChannel && !inThisVoice && <IconButton icon="mic" variant="secondary" label="Entrar na voz" onClick={joinVoice} />}
+      {mapMode && voice.enabled && voiceChannel && inThisVoice && (
+        <IconButton
+          icon={voice.muted ? "micOff" : "mic"}
+          label={voice.muted ? "Ativar microfone" : "Mutar microfone"}
+          aria-pressed={voice.muted}
+          variant="secondary"
+          className={voice.muted ? styles.mutedIcon : undefined}
+          onClick={() => voice.setMuted(!voice.muted)}
+        />
+      )}
+      {mapMode && isMaster && <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact side="bottom" />}
+      <IconButton variant="ghost" icon="immersive" label="Modo imersivo: só o mapa" aria-pressed={immersive} onClick={() => setImmersive(!immersive)} />
+      <Menu.Root>
+        <Menu.Trigger render={<IconButton variant="ghost" icon="more" label="Mais opções da Mesa" />} />
+        <Menu.Popup side="bottom" align="end">
+          {canFullscreen && (
+            <Menu.Item icon="fullscreen" onClick={toggleFullscreen}>
+              Tela cheia
+            </Menu.Item>
+          )}
+          <Menu.Item icon="grid" onClick={() => setPortraits(!portraits)}>
+            {portraits ? "Mostrar cards completos" : "Mostrar só os retratos"}
+          </Menu.Item>
+          {mapMode && live && (
+            <>
+              <Menu.Item icon={voice.cameraOn ? "cameraOff" : "camera"} onClick={() => void voice.toggleCamera()}>
+                {voice.cameraOn ? "Desligar câmera" : "Ligar câmera"}
+              </Menu.Item>
+              <Menu.Item icon="settings" onClick={() => voice.setSettingsOpen(true)}>
+                Voz e vídeo
+              </Menu.Item>
+            </>
+          )}
+          {mapMode && session && (
+            <Menu.Item icon="quote" onClick={() => (transcriber.on ? transcriber.stop() : transcriber.start())}>
+              {transcriber.on ? "Parar a transcrição" : "Transcrever a minha voz (teste)"}
+            </Menu.Item>
+          )}
+          {mapMode && (
+            <>
+              <Menu.Separator />
+              {live && (
+                <Menu.Item icon="leave" onClick={voice.leave}>
+                  Sair da voz (continua na Mesa)
+                </Menu.Item>
+              )}
+              <Menu.Item
+                icon="doorOpen"
+                tone="danger"
+                onClick={() => {
+                  setCurrentMesa(null);
+                  if (live) voice.leave();
+                  startLeaving(() => router.push(appSpaceHref(spaceId)));
+                }}
+              >
+                Sair da Mesa
+              </Menu.Item>
+            </>
+          )}
+        </Menu.Popup>
+      </Menu.Root>
+    </span>
+  );
+
   const controls = mapMode ? (
     <>
       <div className={cx(styles.controls, styles.hudControls, styles.hudDim)} role="toolbar" aria-label="Jogo">
@@ -610,14 +681,23 @@ export function MesaRoom(props: {
           title="Mesa"
           topic={topic}
           actions={
-            <>
-              {mapAppControls}
-              {appActions}
-            </>
+            compact ? (
+              compactActions
+            ) : (
+              <>
+                {mapAppControls}
+                {appActions}
+              </>
+            )
           }
         />
       )}
-      {immersive && (
+      {immersive && compact && (
+        <button type="button" className={styles.immersiveExit} onClick={() => setImmersive(false)} aria-label="Sair do modo imersivo">
+          <Icon name="immersive" size={18} />
+        </button>
+      )}
+      {immersive && !compact && (
         <div className={styles.immersiveZone}>
           <div className={styles.immersiveBar} role="toolbar" aria-label="Barra da Mesa">
             <span className={styles.immersiveTitle}>{topic}</span>
@@ -627,7 +707,7 @@ export function MesaRoom(props: {
         </div>
       )}
 
-      <div ref={mesaRef} className={cx(styles.mesa, !chatOpen && styles.noChat, mapMode && styles.mapMode)} data-tab={mobileTab}>
+      <div ref={mesaRef} className={cx(styles.mesa, !chatOpen && styles.noChat, mapMode && styles.mapMode, immersive && styles.mesaImmersive)} data-tab={mobileTab}>
         <div className={styles.tabs} role="group" aria-label="Ver">
           {(["mesa", "chat", "ficha"] as const).map((tab) => (
             <button key={tab} type="button" className={styles.tab} aria-pressed={mobileTab === tab} onClick={() => setMobileTab(tab)}>
@@ -657,6 +737,7 @@ export function MesaRoom(props: {
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
                 zoomHost={zoomHost}
                 editTiles={isMaster && editTiles}
+                onEditTiles={isMaster ? () => setEditTiles(true) : undefined}
                 onCreateSheet={
                   isMaster
                     ? async (t) => {
@@ -696,7 +777,7 @@ export function MesaRoom(props: {
               </div>
               {isMaster && editTiles && (
                 <div className={styles.preparing} role="status" style={{ bottom: "auto", top: "var(--space-3)" }}>
-                  <span>Ajustando as imagens do mapa: arraste para mover, a alça no canto muda o tamanho, clique direito para mais.</span>
+                  <span>Ajustando as imagens: toque numa imagem para selecionar; arraste para mover, as alças dos cantos mudam o tamanho.</span>
                   <Button variant="primary" onClick={() => setEditTiles(false)}>
                     Concluir
                   </Button>

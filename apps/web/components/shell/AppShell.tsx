@@ -3,12 +3,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cx } from "@fellowship/ui";
 import { useFlag } from "@/lib/prefs";
-import { useIsMobile } from "@/lib/useIsMobile";
+import { MOBILE_QUERY, useIsMobile } from "@/lib/useIsMobile";
 import { useSwipeDrawers } from "@/lib/useSwipeDrawers";
 import styles from "./AppShell.module.sass";
 import { ShellContext, takeKeepDrawer, type ShellState } from "./ShellContext";
 
-const DESKTOP = "(min-width: 768px)";
 
 /**
  * Casca do app em quatro colunas, como no Discord: barra de Cenários, barra lateral, conteúdo e (dentro do conteúdo) membros.
@@ -46,9 +45,9 @@ export function AppShell({ rail, sidebar, panel, children }: { rail: ReactNode; 
       setMobileMembersOpen(false);
     };
     // Se a janela crescer para desktop com a gaveta aberta, fecha (senão o conteúdo ficaria inerte).
-    const media = window.matchMedia(DESKTOP);
+    const media = window.matchMedia(MOBILE_QUERY);
     const onMedia = () => {
-      if (!media.matches) return;
+      if (media.matches) return;
       setDrawerOpen(false);
       setMobileMembersOpen(false);
     };

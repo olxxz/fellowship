@@ -50,7 +50,7 @@
   align-items: center
   gap: var(--space-1)
   // Celular (ou celular deitado): muitos botões rolam de lado em vez de sair da tela.
-  @media (max-width: 767px), (max-height: 500px) and (orientation: landscape)
+  @media #{$mobile-query}
     flex-shrink: 1
     min-width: 0
     max-width: 78vw

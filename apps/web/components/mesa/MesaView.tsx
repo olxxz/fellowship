@@ -13,6 +13,7 @@ import { useDemo } from "@/lib/demo/store";
 import { mesaRoomName } from "@/lib/livekit/room";
 import { useMesaVoice, voiceEnabled } from "@/lib/livekit/useMesaVoice";
 import { useFlag } from "@/lib/prefs";
+import { MOBILE_QUERY } from "@/lib/useIsMobile";
 import { spaceHref } from "@/lib/routes";
 import { CharacterSheet } from "./CharacterSheet";
 import { DiceTray } from "./DiceTray";
@@ -67,7 +68,7 @@ export function MesaView({ space, campaign }: { space: DemoSpace; campaign: Demo
   }
 
   function openSheet() {
-    if (window.matchMedia("(max-width: 767px)").matches) setMobileTab("ficha");
+    if (window.matchMedia(MOBILE_QUERY).matches) setMobileTab("ficha");
     else setSheetOpen(true);
   }
 

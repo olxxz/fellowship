@@ -1028,7 +1028,7 @@
 // O mapa ocupa a tela; o chat fica compacto no alto à direita (o histórico inteiro está na aba Chat), as ferramentas
 // no alto à esquerda e a barra de baixo numa linha só: dados, falar e enviar.
 @mixin compact
-  @media (max-width: 767px), (max-height: 500px) and (orientation: landscape)
+  @media #{$mobile-query}
     @content
 
 @include compact
@@ -1085,9 +1085,35 @@
     width: auto !important
     min-width: 0
 
-// Deitado com pouca altura: abas mais baixas e o chat lateral mais estreito.
-@media (max-height: 500px) and (orientation: landscape)
-  .mesa
-    grid-template-columns: minmax(0, 1fr) 280px
+// Deitado com pouca altura: abas mais baixas (sobra mais mapa).
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse)
+  .tabs
+    padding: 2px var(--space-2)
+  .tab
+    min-height: 30px
   .controls
     padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom))
+
+// Celular no modo imersivo: só o mapa (sem cabeçalho nem abas). Um botão discreto no alto, ao centro, sai do modo.
+@include mobile
+  .mesaImmersive .tabs
+    display: none
+
+.immersiveExit
+  @include reset-interactive
+  position: fixed
+  top: calc(var(--space-2) + env(safe-area-inset-top))
+  left: 50%
+  z-index: 40
+  display: grid
+  place-items: center
+  width: 44px
+  height: 32px
+  margin-left: -22px
+  border: 1px solid var(--border)
+  border-radius: 99px
+  background: color-mix(in srgb, var(--bg-content) 80%, transparent)
+  backdrop-filter: blur(10px)
+  color: var(--text-muted)
+  &:focus-visible
+    @include focus-ring

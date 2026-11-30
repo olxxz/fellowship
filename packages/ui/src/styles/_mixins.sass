@@ -23,15 +23,18 @@
   text-overflow: ellipsis
   white-space: nowrap
 
-// Celular: até 767px. Desktop: a partir de 768px.
+// Celular: até 767px, ou celular deitado (pouca altura, tela de toque). Desktop: o resto.
+// Mantenha igual a MOBILE_QUERY em apps/web/lib/useIsMobile.ts.
 $breakpoint-desktop: 768px
+$mobile-query: "(max-width: #{$breakpoint-desktop - 1px}), (max-height: 500px) and (orientation: landscape) and (pointer: coarse)"
+$desktop-query: "(min-width: #{$breakpoint-desktop}) and (min-height: 501px), (min-width: #{$breakpoint-desktop}) and (orientation: portrait), (min-width: #{$breakpoint-desktop}) and (pointer: fine)"
 
 @mixin mobile
-  @media (max-width: #{$breakpoint-desktop - 1px})
+  @media #{$mobile-query}
     @content
 
 @mixin desktop
-  @media (min-width: $breakpoint-desktop)
+  @media #{$desktop-query}
     @content
 
 @mixin reduced-motion
