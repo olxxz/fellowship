@@ -3,7 +3,7 @@
 import type { RollPayload } from "@fellowship/db";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { DiceCrit } from "@/components/dice/DiceCrit";
-import { createDiceBox, critOf, type DiceBoxLike, diceNotation, loadDicePrefs, rollStyled } from "@/lib/dice3d";
+import { createDiceBox, critOf, type DiceBoxLike, diceNotation, dieScreenPositions, freezeDice, loadDicePrefs, loadDiceView, rollStyled, setDiceSize } from "@/lib/dice3d";
 import styles from "./Mesa.module.sass";
 
 // Dados 3D por cima do palco. O resultado já vem do servidor: a física só anima até a face sorteada
@@ -12,7 +12,8 @@ import styles from "./Mesa.module.sass";
 const MAX_DICE = 12;
 
 export interface DiceStageHandle {
-  show: (roll: RollPayload, color?: string) => void;
+  /** Rola na mesa; `who` aparece ao passar o mouse. A promessa resolve quando os dados param. */
+  show: (roll: RollPayload, color?: string, who?: string) => Promise<void>;
 }
 
 /** "1d20+2d6@15,3,4": agrupa por tipo de dado, na ordem, com os valores sorteados (dados que não existem viram outros). */
@@ -29,6 +30,9 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string }>(fu
   // cada uma na cor de quem rolou, em vez de uma apagar a outra.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const onTable = useRef(false);
+  // Quem rolou cada dado que está na mesa (na ordem da biblioteca), para o nome ao passar o mouse.
+  const owners = useRef<Array<{ name: string; color: string; label: string }>>([]);
+  const [hover, setHover] = useState<{ x: number; y: number; name: string; color: string; label: string } | null>(null);
   const [crit, setCrit] = useState<{ kind: "sucesso" | "falha" | null; id: number }>({ kind: null, id: 0 });
   // A biblioteca acha o palco por seletor CSS: o id do React vira só letras e números.
   const id = useRef(`dados-${useId().replace(/[^a-zA-Z0-9]/g, "")}`);
@@ -39,45 +43,102 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string }>(fu
   }, []);
 
   useImperativeHandle(ref, () => ({
-    show(roll, color) {
+    show(roll, color, who) {
       const prepared = diceNotation(roll.dice.slice(0, MAX_DICE));
       const notation = prepared?.notation;
       const el = container.current;
-      if (!notation || !el) return;
+      if (!notation || !el) return Promise.resolve();
       clearTimeout(hide.current);
       el.dataset.visible = "";
+      let landed: () => void = () => undefined;
+      const done = new Promise<void>((r) => (landed = r));
       queue.current = queue.current
         .then(() => getBox())
         .then(async (b) => {
           const prefs = loadDicePrefs(campaignId);
+          const view = loadDiceView();
+          setDiceSize(b, view.tamanho);
+          if (!onTable.current) owners.current = [];
+          const count = notation
+            .split("@")[0]!
+            .split("+")
+            .reduce((n, g) => n + Number(g.split("d")[0]), 0);
+          for (let i = 0; i < count; i++) owners.current.push({ name: who ?? "", color: color ?? "#9b9ba5", label: roll.label ?? roll.formula });
           // Já tem dado na mesa: soma este (não apaga os outros). Sem nada: rola do zero.
-          const run = rollStyled(b, prefs, color, notation!, onTable.current, prepared!.relabel);
+          const run = rollStyled(b, prefs, color, notation, onTable.current, prepared!.relabel);
           // O crítico vem do servidor (segue o dado principal da campanha); sem ele, olha o d20.
           const crit = !prefs.criticos ? null : roll.critical ? (roll.critical.kind === "success" ? "sucesso" : "falha") : critOf(roll.dice);
-          if (crit) void run.then(() => setCrit((c) => ({ kind: crit, id: c.id + 1 })));
           onTable.current = true;
           void run.then(() => {
+            landed();
+            freezeDice(b);
+            if (crit) setCrit((c) => ({ kind: crit, id: c.id + 1 }));
             clearTimeout(hide.current);
-            // Fica um instante na mesa e some (depois da última rolagem que chegou).
-            hide.current = setTimeout(() => {
-              delete el.dataset.visible;
-              onTable.current = false;
-              setTimeout(() => b.clearDice(), 400);
-            }, 2600);
+            // Fica na mesa pelo tempo escolhido e some (contado da última rolagem que parou).
+            hide.current = setTimeout(
+              () => {
+                delete el.dataset.visible;
+                onTable.current = false;
+                setHover(null);
+                setTimeout(() => b.clearDice(), 400);
+              },
+              Math.max(1.2, view.permanencia || 600) * 1000,
+            );
           });
+          // Se a animação travar, o chat não fica esperando para sempre.
+          setTimeout(landed, 8000);
         })
         .catch(() => {
+          landed();
           delete el.dataset.visible;
           onTable.current = false;
         });
+      return done;
     },
   }));
+
+  // Passar o mouse perto de um dado mostra quem rolou (o palco não pega cliques: o mapa continua por baixo).
+  useEffect(() => {
+    let frame = 0;
+    const onMove = (e: MouseEvent) => {
+      if (!onTable.current || !box.current) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(async () => {
+        const el = container.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        if (x < 0 || y < 0 || x > rect.width || y > rect.height) return setHover(null);
+        const b = await box.current!;
+        const pos = dieScreenPositions(b, rect);
+        let best = -1;
+        let dist = 46;
+        pos.forEach((p, i) => {
+          const d = Math.hypot(p.x - x, p.y - y);
+          if (d < dist) [dist, best] = [d, i];
+        });
+        const owner = owners.current[best];
+        setHover(best >= 0 && owner?.name ? { x: pos[best]!.x, y: pos[best]!.y, ...owner } : null);
+      });
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => () => clearTimeout(hide.current), []);
 
   return (
     <div ref={container} id={id.current} className={styles.diceStage} aria-hidden="true">
       <DiceCrit kind={crit.kind} id={crit.id} />
+      {hover && (
+        <span className={styles.diceWho} style={{ left: hover.x, top: hover.y, ["--who" as string]: hover.color }}>
+          <strong>{hover.name}</strong> {hover.label}
+        </span>
+      )}
     </div>
   );
 });

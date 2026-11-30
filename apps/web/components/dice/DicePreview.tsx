@@ -2,7 +2,7 @@
 
 import { Button } from "@fellowship/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { createDiceBox, type DiceBoxLike, type DicePrefs, rollStyled } from "@/lib/dice3d";
+import { createDiceBox, type DiceBoxLike, type DicePrefs, loadDiceView, rollStyled, setDiceSize } from "@/lib/dice3d";
 import { DiceCrit } from "./DiceCrit";
 import styles from "./Dice.module.sass";
 
@@ -29,6 +29,7 @@ export function DicePreview({ prefs, color, big, tests }: { prefs: DicePrefs; co
           box.current ??= createDiceBox(`#${id}`, { scale: big ? 80 : 55 });
           const b = await box.current;
           b.clearDice();
+          setDiceSize(b, loadDiceView().tamanho);
           const done = rollStyled(b, prefs, color, ROLLS[kind]);
           void done.finally(() => {
             setRolling(false);

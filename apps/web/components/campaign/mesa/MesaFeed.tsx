@@ -93,12 +93,15 @@ export function MesaFeed({
         const w = who(m);
         const fading = !open && now - m.arrived > 7000;
         return (
-          <li key={m.id} className={cx(styles.feedItem, m.scope === "outgame" && styles.feedOut, m.kind === "rolagem" && styles.feedRoll)} style={playerColorStyle(w.color)} data-leaving={fading ? "" : undefined}>
+          <li
+            key={m.id}
+            className={cx(styles.feedItem, m.scope === "outgame" && styles.feedOut, m.kind === "rolagem" && styles.feedRoll)}
+            style={playerColorStyle(w.color)}
+            data-leaving={fading ? "" : undefined}
+          >
             <Avatar name={w.name} src={w.avatar ?? undefined} color={w.color} size={32} />
             <span className={styles.feedBody}>
-              <span className={styles.feedName}>
-                {w.name}
-              </span>
+              <span className={styles.feedName}>{w.name}</span>
               <span className={styles.feedText}>
                 {m.whisper_to && <span className={styles.feedWhisper}>sussurro{profiles[m.whisper_to] ? ` para ${profiles[m.whisper_to]!.display_name}` : ""}: </span>}
                 {t}

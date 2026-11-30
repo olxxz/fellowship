@@ -2,7 +2,7 @@
 
 import { readableOn } from "@fellowship/ui";
 import { useEffect, useMemo, useRef } from "react";
-import { asciiNumber, DICE_TEXTURES, type DicePrefs, type DieType, drawLabel, faceImage, labelAdjust, loadDiceFont, outlineColor } from "@/lib/dice3d";
+import { asciiNumber, DICE_TEXTURES, type DicePrefs, type DieType, drawLabel, faceImage, labelAdjust, loadDiceFont, outlineColor, patternImage } from "@/lib/dice3d";
 import { terminalFont } from "@/lib/fonts";
 import styles from "./Dice.module.sass";
 
@@ -78,6 +78,7 @@ export function FacePreview({ prefs, color, die = "todos" }: { prefs: DicePrefs;
       );
       if (!alive) return;
       const outline = outlineColor(prefs, bg, fg);
+      const pattern = await (patternImage(prefs.padrao, bg, prefs.cor2) ?? Promise.resolve(null)).catch(() => null);
       faces.forEach((f, i) => {
         const c = refs.current[i];
         const ctx = c?.getContext("2d");
@@ -89,6 +90,7 @@ export function FacePreview({ prefs, color, die = "todos" }: { prefs: DicePrefs;
         ctx.clip();
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, SIZE, SIZE);
+        if (pattern) ctx.drawImage(pattern, 0, 0, SIZE, SIZE);
         if (tex) {
           ctx.globalCompositeOperation = "multiply";
           ctx.globalAlpha = 0.85;

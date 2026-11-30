@@ -995,3 +995,30 @@
 .helpLinks
   display: flex
   gap: var(--space-3)
+
+// Quem rolou: aparece ao passar o mouse perto de um dado (o palco não pega cliques).
+.diceWho
+  position: absolute
+  transform: translate(-50%, calc(-100% - 28px))
+  padding: 4px 10px
+  border-radius: 999px
+  background: color-mix(in srgb, var(--bg-overlay, #0e0f12) 88%, transparent)
+  border: 1px solid var(--who)
+  color: #fff
+  font-size: 12px
+  white-space: nowrap
+  pointer-events: none
+  strong
+    color: var(--who)
+
+.diceSize
+  display: grid
+  grid-template-columns: 1fr auto
+  gap: 4px 8px
+  font-size: 12px
+  color: var(--text-muted)
+  input
+    grid-column: 1 / -1
+  span
+    grid-row: 1
+    grid-column: 2

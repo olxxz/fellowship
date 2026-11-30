@@ -115,9 +115,7 @@ export function MapBoard({
   const tiles = sceneTokens.filter((t) => t.kind === "mapa");
   // Cena antiga (posições 0–1) ainda não convertida: mostra convertido usando a proporção da primeira imagem.
   const legacyAspect = scene.legacy_cols && tiles[0] ? aspects[tiles[0].id] : undefined;
-  const tokens = sceneTokens
-    .filter((t) => t.kind !== "mapa")
-    .map((t) => (scene.legacy_cols && legacyAspect ? { ...t, x: t.x * scene.legacy_cols, y: t.y * scene.legacy_cols * legacyAspect } : t));
+  const tokens = sceneTokens.filter((t) => t.kind !== "mapa").map((t) => (scene.legacy_cols && legacyAspect ? { ...t, x: t.x * scene.legacy_cols, y: t.y * scene.legacy_cols * legacyAspect } : t));
   const objects = tokens.filter((t) => t.kind === "objeto");
   const fichas = tokens.filter((t) => t.kind === "ficha");
   const tileH = (t: MapToken) => t.h ?? (t.w ?? 20) * (aspects[t.id] ?? 0.625);
@@ -506,18 +504,18 @@ export function MapBoard({
 
   // Zoom: só a porcentagem; ao passar o mouse (ou focar) aparecem +, − e encaixar. Fica na coluna da esquerda.
   const zoomEl = (
-      <div className={cx(styles.zoom, zoomHost && styles.zoomColumn)} role="group" aria-label="Zoom do mapa">
-        <span className={styles.zoomMore}>
-          <IconButton icon="minus" variant="ghost" label="Afastar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(0.8)} />
-        </span>
-        <button type="button" className={styles.zoomValue} title="Encaixar o mapa na tela" onClick={fit}>
-          {Math.round(view.z * 100)}%
-        </button>
-        <span className={styles.zoomMore}>
-          <IconButton icon="plus" variant="ghost" label="Aproximar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(1.25)} />
-          <IconButton icon="fullscreen" variant="ghost" label="Encaixar o mapa na tela" tooltipSide={zoomHost ? "right" : "top"} onClick={fit} />
-        </span>
-      </div>
+    <div className={cx(styles.zoom, zoomHost && styles.zoomColumn)} role="group" aria-label="Zoom do mapa">
+      <span className={styles.zoomMore}>
+        <IconButton icon="minus" variant="ghost" label="Afastar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(0.8)} />
+      </span>
+      <button type="button" className={styles.zoomValue} title="Encaixar o mapa na tela" onClick={fit}>
+        {Math.round(view.z * 100)}%
+      </button>
+      <span className={styles.zoomMore}>
+        <IconButton icon="plus" variant="ghost" label="Aproximar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(1.25)} />
+        <IconButton icon="fullscreen" variant="ghost" label="Encaixar o mapa na tela" tooltipSide={zoomHost ? "right" : "top"} onClick={fit} />
+      </span>
+    </div>
   );
 
   return (
@@ -555,43 +553,39 @@ export function MapBoard({
             {(scene.floor || tiles.length === 0) && <div className={cx(styles.blank, styles.floorInfinite)} data-floor={scene.floor ?? "lajota"} />}
             {tiles.map((t) => (
               <div key={t.id} className={styles.tileWrap}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                key={t.id}
-                data-token-id={t.id}
-                className={cx(styles.tile, editTiles && styles.tileEditable, dragging === t.id && styles.dragging)}
-                src={t.image_url ?? undefined}
-                alt=""
-                draggable={false}
-                style={{ left: t.x * CELL, top: t.y * CELL, width: (t.w ?? 20) * CELL, height: t.h ? t.h * CELL : undefined }}
-                onLoad={(e) => {
-                  const img = e.currentTarget;
-                  if (img.naturalWidth) {
-                    const a = img.naturalHeight / img.naturalWidth;
-                    setAspects((cur) => (cur[t.id] === a ? cur : { ...cur, [t.id]: a }));
-                  }
-                }}
-                {...(editTiles && isMaster ? tileDrag(t) : {})}
-                onContextMenuCapture={() => editTiles && setCtx({ kind: "token", token: t, x: t.x, y: t.y })}
-              />
-              {editTiles && isMaster && (
-                <span
-                  className={styles.tileHandle}
-                  title="Arraste para mudar o tamanho (mantém a proporção)"
-                  style={{ left: (t.x + (t.w ?? 20)) * CELL, top: (t.y + tileH(t)) * CELL }}
-                  {...tileResize(t)}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  key={t.id}
+                  data-token-id={t.id}
+                  className={cx(styles.tile, editTiles && styles.tileEditable, dragging === t.id && styles.dragging)}
+                  src={t.image_url ?? undefined}
+                  alt=""
+                  draggable={false}
+                  style={{ left: t.x * CELL, top: t.y * CELL, width: (t.w ?? 20) * CELL, height: t.h ? t.h * CELL : undefined }}
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalWidth) {
+                      const a = img.naturalHeight / img.naturalWidth;
+                      setAspects((cur) => (cur[t.id] === a ? cur : { ...cur, [t.id]: a }));
+                    }
+                  }}
+                  {...(editTiles && isMaster ? tileDrag(t) : {})}
+                  onContextMenuCapture={() => editTiles && setCtx({ kind: "token", token: t, x: t.x, y: t.y })}
                 />
-              )}
+                {editTiles && isMaster && (
+                  <span
+                    className={styles.tileHandle}
+                    title="Arraste para mudar o tamanho (mantém a proporção)"
+                    style={{ left: (t.x + (t.w ?? 20)) * CELL, top: (t.y + tileH(t)) * CELL }}
+                    {...tileResize(t)}
+                  />
+                )}
               </div>
             ))}
           </div>
           {/* Camada 2: grade infinita (linhas centradas na borda dos quadrados). */}
           {cellPx && grid.show && CELL * view.z >= 8 && (
-            <div
-              className={styles.gridOverlay}
-              aria-hidden="true"
-              style={{ backgroundSize: `${CELL * view.z}px ${CELL * view.z}px`, backgroundPosition: `${view.x - 0.5}px ${view.y - 0.5}px` }}
-            />
+            <div className={styles.gridOverlay} aria-hidden="true" style={{ backgroundSize: `${CELL * view.z}px ${CELL * view.z}px`, backgroundPosition: `${view.x - 0.5}px ${view.y - 0.5}px` }} />
           )}
           {/* Camada 3: objetos, fichas e avisos. */}
           <div ref={board} className={cx(styles.board, styles.boardTop)} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
@@ -618,7 +612,14 @@ export function MapBoard({
                 <button
                   key={t.id}
                   type="button"
-                  className={cx(styles.token, movable && styles.movable, dragging === t.id && styles.dragging, c?.owner_id === meId && styles.mine, t.hidden && styles.hidden, activeTokenId === t.id && styles.activeTurn)}
+                  className={cx(
+                    styles.token,
+                    movable && styles.movable,
+                    dragging === t.id && styles.dragging,
+                    c?.owner_id === meId && styles.mine,
+                    t.hidden && styles.hidden,
+                    activeTokenId === t.id && styles.activeTurn,
+                  )}
                   aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", arraste para mover (setas também)" : ""}`}
                   title={t.label}
                   {...tokenProps(t)}
@@ -659,13 +660,39 @@ export function MapBoard({
                 ["Dobrar o tamanho", 2],
                 ["Metade do tamanho", 0.5],
               ].map(([label, k]) => (
-                <Menu.Item key={label as string} icon={(k as number) > 1 ? "plus" : "minus"} onClick={() => void rpc("set_map_tile", { p_token: ctxToken.id, p_x: ctxToken.x, p_y: ctxToken.y, p_w: Math.max(1, (ctxToken.w ?? 20) * (k as number)), p_h: ctxToken.h ? ctxToken.h * (k as number) : null })}>
+                <Menu.Item
+                  key={label as string}
+                  icon={(k as number) > 1 ? "plus" : "minus"}
+                  onClick={() =>
+                    void rpc("set_map_tile", {
+                      p_token: ctxToken.id,
+                      p_x: ctxToken.x,
+                      p_y: ctxToken.y,
+                      p_w: Math.max(1, (ctxToken.w ?? 20) * (k as number)),
+                      p_h: ctxToken.h ? ctxToken.h * (k as number) : null,
+                    })
+                  }
+                >
                   {label as string}
                 </Menu.Item>
               ))}
               <Menu.Item
                 icon="copy"
-                onClick={() => void rpc("add_map_token", { p_scene: scene.id, p_label: "Mapa", p_color: "#9b9ba5", p_image: ctxToken.image_url, p_kind: "mapa", p_size: 1, p_x: ctxToken.x + (ctxToken.w ?? 20), p_y: ctxToken.y, p_hidden: false, p_icon: null, p_w: ctxToken.w ?? 20 })}
+                onClick={() =>
+                  void rpc("add_map_token", {
+                    p_scene: scene.id,
+                    p_label: "Mapa",
+                    p_color: "#9b9ba5",
+                    p_image: ctxToken.image_url,
+                    p_kind: "mapa",
+                    p_size: 1,
+                    p_x: ctxToken.x + (ctxToken.w ?? 20),
+                    p_y: ctxToken.y,
+                    p_hidden: false,
+                    p_icon: null,
+                    p_w: ctxToken.w ?? 20,
+                  })
+                }
               >
                 Duplicar ao lado
               </Menu.Item>
@@ -760,7 +787,8 @@ export function MapBoard({
                           p_hidden: ctxToken.hidden,
                           p_icon: ctxToken.icon,
                         }).then((r) => {
-                          if (r.data) void rpc("style_map_token", { p_token: r.data, p_fill: ctxToken.fill, p_icon_color: ctxToken.icon_color, p_icon_fill: ctxToken.icon_fill, p_border: ctxToken.border });
+                          if (r.data)
+                            void rpc("style_map_token", { p_token: r.data, p_fill: ctxToken.fill, p_icon_color: ctxToken.icon_color, p_icon_fill: ctxToken.icon_fill, p_border: ctxToken.border });
                         })
                       }
                     >
@@ -834,7 +862,11 @@ export function MapBoard({
                         .filter((c) => !sceneTokens.some((t) => t.character_id === c.id))
                         .slice(0, 10)
                         .map((c) => (
-                          <Menu.Item key={c.id} icon={c.kind === "npc" ? "skull" : "person"} onClick={() => void rpc("add_character_token", { p_scene: scene.id, p_character: c.id, p_x: ctx.x, p_y: ctx.y })}>
+                          <Menu.Item
+                            key={c.id}
+                            icon={c.kind === "npc" ? "skull" : "person"}
+                            onClick={() => void rpc("add_character_token", { p_scene: scene.id, p_character: c.id, p_x: ctx.x, p_y: ctx.y })}
+                          >
                             {c.name}
                           </Menu.Item>
                         ))}
@@ -901,7 +933,8 @@ export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPre
     p_hidden: false,
     p_icon: p.icon,
   });
-  if ("data" in r && r.data && (p.fill || p.icon_color || p.icon_fill || p.border)) await rpc("style_map_token", { p_token: r.data, p_fill: p.fill, p_icon_color: p.icon_color, p_icon_fill: p.icon_fill, p_border: p.border });
+  if ("data" in r && r.data && (p.fill || p.icon_color || p.icon_fill || p.border))
+    await rpc("style_map_token", { p_token: r.data, p_fill: p.fill, p_icon_color: p.icon_color, p_icon_fill: p.icon_fill, p_border: p.border });
   if ("data" in r && r.data && (p.notes || p.hp_max))
     await rpc("set_token_notes", {
       p_token: r.data,

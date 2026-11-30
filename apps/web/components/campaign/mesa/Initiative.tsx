@@ -30,8 +30,7 @@ export interface Combatant {
 }
 
 /** Ordem do combate: maior iniciativa primeiro; sem iniciativa vão para o fim. */
-export const ordered = (list: Combatant[]) =>
-  [...list].sort((a, b) => (b.initiative ?? -999) - (a.initiative ?? -999) || a.position - b.position);
+export const ordered = (list: Combatant[]) => [...list].sort((a, b) => (b.initiative ?? -999) - (a.initiative ?? -999) || a.position - b.position);
 
 /** Combates da campanha em tempo real (o banco só manda os combatentes que a pessoa pode ver). */
 export function useCombats(campaignId: string) {
@@ -157,7 +156,15 @@ export function InitiativeBar({
               ) : (
                 <strong className={styles.initValue}>{c.initiative ?? "–"}</strong>
               )}
-              {isMaster && <IconButton icon="close" variant="ghost" label={`Tirar ${c.label} do combate`} tooltipSide="bottom" onClick={() => void rpc("remove_combatant", { p_combatant: c.id }).then(onChange)} />}
+              {isMaster && (
+                <IconButton
+                  icon="close"
+                  variant="ghost"
+                  label={`Tirar ${c.label} do combate`}
+                  tooltipSide="bottom"
+                  onClick={() => void rpc("remove_combatant", { p_combatant: c.id }).then(onChange)}
+                />
+              )}
             </li>
           );
         })}

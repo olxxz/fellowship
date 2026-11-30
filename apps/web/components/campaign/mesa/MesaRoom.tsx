@@ -15,12 +15,13 @@ import type { SheetModel } from "@/lib/sheets/template";
 import { callSessionAction, cancelCallAction, endSessionAction, reopenSessionAction, setNextSessionAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
 import type { ChatAuthor, ChatMsg } from "@/lib/chat/source";
 import { useVoice } from "@/lib/livekit/VoiceProvider";
-import { useFlag } from "@/lib/prefs";
+import { useFlag, usePref } from "@/lib/prefs";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { appSpaceHref } from "@/lib/routes";
 import { useSpaceVoicePresence } from "@/components/account/VoicePeople";
 import { DiceStage, type DiceStageHandle } from "./DiceStage";
 import { MesaCards, type MesaSeat, type SeatPresence } from "./MesaCards";
+import { parseDiceView, VIEW_KEY } from "@/lib/dice3d";
 import styles from "./Mesa.module.sass";
 import { useMesaFeed } from "./useMesaFeed";
 import { MapBoard, type GridSpec } from "./map/MapBoard";
@@ -233,23 +234,28 @@ export function MesaRoom(props: {
     chatVisible.current = (chatOpen && chatTab === "ingame") || mobileTab === "chat" || mapMode;
   }, [chatOpen, chatTab, mobileTab, mapMode]);
   useMesaFeed(ingame?.channel.id, (m) => {
-    pushFeed(m, "ingame");
     const author = profiles[m.author_id];
+    if (m.kind !== "rolagem") pushFeed(m, "ingame");
     if (m.kind === "rolagem") {
       try {
         const roll = JSON.parse(m.content) as RollPayload;
-        dice.current?.show(roll, roll.character?.color ?? author?.color);
-        if (!chatVisible.current) {
-          const who = roll.character?.name ?? author?.display_name ?? "Alguém";
+        // O valor só aparece no chat quando os dados param (antes ele estragava a surpresa).
+        const landed = dice.current?.show(roll, roll.character?.color ?? author?.color, roll.character?.name ?? author?.display_name);
+        const reveal = () => {
+          pushFeed(m, "ingame");
+          if (chatVisible.current) return;
           bubble({
             id: m.id,
-            name: who,
+            name: roll.character?.name ?? author?.display_name ?? "Alguém",
             color: roll.character?.color ?? author?.color ?? campaign.color,
             text: `${roll.label ?? roll.formula}: ${roll.total}`,
           });
-        }
+        };
+        if (landed) void landed.then(reveal);
+        else reveal();
       } catch {
-        // rolagem oculta para quem não pode ver: o servidor nem manda
+        // rolagem oculta para quem não pode ver: o servidor nem manda o conteúdo
+        pushFeed(m, "ingame");
       }
       return;
     }
@@ -954,6 +960,9 @@ function QuickRollModal({
   campaignLink?: string;
 }) {
   const [formula, setFormula] = useState(`1d${die}`);
+  // Tamanho dos dados só para quem está vendo (acessibilidade).
+  const [viewRaw, setViewRaw] = usePref<string>(VIEW_KEY, "");
+  const view = parseDiceView(viewRaw || null);
   const [error, setError] = useState<string | null>(null);
   return (
     <Modal
@@ -985,6 +994,11 @@ function QuickRollModal({
           onFocus={(e) => e.currentTarget.select()}
         />
         {error && <p className={styles.voiceError}>{error}</p>}
+        <label className={styles.diceSize}>
+          Tamanho dos dados na sua tela
+          <input type="range" min={50} max={200} step={5} value={view.tamanho} onChange={(e) => setViewRaw(JSON.stringify({ ...view, tamanho: Number(e.target.value) }))} />
+          <span>{view.tamanho}%</span>
+        </label>
         <span className={styles.helpLinks}>
           <a href="/ajuda/dados" target="_blank" rel="noreferrer" className={styles.helpLink}>
             Como escrever fórmulas

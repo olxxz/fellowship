@@ -18,7 +18,19 @@ import boardStyles from "./MapBoard.module.sass";
 import styles from "./MapPanels.module.sass";
 
 /** Botão que escolhe uma imagem, prepara e sobe; devolve o endereço. */
-function ImagePick({ label, folder, kind, onDone, variant = "secondary" }: { label: string; folder: string; kind: "map" | "token" | "object"; onDone: (url: string) => void; variant?: "secondary" | "primary" }) {
+function ImagePick({
+  label,
+  folder,
+  kind,
+  onDone,
+  variant = "secondary",
+}: {
+  label: string;
+  folder: string;
+  kind: "map" | "token" | "object";
+  onDone: (url: string) => void;
+  variant?: "secondary" | "primary";
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -190,7 +202,19 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
     // Nova imagem ao lado direito da última (ou no centro da vista, se não há nenhuma).
     const last = tiles[tiles.length - 1];
     const c = mapCenter();
-    await api.rpc("add_map_token", { p_scene: scene.id, p_label: "Mapa", p_color: "#9b9ba5", p_image: url, p_kind: "mapa", p_size: 1, p_x: last ? last.x + (last.w ?? 20) : Math.round(c.x - 10), p_y: last ? last.y : Math.round(c.y - 6), p_hidden: false, p_icon: null, p_w: 20 });
+    await api.rpc("add_map_token", {
+      p_scene: scene.id,
+      p_label: "Mapa",
+      p_color: "#9b9ba5",
+      p_image: url,
+      p_kind: "mapa",
+      p_size: 1,
+      p_x: last ? last.x + (last.w ?? 20) : Math.round(c.x - 10),
+      p_y: last ? last.y : Math.round(c.y - 6),
+      p_hidden: false,
+      p_icon: null,
+      p_w: 20,
+    });
   }
 
   return (
@@ -210,7 +234,14 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
         <span>Chão {tiles.length ? "(atrás das imagens)" : "(para improvisar sem imagem)"}</span>
         <div className={styles.floors} role="radiogroup" aria-label="Chão">
           {tiles.length > 0 && (
-            <button type="button" role="radio" aria-checked={!scene.floor} className={styles.floor} title="Sem chão" onClick={() => void api.rpc("set_scene_floor", { p_scene: scene.id, p_floor: null })}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!scene.floor}
+              className={styles.floor}
+              title="Sem chão"
+              onClick={() => void api.rpc("set_scene_floor", { p_scene: scene.id, p_floor: null })}
+            >
               <span className={boardStyles.blank} style={{ background: "transparent", border: "1px dashed var(--border)" }} />
               Nenhum
             </button>
@@ -368,7 +399,18 @@ export function TokensPanel({
       return;
     }
     const object = e.kind === "item" || e.kind === "arma" || e.kind === "armadura" || e.kind === "local";
-    const r = await rpc<string>("add_map_token", { p_scene: scene.id, p_label: e.name.slice(0, 40), p_color: e.color, p_image: e.image_url, p_kind: object ? "objeto" : "ficha", p_size: 1, p_x: c.x, p_y: c.y, p_hidden: !object, p_icon: e.icon });
+    const r = await rpc<string>("add_map_token", {
+      p_scene: scene.id,
+      p_label: e.name.slice(0, 40),
+      p_color: e.color,
+      p_image: e.image_url,
+      p_kind: object ? "objeto" : "ficha",
+      p_size: 1,
+      p_x: c.x,
+      p_y: c.y,
+      p_hidden: !object,
+      p_icon: e.icon,
+    });
     if ("data" in r && r.data && hp) await rpc("set_token_notes", { p_token: r.data, p_notes: e.summary, p_hp: hp, p_hp_max: hp });
   }
   const tokens = data.tokens.filter((t) => t.scene_id === scene.id && t.kind !== "mapa");
@@ -405,7 +447,12 @@ export function TokensPanel({
                   {c.name}
                   {c.kind === "npc" && <span className={styles.muted}> · NPC</span>}
                 </span>
-                <IconButton icon="plus" variant="ghost" label={`Pôr ${c.name} no centro da vista`} onClick={() => void rpc("add_character_token", { p_scene: scene.id, p_character: c.id, p_x: center().x, p_y: center().y })} />
+                <IconButton
+                  icon="plus"
+                  variant="ghost"
+                  label={`Pôr ${c.name} no centro da vista`}
+                  onClick={() => void rpc("add_character_token", { p_scene: scene.id, p_character: c.id, p_x: center().x, p_y: center().y })}
+                />
               </li>
             ))}
           </ul>
@@ -418,13 +465,27 @@ export function TokensPanel({
             {entries.map((e) => (
               <li key={e.id} className={styles.tokenRow}>
                 <span className={styles.miniFace}>
-                  <TokenFace look={{ kind: e.kind === "personagem" || e.kind === "criatura" ? "ficha" : "objeto", label: e.name, color: e.color, image_url: e.image_url, icon: e.icon, fill: null, icon_color: null, icon_fill: false }} px={28} />
+                  <TokenFace
+                    look={{
+                      kind: e.kind === "personagem" || e.kind === "criatura" ? "ficha" : "objeto",
+                      label: e.name,
+                      color: e.color,
+                      image_url: e.image_url,
+                      icon: e.icon,
+                      fill: null,
+                      icon_color: null,
+                      icon_fill: false,
+                    }}
+                    px={28}
+                  />
                 </span>
                 <span className={styles.tokenName}>
                   {e.name} <span className={styles.muted}>nº{e.number}</span>
                 </span>
                 <IconButton icon="plus" variant="ghost" label={`Pôr ${e.name} no mapa (token)`} onClick={() => void placeEntry(e, false)} />
-                {(e.kind === "personagem" || e.kind === "criatura") && <IconButton icon="sheet" variant="ghost" label={`Criar a ficha de ${e.name} e pôr no mapa`} onClick={() => void placeEntry(e, true)} />}
+                {(e.kind === "personagem" || e.kind === "criatura") && (
+                  <IconButton icon="sheet" variant="ghost" label={`Criar a ficha de ${e.name} e pôr no mapa`} onClick={() => void placeEntry(e, true)} />
+                )}
               </li>
             ))}
           </ul>
@@ -610,7 +671,18 @@ export function TokenModal({
     if (token) {
       await api.rpc("update_map_token", { p_token: token.id, p_label: label, p_color: color, p_image: image, p_size: size, p_hidden: hidden, p_icon: icon });
     } else {
-      const r = await api.rpc<string>("add_map_token", { p_scene: scene.id, p_label: label, p_color: color, p_image: image, p_kind: kind, p_size: size, p_x: at?.x ?? mapCenter().x, p_y: at?.y ?? mapCenter().y, p_hidden: hidden, p_icon: icon });
+      const r = await api.rpc<string>("add_map_token", {
+        p_scene: scene.id,
+        p_label: label,
+        p_color: color,
+        p_image: image,
+        p_kind: kind,
+        p_size: size,
+        p_x: at?.x ?? mapCenter().x,
+        p_y: at?.y ?? mapCenter().y,
+        p_hidden: hidden,
+        p_icon: icon,
+      });
       id = "data" in r && r.data ? r.data : null;
       if (id && Number(hpMax) > 0) await api.rpc("set_token_notes", { p_token: id, p_notes: "", p_hp: Number(hpMax), p_hp_max: Number(hpMax) });
     }
@@ -758,25 +830,25 @@ export function NotesModal({ api, token, open, onOpenChange }: { api: MapApi; to
         }}
       >
         {!token?.character_id && (
-        <>
-        <div className={styles.row}>
-          <label className={styles.field}>
-            <span>Vida</span>
-            <input className={styles.input} type="number" value={hp} onChange={(e) => setHp(e.target.value)} />
-          </label>
-          <label className={styles.field}>
-            <span>Máxima</span>
-            <input className={styles.input} type="number" min={0} value={hpMax} onChange={(e) => setHpMax(e.target.value)} />
-          </label>
-        </div>
-        <div className={styles.row}>
-          {[-10, -5, -1, 1, 5, 10].map((d) => (
-            <Button key={d} type="button" variant={d < 0 ? "danger" : "secondary"} onClick={() => bump(d)}>
-              {d > 0 ? `+${d}` : d}
-            </Button>
-          ))}
-        </div>
-        </>
+          <>
+            <div className={styles.row}>
+              <label className={styles.field}>
+                <span>Vida</span>
+                <input className={styles.input} type="number" value={hp} onChange={(e) => setHp(e.target.value)} />
+              </label>
+              <label className={styles.field}>
+                <span>Máxima</span>
+                <input className={styles.input} type="number" min={0} value={hpMax} onChange={(e) => setHpMax(e.target.value)} />
+              </label>
+            </div>
+            <div className={styles.row}>
+              {[-10, -5, -1, 1, 5, 10].map((d) => (
+                <Button key={d} type="button" variant={d < 0 ? "danger" : "secondary"} onClick={() => bump(d)}>
+                  {d > 0 ? `+${d}` : d}
+                </Button>
+              ))}
+            </div>
+          </>
         )}
         {token?.character_id && <p className={styles.help}>A vida deste personagem fica na ficha dele.</p>}
         <textarea

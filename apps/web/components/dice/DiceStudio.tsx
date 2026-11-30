@@ -11,6 +11,11 @@ import {
   DICE_FONTS,
   diceFont,
   DIE_TYPES,
+  DICE_PATTERNS,
+  type DicePattern,
+  type DiceView,
+  parseDiceView,
+  VIEW_KEY,
   prepareFaceUpload,
   type DieType,
   DICE_MATERIALS,
@@ -69,6 +74,10 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
   const adj: DiceAdjust = { ...NO_ADJUST, ...prefs.ajustes[adjKey] };
   const setAdj = (patch: Partial<DiceAdjust>) => set({ ajustes: { ...prefs.ajustes, [adjKey]: { ...adj, ...patch } } });
   const bodyColor = eff.cor ?? SAMPLE;
+  const [setName, setSetName] = useState("");
+  const [viewRaw, setViewRaw] = usePref<string>(VIEW_KEY, "");
+  const view = parseDiceView(viewRaw || null);
+  const setView = (patch: Partial<DiceView>) => setViewRaw(JSON.stringify({ ...view, ...patch }));
   const dieChips = (
     <div className={styles.chips} role="radiogroup" aria-label="Para quais dados">
       {["todos", ...DIE_TYPES, "d100"].map((d) => (
@@ -83,6 +92,21 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
           {d === "todos" ? "Todos os dados" : d}
         </button>
       ))}
+      {styleDie !== "todos" && prefs.sets.length > 0 && (
+        <select
+          className={styles.setSelect}
+          value={prefs.porDado?.[styleDie]?.set ?? ""}
+          aria-label={`Set do ${styleDie}`}
+          onChange={(e) => set({ porDado: { ...prefs.porDado, [styleDie]: { ...prefs.porDado?.[styleDie], set: e.target.value || undefined } } })}
+        >
+          <option value="">Sem set (ajustar à mão)</option>
+          {prefs.sets.map((x) => (
+            <option key={x.id} value={x.id}>
+              Set: {x.nome}
+            </option>
+          ))}
+        </select>
+      )}
       {styleDie !== "todos" && prefs.porDado?.[styleDie] && (
         <button type="button" className={styles.chip} onClick={() => set({ porDado: Object.fromEntries(Object.entries(prefs.porDado).filter(([k]) => k !== styleDie)) })}>
           Usar o de todos no {styleDie}
@@ -133,6 +157,50 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
 
         {tab === "prontos" && (
           <section className={styles.group}>
+            <h2 className={styles.h2}>Seus sets</h2>
+            <p className={styles.help}>Guarde o estilo de agora com um nome. Depois, em Cor e material, cada tipo de dado pode usar um set (o seu d20 de um, o resto de outro).</p>
+            <div className={styles.setRow}>
+              <input className={styles.setInput} value={setName} maxLength={40} placeholder="Nome do set" onChange={(e) => setSetName(e.target.value)} />
+              <Button
+                icon="plus"
+                onClick={() => {
+                  const nome = setName.trim() || `Set ${prefs.sets.length + 1}`;
+                  const { sets: _s, porDado: _p, ...estilo } = prefs;
+                  void _s;
+                  void _p;
+                  set({ sets: [...prefs.sets, { id: `${Date.now().toString(36)}`, nome, estilo }] });
+                  setSetName("");
+                }}
+              >
+                Guardar como set
+              </Button>
+            </div>
+            {prefs.sets.length > 0 && (
+              <ul className={styles.setList}>
+                {prefs.sets.map((x) => (
+                  <li key={x.id}>
+                    <span
+                      className={styles.setSwatch}
+                      style={{ background: patternCss(x.estilo.padrao ?? "liso", x.estilo.cor ?? SAMPLE, x.estilo.cor2 ?? "#d4a24c"), fontFamily: diceFont(x.estilo.fonte ?? "classica").family() }}
+                    >
+                      20
+                    </span>
+                    <strong>{x.nome}</strong>
+                    <button type="button" className={styles.chip} onClick={() => set({ ...x.estilo })}>
+                      Usar em todos
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.chip}
+                      onClick={() => set({ sets: prefs.sets.filter((y) => y.id !== x.id), porDado: Object.fromEntries(Object.entries(prefs.porDado).filter(([, v]) => v?.set !== x.id)) })}
+                    >
+                      Apagar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h2 className={styles.h2}>Prontos</h2>
             <p className={styles.help}>Combinações prontas. Escolher uma preenche tudo; dá para mexer depois.</p>
             <div className={styles.tiles}>
               {DICE_PRESETS.map((p) => (
@@ -283,6 +351,34 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
               {prefs.contorno !== "nenhum" && prefs.contorno !== "auto" && <ColorPicker label="Outra cor" value={prefs.contorno} onChange={(contorno) => set({ contorno })} />}
             </section>
             <section className={styles.group}>
+              <h2 className={styles.h2}>Padrão em duas cores</h2>
+              <div className={styles.texGrid}>
+                {DICE_PATTERNS.map((pt) => (
+                  <button key={pt.id} type="button" className={cx(styles.texTile, eff.padrao === pt.id && styles.tileOn)} onClick={() => setStyle({ padrao: pt.id })}>
+                    <span className={styles.texArt} style={{ background: patternCss(pt.id, bodyColor, eff.cor2), backgroundBlendMode: "normal" }} />
+                    {pt.nome}
+                  </button>
+                ))}
+              </div>
+              {eff.padrao !== "liso" && (
+                <>
+                  <div className={styles.swatches}>
+                    {SWATCHES.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={cx(styles.swatchBtn, eff.cor2 === c && styles.tileOn)}
+                        style={swatch(c)}
+                        onClick={() => setStyle({ cor2: c })}
+                        aria-label={`Segunda cor ${c}`}
+                      />
+                    ))}
+                  </div>
+                  <ColorPicker label="Segunda cor" value={eff.cor2} onChange={(cor2) => setStyle({ cor2 })} />
+                </>
+              )}
+            </section>
+            <section className={styles.group}>
               <h2 className={styles.h2}>Material</h2>
               <div className={styles.tiles4}>
                 {DICE_MATERIALS.map((m) => (
@@ -340,6 +436,13 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
               </label>
             )}
             <p className={styles.help}>Emoji também vale: ele vira uma silhueta na cor dos números, para destacar no dado.</p>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Na sua tela</h2>
+              <p className={styles.help}>Só para você (acessibilidade): não muda as rolagens nem o que os outros veem.</p>
+              <Slider label="Tamanho dos dados" value={view.tamanho} min={50} max={200} step={5} unit="%" onChange={(tamanho) => setView({ tamanho })} />
+              <Slider label="Tempo na mesa depois de parar" value={view.permanencia} min={0} max={30} step={1} unit="s" onChange={(permanencia) => setView({ permanencia })} />
+              <p className={styles.help}>{view.permanencia === 0 ? "Os dados ficam até 10 minutos, ou até a mesa ser limpa." : `Somem ${view.permanencia} s depois da última rolagem parar.`}</p>
+            </section>
             <section className={styles.group}>
               <h2 className={styles.h2}>Efeitos e som</h2>
               <label className={styles.switchRow}>
@@ -453,4 +556,22 @@ function SymbolPicker({
       <p className={styles.help}>Melhor: PNG ou SVG quadrado, com fundo transparente, de 128×128 px ou mais. Imagens que não forem quadradas são cortadas no meio.</p>
     </section>
   );
+}
+
+/** Amostra do padrão em CSS (o dado usa um desenho igual, feito em canvas). */
+function patternCss(kind: DicePattern, c1: string, c2: string) {
+  switch (kind) {
+    case "gradiente":
+      return `linear-gradient(135deg, ${c1}, ${c2})`;
+    case "metade":
+      return `linear-gradient(135deg, ${c1} 50%, ${c2} 50%)`;
+    case "manchas":
+      return `radial-gradient(circle at 25% 30%, ${c2} 0 14%, transparent 15%), radial-gradient(circle at 70% 65%, ${c2} 0 18%, transparent 19%), radial-gradient(circle at 80% 20%, ${c2} 0 8%, transparent 9%), ${c1}`;
+    case "listras":
+      return `repeating-linear-gradient(135deg, ${c1} 0 14px, ${c2} 14px 22px)`;
+    case "veios":
+      return `linear-gradient(100deg, transparent 40%, ${c2} 42%, transparent 46%), linear-gradient(70deg, transparent 62%, ${c2} 63%, transparent 66%), ${c1}`;
+    default:
+      return c1;
+  }
 }

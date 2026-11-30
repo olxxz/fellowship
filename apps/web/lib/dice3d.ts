@@ -52,15 +52,40 @@ export interface DicePrefs {
   som: boolean;
   /** 0 a 100. */
   volume: number;
+  /** Desenho em várias cores sobre o dado (gradiente, metades, manchas…), com a segunda cor. */
+  padrao: DicePattern;
+  cor2: string;
   /** Estilo próprio de um tipo de dado (o d20 dourado e o resto azul): o que estiver aqui vale só para ele. */
   porDado: Partial<Record<string, DieStyle>>;
+  /** Sets guardados (estilos com nome); um tipo de dado pode usar um set inteiro. */
+  sets: DiceSet[];
 }
 
+export type DicePattern = "liso" | "gradiente" | "metade" | "manchas" | "listras" | "veios";
+export const DICE_PATTERNS: Array<{ id: DicePattern; nome: string }> = [
+  { id: "liso", nome: "Uma cor" },
+  { id: "gradiente", nome: "Gradiente" },
+  { id: "metade", nome: "Duas metades" },
+  { id: "manchas", nome: "Manchas" },
+  { id: "listras", nome: "Listras" },
+  { id: "veios", nome: "Veios" },
+];
+
 export interface DieStyle {
+  /** Usa um set guardado inteiro (o resto deste objeto ajusta por cima). */
+  set?: string;
   cor?: string | null;
   numeros?: string | null;
   material?: DiceMaterial;
   textura?: string;
+  padrao?: DicePattern;
+  cor2?: string;
+}
+
+export interface DiceSet {
+  id: string;
+  nome: string;
+  estilo: Partial<DicePrefs>;
 }
 
 export const DEFAULT_DICE: DicePrefs = {
@@ -82,7 +107,10 @@ export const DEFAULT_DICE: DicePrefs = {
   criticos: true,
   som: false,
   volume: 60,
+  padrao: "liso",
+  cor2: "#d4a24c",
   porDado: {},
+  sets: [],
 };
 
 export const DICE_FONTS: Array<{ id: DiceFont; nome: string; estilo: string; family: () => string }> = [
@@ -200,15 +228,118 @@ export function loadDicePrefs(campaignId?: string): DicePrefs {
 export function prefsForDie(prefs: DicePrefs, die: string): DicePrefs {
   const own = prefs.porDado?.[die];
   if (!own) return prefs;
-  const set = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
-  return { ...prefs, ...set };
+  const { set: setId, ...rest } = own;
+  const fromSet = setId ? prefs.sets?.find((x) => x.id === setId)?.estilo : undefined;
+  const changes = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+  // Um set não traz sets nem estilos por dado (só a aparência).
+  const { sets: _s, porDado: _p, ...look } = (fromSet ?? {}) as Partial<DicePrefs>;
+  void _s;
+  void _p;
+  return { ...prefs, ...look, ...changes };
 }
 
-const COLOR_FIELDS = ["colordata", "label_color", "dice_color", "label_outline", "dice_texture", "dice_material", "edge_color", "dice_color_rand", "label_color_rand", "label_outline_rand", "dice_texture_rand", "dice_material_rand", "edge_color_rand"];
+// --- Padrões em várias cores -------------------------------------------------------------------------------------
+const patterns = new Map<string, Promise<HTMLImageElement>>();
+/** Desenho da face com as duas cores (vira a "textura" do dado, por baixo dos números). */
+export function patternImage(kind: DicePattern, c1: string, c2: string): Promise<HTMLImageElement> | null {
+  if (kind === "liso") return null;
+  const key = `${kind}|${c1}|${c2}`;
+  let p = patterns.get(key);
+  if (!p) {
+    const S = 256;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d")!;
+    g.fillStyle = c1;
+    g.fillRect(0, 0, S, S);
+    if (kind === "gradiente") {
+      const lg = g.createLinearGradient(0, 0, S, S);
+      lg.addColorStop(0, c1);
+      lg.addColorStop(1, c2);
+      g.fillStyle = lg;
+      g.fillRect(0, 0, S, S);
+    } else if (kind === "metade") {
+      g.fillStyle = c2;
+      g.beginPath();
+      g.moveTo(S, 0);
+      g.lineTo(S, S);
+      g.lineTo(0, S);
+      g.closePath();
+      g.fill();
+    } else if (kind === "manchas") {
+      g.fillStyle = c2;
+      // Sempre as mesmas manchas (o desenho não muda a cada rolagem).
+      let seed = 7;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 14; i++) {
+        g.globalAlpha = 0.55 + rnd() * 0.45;
+        g.beginPath();
+        g.arc(rnd() * S, rnd() * S, 12 + rnd() * 34, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    } else if (kind === "listras") {
+      g.fillStyle = c2;
+      for (let x = -S; x < S * 2; x += 48) {
+        g.beginPath();
+        g.moveTo(x, 0);
+        g.lineTo(x + 22, 0);
+        g.lineTo(x + 22 + S, S);
+        g.lineTo(x + S, S);
+        g.closePath();
+        g.fill();
+      }
+    } else if (kind === "veios") {
+      g.strokeStyle = c2;
+      g.lineCap = "round";
+      let seed = 11;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 9; i++) {
+        g.globalAlpha = 0.5 + rnd() * 0.5;
+        g.lineWidth = 2 + rnd() * 7;
+        g.beginPath();
+        g.moveTo(rnd() * S, 0);
+        g.bezierCurveTo(rnd() * S, S * 0.33, rnd() * S, S * 0.66, rnd() * S, S);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+    p = new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = c.toDataURL("image/png");
+    });
+    patterns.set(key, p);
+  }
+  return p;
+}
+
+const COLOR_FIELDS = [
+  "colordata",
+  "label_color",
+  "dice_color",
+  "label_outline",
+  "dice_texture",
+  "dice_material",
+  "edge_color",
+  "dice_color_rand",
+  "label_color_rand",
+  "label_outline_rand",
+  "dice_texture_rand",
+  "dice_material_rand",
+  "edge_color_rand",
+];
 
 /** Faz a biblioteca usar a cor e o material de um tipo de dado na hora de criar o material daquele dado. */
 function patchMaterials(f: NonNullable<DiceBoxLike["DiceFactory"]>) {
-  const any = f as unknown as Record<string, unknown> & { createMaterials?: (...a: unknown[]) => unknown; applyColorSet?: (c: unknown) => void; setMaterialInfo?: () => void; __colorsetFor?: (t: string) => unknown; __mpatched?: boolean };
+  const any = f as unknown as Record<string, unknown> & {
+    createMaterials?: (...a: unknown[]) => unknown;
+    applyColorSet?: (c: unknown) => void;
+    setMaterialInfo?: () => void;
+    __colorsetFor?: (t: string) => unknown;
+    __mpatched?: boolean;
+  };
   if (any.__mpatched || !any.createMaterials) return;
   const original = any.createMaterials.bind(f);
   any.createMaterials = (...args: unknown[]) => {
@@ -228,27 +359,11 @@ function patchMaterials(f: NonNullable<DiceBoxLike["DiceFactory"]>) {
 }
 
 /**
- * Rola uma notação da biblioteca ("1d20+2d6@17,3,4") com o estilo. Tipos de dado com estilo próprio (porDado) ganham a
- * sua cor, material e textura no mesmo lançamento. `append`: soma aos dados que já estão na mesa.
+ * Rola uma notação da biblioteca ("1d20+2d6@17,3,4") com o estilo (cada tipo de dado com o seu, se tiver). `append`:
+ * soma aos dados que já estão na mesa.
  */
 export async function rollStyled(b: DiceBoxLike, prefs: DicePrefs, color: string | undefined, notation: string, append = false, relabel: Relabel = {}): Promise<unknown> {
   const { before, after } = await prepareDice(b, prefs, color, relabel);
-  const f = b.DiceFactory as (NonNullable<DiceBoxLike["DiceFactory"]> & { __colorsetFor?: (t: string) => unknown }) | undefined;
-  const colors = (b as unknown as { DiceColors?: { makeColorSet: (c: Record<string, unknown>) => Promise<unknown> } }).DiceColors;
-  if (f && colors) {
-    patchMaterials(f);
-    const sets: Record<string, unknown> = {};
-    for (const [die, own] of Object.entries(prefs.porDado ?? {})) {
-      if (!own) continue;
-      const p = prefsForDie(prefs, die);
-      const background = p.cor ?? color ?? "#7a1e2b";
-      const foreground = p.numeros ?? readableOn(background);
-      const material = DICE_MATERIALS.find((m) => m.id === p.material)?.lib ?? "plastic";
-      const outline = outlineColor(p, background, foreground);
-      sets[die] = await colors.makeColorSet({ name: `s-${die}-${background}-${foreground}-${outline}-${material}-${p.textura}`, foreground, background, outline, texture: p.textura, material });
-    }
-    f.__colorsetFor = (t: string) => sets[t];
-  }
   before();
   const run = append ? b.add(notation) : b.roll(notation);
   after();
@@ -555,55 +670,79 @@ import type { Relabel } from "./diceNotation";
 export type { Relabel };
 
 export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?: string, relabel: Relabel = {}) {
-  const family = await loadDiceFont(prefs.fonte);
-  const font = prefs.numerais === "ascii" ? `${terminalFont.style.fontFamily}, monospace` : `${family}, sans-serif`;
-  if (prefs.numerais === "ascii") await loadDiceFont("terminal");
-  const background = prefs.cor ?? rollerColor ?? "#7a1e2b";
-  const foreground = prefs.numeros ?? readableOn(background);
-  const material = DICE_MATERIALS.find((m) => m.id === prefs.material)?.lib ?? "plastic";
-  if (prefs.material === "vidro" || prefs.material === "metal") await ensureEnvironment(b).catch((e: unknown) => console.warn("reflexo dos dados", e));
+  // Cada tipo de dado pode ter o seu estilo (de um set ou ajustado só para ele).
+  const per = Object.fromEntries(TYPES.map((t) => [t, prefsForDie(prefs, t)])) as Record<string, DicePrefs>;
+  const fonts: Record<string, string> = {};
+  for (const t of TYPES) {
+    const p = per[t]!;
+    fonts[t] = p.numerais === "ascii" ? `${terminalFont.style.fontFamily}, monospace` : `${await loadDiceFont(p.fonte)}, sans-serif`;
+    if (p.numerais === "ascii") await loadDiceFont("terminal");
+  }
+  const look = (p: DicePrefs) => {
+    const background = p.cor ?? rollerColor ?? "#7a1e2b";
+    const foreground = p.numeros ?? readableOn(background);
+    const material = DICE_MATERIALS.find((m) => m.id === p.material)?.lib ?? "plastic";
+    const outline = outlineColor(p, background, foreground);
+    return { background, foreground, material, outline, name: `s-${background}-${foreground}-${outline}-${material}-${p.textura}` };
+  };
+  const main = look(prefs);
+  if (TYPES.some((t) => per[t]!.material === "vidro" || per[t]!.material === "metal")) await ensureEnvironment(b).catch((e: unknown) => console.warn("reflexo dos dados", e));
   await b.updateConfig({
     sounds: prefs.som,
     volume: prefs.volume,
-    theme_customColorset: {
-      name: `s-${background}-${foreground}-${outlineColor(prefs, background, foreground)}-${material}-${prefs.textura}`,
-      foreground,
-      background,
-      outline: outlineColor(prefs, background, foreground),
-      texture: prefs.textura,
-      material,
-    },
+    theme_customColorset: { name: main.name, foreground: main.foreground, background: main.background, outline: main.outline, texture: prefs.textura, material: main.material },
   });
 
+  // Cor, material, textura e padrão por tipo de dado, aplicados na hora de criar o material de cada dado.
+  const f0 = b.DiceFactory as (NonNullable<DiceBoxLike["DiceFactory"]> & { __colorsetFor?: (t: string) => unknown }) | undefined;
+  const colors = (b as unknown as { DiceColors?: { makeColorSet: (c: Record<string, unknown>) => Promise<Record<string, unknown>> } }).DiceColors;
+  const sets: Record<string, unknown> = {};
+  if (f0 && colors) {
+    patchMaterials(f0);
+    for (const t of TYPES) {
+      const p = per[t]!;
+      const own = p !== prefs || p.padrao !== "liso";
+      if (!own) continue;
+      const l = look(p);
+      const cs = await colors.makeColorSet({ name: `${l.name}-${t}`, foreground: l.foreground, background: l.background, outline: l.outline, texture: p.textura, material: l.material });
+      const img = patternImage(p.padrao, l.background, p.cor2);
+      // Com padrão, o desenho entra no lugar da textura (objeto novo: o da biblioteca é compartilhado).
+      sets[t] = img ? { ...cs, texture: { name: `padrao-${p.padrao}`, composite: "source-over", texture: await img, material: l.material } } : cs;
+    }
+    f0.__colorsetFor = (t: string) => sets[t];
+  }
+
   // Imagens do maior número e do 1, montadas por tipo de dado antes da rolagem (o desenho das faces é síncrono).
-  const tint = prefs.imagemCor ? foreground : null;
   const images: Record<string, { max?: HTMLImageElement; min?: HTMLImageElement }> = {};
-  if (prefs.imagemMax || prefs.imagemMin)
-    await Promise.all(
-      TYPES.filter((t) => t !== "d4").map(async (t) => {
-        const adj = labelAdjust(prefs, t);
-        images[t] = {
-          max: prefs.imagemMax ? await faceImage(prefs.imagemMax, t, tint, adj).catch(() => undefined) : undefined,
-          min: prefs.imagemMin ? await faceImage(prefs.imagemMin, t, tint, adj).catch(() => undefined) : undefined,
-        };
-      }),
-    );
+  await Promise.all(
+    TYPES.filter((t) => t !== "d4").map(async (t) => {
+      const p = per[t]!;
+      if (!p.imagemMax && !p.imagemMin) return;
+      const tint = p.imagemCor ? look(p).foreground : null;
+      const adj = labelAdjust(p, t);
+      images[t] = {
+        max: p.imagemMax ? await faceImage(p.imagemMax, t, tint, adj).catch(() => undefined) : undefined,
+        min: p.imagemMin ? await faceImage(p.imagemMin, t, tint, adj).catch(() => undefined) : undefined,
+      };
+    }),
+  );
 
   const before = () => {
     const f = b.DiceFactory;
     if (!f) return;
     patchFactory(f);
-    f.__adjustFor = (die: string) => labelAdjust(prefs, die);
+    f.__adjustFor = (die: string) => labelAdjust(per[die] ?? prefs, die);
     for (const t of TYPES) {
+      const p = per[t]!;
       const die = f.get(t);
       if (!originals.has(t)) originals.set(t, [...die.labels]);
-      die.font = font;
+      die.font = fonts[t]!;
       const base = originals.get(t)!;
       if (die.shape === "d4") continue; // rótulos do d4 são outra estrutura: só a fonte muda
-      let labels = base.map((l) => (prefs.numerais === "ascii" && typeof l === "string" ? asciiNumber(l) : l));
+      let labels = base.map((l) => (p.numerais === "ascii" && typeof l === "string" ? asciiNumber(l) : l));
       // A biblioteca guarda a lista de rótulos duplicada (e usa a primeira cópia): troca pelo valor, em todas.
-      const max: unknown = images[t]?.max ?? prefs.simbolo;
-      const min: unknown = images[t]?.min ?? prefs.simboloMin;
+      const max: unknown = images[t]?.max ?? p.simbolo;
+      const min: unknown = images[t]?.min ?? p.simboloMin;
       const maxLabel = base[base.length - 1];
       const minLabel = base.find((l) => typeof l === "string" && l.trim() !== "");
       if (max || min) labels = labels.map((l, i) => (max && base[i] === maxLabel ? max : min && base[i] === minLabel ? min : l));
@@ -621,10 +760,12 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
   const after = () => {
     const f = b.DiceFactory;
     if (f) for (const t of TYPES) if (originals.has(t)) f.get(t).labels = [...originals.get(t)!];
-    if (prefs.material === "vidro") {
+    if (TYPES.some((t) => per[t]!.material === "vidro")) {
       // Os dados nascem nos primeiros quadros da animação: ajusta o vidro por um instante, até todos existirem.
       const glass = () => {
-        for (const d of b.diceList ?? [])
+        for (const d of b.diceList ?? []) {
+          const type = (d as { notation?: { type?: string } }).notation?.type ?? "";
+          if ((per[type] ?? prefs).material !== "vidro") continue;
           for (const m of d.material ?? []) {
             if (m.opacity === 0.7) continue;
             m.transparent = true;
@@ -632,6 +773,7 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
             m.envMapIntensity = 1.3;
             m.needsUpdate = true;
           }
+        }
       };
       glass();
       const t = setInterval(glass, 60);
@@ -650,3 +792,76 @@ export function critOf(dice: Array<{ sides: number; value: number; discarded?: b
 }
 
 export { diceNotation } from "./diceNotation";
+
+// --- Na sua tela -------------------------------------------------------------------------------------------------
+// Tamanho dos dados e quanto tempo ficam na mesa: só para quem está vendo (acessibilidade), não vai para os outros.
+
+export interface DiceView {
+  /** Tamanho dos dados, em % (50 a 200). */
+  tamanho: number;
+  /** Segundos que os dados ficam na mesa depois de parar (0 = até a próxima rolagem sumir com eles). */
+  permanencia: number;
+}
+export const DEFAULT_VIEW: DiceView = { tamanho: 100, permanencia: 4 };
+export const VIEW_KEY = "dados:tela";
+
+export function parseDiceView(raw: string | null): DiceView {
+  try {
+    return raw ? { ...DEFAULT_VIEW, ...(JSON.parse(raw) as Partial<DiceView>) } : DEFAULT_VIEW;
+  } catch {
+    return DEFAULT_VIEW;
+  }
+}
+export function loadDiceView(): DiceView {
+  try {
+    return parseDiceView(localStorage.getItem(`fellowship:${VIEW_KEY}`));
+  } catch {
+    return DEFAULT_VIEW;
+  }
+}
+
+/** Muda o tamanho dos próximos dados (a física é só a animação: o resultado já vem do servidor). */
+export function setDiceSize(b: DiceBoxLike, pct: number) {
+  const any = b as unknown as { baseScale: number; __base?: number };
+  any.__base ??= any.baseScale;
+  const target = (any.__base * Math.min(200, Math.max(50, pct))) / 100;
+  if (Math.abs(any.baseScale - target) < 0.01) return;
+  any.baseScale = target;
+  const f = b.DiceFactory as unknown as { baseScale: number; geometries: Record<string, unknown>; materials_cache: Record<string, unknown> } | undefined;
+  if (f) {
+    f.baseScale = target;
+    f.geometries = {};
+    f.materials_cache = {};
+  }
+}
+
+/** Trava os dados que já pararam: um dado novo bate neles sem virar a face que ficou para cima. */
+export function freezeDice(b: DiceBoxLike) {
+  for (const d of (b.diceList ?? []) as unknown as Array<{
+    body?: {
+      type: number;
+      velocity: { set: (x: number, y: number, z: number) => void };
+      angularVelocity: { set: (x: number, y: number, z: number) => void };
+      mass: number;
+      updateMassProperties?: () => void;
+    };
+  }>) {
+    const body = d.body;
+    if (!body || body.type === 2) continue;
+    body.velocity.set(0, 0, 0);
+    body.angularVelocity.set(0, 0, 0);
+    body.type = 2; // estático (cannon-es: Body.STATIC)
+    body.mass = 0;
+    body.updateMassProperties?.();
+  }
+}
+
+/** Posição na tela (px, dentro do palco) de cada dado na mesa, para mostrar quem rolou ao passar o mouse. */
+export function dieScreenPositions(b: DiceBoxLike, rect: { width: number; height: number }) {
+  const cam = (b as unknown as { camera?: unknown }).camera;
+  if (!cam) return [];
+  return ((b.diceList ?? []) as unknown as Array<{ position: { clone: () => { project: (c: unknown) => { x: number; y: number } } } }>).map((d) => {
+    const p = d.position.clone().project(cam);
+    return { x: ((p.x + 1) / 2) * rect.width, y: ((1 - p.y) / 2) * rect.height };
+  });
+}

@@ -79,16 +79,17 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
       setRolling(true);
       if (d20 !== undefined && r.check) {
         setRolling("teste");
-        dice.current?.show({ formula: "1d20", total: d20, modifier: 0, dice: [{ value: d20, sides: 20 }] }, a.cor);
-        await wait(2700);
+        // Espera o dado parar de verdade (com o tamanho e a física de cada tela, o tempo muda).
+        await (dice.current?.show({ formula: "1d20", total: d20, modifier: 0, dice: [{ value: d20, sides: 20 }] }, a.cor) ?? wait(2700));
+        await wait(300);
         setReveal({ text: `${statName(r.check.stat)}: ${r.check.total} · ${r.check.ok ? "passou" : "não passou"}`, tone: r.check.ok ? "ok" : "fail" });
         await wait(1700);
         setReveal(null);
       }
       if (damageDice.length) {
         setRolling("dano");
-        dice.current?.show({ formula: "", total: 0, modifier: 0, dice: damageDice }, "#a8322c");
-        await wait(2700);
+        await (dice.current?.show({ formula: "", total: 0, modifier: 0, dice: damageDice }, "#a8322c") ?? wait(2700));
+        await wait(300);
         setReveal({ text: `−${r.danos.reduce((t, d) => t + d.total, 0)} de vida`, tone: "fail" });
         await wait(1600);
         setReveal(null);
