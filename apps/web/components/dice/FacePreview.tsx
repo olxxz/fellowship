@@ -2,7 +2,7 @@
 
 import { readableOn } from "@fellowship/ui";
 import { useEffect, useMemo, useRef } from "react";
-import { asciiNumber, DICE_TEXTURES, type DicePrefs, type DieType, drawLabel, labelAdjust, loadDiceFont, outlineColor } from "@/lib/dice3d";
+import { asciiNumber, DICE_TEXTURES, type DicePrefs, type DieType, drawLabel, faceImage, labelAdjust, loadDiceFont, outlineColor } from "@/lib/dice3d";
 import { terminalFont } from "@/lib/fonts";
 import styles from "./Dice.module.sass";
 
@@ -67,9 +67,16 @@ export function FacePreview({ prefs, color, die = "todos" }: { prefs: DicePrefs;
       if (prefs.numerais === "ascii") await loadDiceFont("terminal");
       const file = DICE_TEXTURES.find((t) => t.id === prefs.textura)?.file;
       const tex = file ? await loadImage(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/dice/textures/${file}.webp`).catch(() => null) : null;
-      if (!alive) return;
       const bg = prefs.cor ?? color;
       const fg = prefs.numeros ?? readableOn(bg);
+      // Imagens do maior número e do 1 (montadas como no dado 3D).
+      const imgs = await Promise.all(
+        faces.map((f) => {
+          const src = f.kind === "max" ? prefs.imagemMax : f.kind === "min" ? prefs.imagemMin : null;
+          return src && f.die !== "d4" ? faceImage(src, f.die, prefs.imagemCor ? fg : null, labelAdjust(prefs, f.die)).catch(() => null) : Promise.resolve(null);
+        }),
+      );
+      if (!alive) return;
       const outline = outlineColor(prefs, bg, fg);
       faces.forEach((f, i) => {
         const c = refs.current[i];
@@ -88,6 +95,12 @@ export function FacePreview({ prefs, color, die = "todos" }: { prefs: DicePrefs;
           ctx.drawImage(tex, 0, 0, SIZE, SIZE);
           ctx.globalCompositeOperation = "source-over";
           ctx.globalAlpha = 1;
+        }
+        const img = imgs[i];
+        if (img) {
+          ctx.drawImage(img, 0, 0, SIZE, SIZE);
+          ctx.restore();
+          return;
         }
         let text: string = f.kind === "max" && prefs.simbolo ? prefs.simbolo : f.kind === "min" && prefs.simboloMin ? prefs.simboloMin : f.label;
         if (prefs.numerais === "ascii") text = asciiNumber(text);

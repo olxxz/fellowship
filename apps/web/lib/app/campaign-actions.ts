@@ -282,3 +282,11 @@ export async function reimportAdventureAction(spaceId: string, campaignId: strin
   revalidatePath(`/c/${spaceId}/k/${campaignId}`, "layout");
   return { count: r.data as number };
 }
+
+/** Dado principal da campanha (crítico, rolagem rápida, iniciativa). */
+export async function setCampaignDieAction(spaceId: string, campaignId: string, die: number): Promise<Result> {
+  const { supabase } = await requireAccount();
+  const { error } = await supabase.rpc("set_campaign_die", { p_campaign: campaignId, p_die: die });
+  revalidatePath(`/c/${spaceId}`, "layout");
+  return error ? { error: message(error, "Não foi possível mudar o dado.") } : {};
+}

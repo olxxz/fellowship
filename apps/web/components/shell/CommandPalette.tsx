@@ -158,6 +158,7 @@ export function CommandPalette() {
       });
       list.push({ id: "leave", label: `Sair da voz (${voice.current.name})`, icon: "leave", group: "Voz", run: () => (setOpen(false), voice.leave()) });
     }
+    list.push({ id: "help-dice", label: "Fórmulas de dados", hint: "kh, kl, contas, onde usar", icon: "dice", group: "Ajuda", run: () => go("/ajuda/dados") });
     list.push({ id: "help", label: "Atalhos de teclado", hint: `${modLabel()} /`, icon: "menu", group: "Ajuda", run: () => (setOpen(false), setHelp(true)) });
     if (!q || rollMatch) return list;
     if (num && list.some((it) => it.group === "Do Cenário")) return list.filter((it) => it.group === "Do Cenário");

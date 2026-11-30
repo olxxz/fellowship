@@ -8,6 +8,7 @@ import {
   DICE_FONTS,
   diceFont,
   DIE_TYPES,
+  prepareFaceUpload,
   type DieType,
   DICE_MATERIALS,
   DICE_PRESETS,
@@ -62,6 +63,9 @@ export function DiceStudio() {
       <div className={styles.studioPreview}>
         <DicePreview prefs={prefs} color={SAMPLE} big tests />
         <FacePreview prefs={prefs} color={SAMPLE} die={tab === "numeros" ? die : "todos"} />
+        <p className={styles.help}>
+          Como escrever fórmulas (kh, kl, contas)? <a href="/ajuda/dados">Veja a ajuda das fórmulas</a>.
+        </p>
         <p className={styles.help}>Em cima, os dados rolando como na Mesa. Embaixo, as faces de perto: a cruz marca o centro, para conferir se o número está no meio.</p>
       </div>
 
@@ -255,8 +259,32 @@ export function DiceStudio() {
 
         {tab === "extras" && (
           <>
-            <SymbolPicker title="No maior número" help="O 20 do d20 e o maior de cada dado: o símbolo bom." value={prefs.simbolo} none="20" onChange={(simbolo) => set({ simbolo })} />
-            <SymbolPicker title="No 1" help="O 1 de cada dado: o símbolo ruim." value={prefs.simboloMin} none="1" onChange={(simboloMin) => set({ simboloMin })} />
+            <SymbolPicker
+              title="No maior número"
+              help="O maior de cada dado (o 20 do d20, o 6 do d6, o 12 do d12): o símbolo bom."
+              value={prefs.simbolo}
+              none="20"
+              image={prefs.imagemMax}
+              onChange={(simbolo) => set({ simbolo })}
+              onImage={(imagemMax) => set({ imagemMax })}
+            />
+            <SymbolPicker
+              title="No 1"
+              help="O 1 de cada dado: o símbolo ruim."
+              value={prefs.simboloMin}
+              none="1"
+              image={prefs.imagemMin}
+              onChange={(simboloMin) => set({ simboloMin })}
+              onImage={(imagemMin) => set({ imagemMin })}
+            />
+            {(prefs.imagemMax || prefs.imagemMin) && (
+              <label className={styles.switchRow}>
+                <input type="checkbox" role="switch" checked={prefs.imagemCor} onChange={(e) => set({ imagemCor: e.target.checked })} />
+                <span>
+                  Pintar as imagens na cor dos números <span className={styles.help}>Vira uma silhueta, como os símbolos. Desligado, a imagem fica com as cores dela.</span>
+                </span>
+              </label>
+            )}
             <p className={styles.help}>Emoji também vale: ele vira uma silhueta na cor dos números, para destacar no dado.</p>
             <section className={styles.group}>
               <h2 className={styles.h2}>Efeitos e som</h2>
@@ -308,7 +336,23 @@ function swatch(c: string) {
   return { background: c, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${readableOn(c)} 45%, transparent)` };
 }
 
-function SymbolPicker({ title, help, value, none, onChange }: { title: string; help: string; value: string; none: string; onChange: (v: string) => void }) {
+function SymbolPicker({
+  title,
+  help,
+  value,
+  none,
+  image,
+  onChange,
+  onImage,
+}: {
+  title: string;
+  help: string;
+  value: string;
+  none: string;
+  image: string | null;
+  onChange: (v: string) => void;
+  onImage: (v: string | null) => void;
+}) {
   const custom = value && !DICE_SYMBOLS.includes(value);
   return (
     <section className={styles.group}>
@@ -328,6 +372,31 @@ function SymbolPicker({ title, help, value, none, onChange }: { title: string; h
           onChange={(e) => onChange([...e.target.value].slice(-2).join(""))}
         />
       </div>
+      <div className={styles.imageRow}>
+        {image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.imageThumb} src={image} alt="" />
+        )}
+        <label className={styles.chip}>
+          <input
+            type="file"
+            accept="image/png,image/webp,image/svg+xml,image/jpeg,image/gif"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) onImage(await prepareFaceUpload(file));
+            }}
+          />
+          {image ? "Trocar imagem" : "Enviar imagem ou ícone"}
+        </label>
+        {image && (
+          <button type="button" className={styles.chip} onClick={() => onImage(null)}>
+            Tirar imagem
+          </button>
+        )}
+      </div>
+      <p className={styles.help}>Melhor: PNG ou SVG quadrado, com fundo transparente, de 128×128 px ou mais. Imagens que não forem quadradas são cortadas no meio.</p>
     </section>
   );
 }

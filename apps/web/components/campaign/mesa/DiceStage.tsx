@@ -60,7 +60,8 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
           // Já tem dado na mesa: soma este (não apaga os outros). Sem nada: rola do zero.
           const run = onTable.current ? b.add(notation) : b.roll(notation);
           after();
-          const crit = prefs.criticos ? critOf(roll.dice) : null;
+          // O crítico vem do servidor (segue o dado principal da campanha); sem ele, olha o d20.
+          const crit = !prefs.criticos ? null : roll.critical ? (roll.critical.kind === "success" ? "sucesso" : "falha") : critOf(roll.dice);
           if (crit) void run.then(() => setCrit((c) => ({ kind: crit, id: c.id + 1 })));
           onTable.current = true;
           void run.then(() => {

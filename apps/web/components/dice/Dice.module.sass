@@ -536,3 +536,19 @@
   padding: 0
   &::placeholder
     opacity: .35
+
+.imageRow
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 6px
+  label.chip
+    cursor: pointer
+
+.imageThumb
+  width: 40px
+  height: 40px
+  border-radius: 8px
+  object-fit: contain
+  background: repeating-conic-gradient(var(--bg-raised) 0 25%, var(--bg-rail) 0 50%) 0 0 / 10px 10px
+  border: 1px solid var(--border)

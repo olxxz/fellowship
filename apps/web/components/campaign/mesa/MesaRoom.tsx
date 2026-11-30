@@ -766,7 +766,7 @@ export function MesaRoom(props: {
               combatants={combat.combatants}
               isMaster={isMaster}
               myCharacterIds={new Set(myCharacters.map((c) => c.id))}
-              rollFor={(c) => rollTotal("1d20", `Iniciativa: ${c.label}`, c.character_id && (isMaster || myCharacters.some((m) => m.id === c.character_id)) ? c.character_id : null, isMaster && c.hidden)}
+              rollFor={(c) => rollTotal(`1d${campaign.default_die ?? 20}`, `Iniciativa: ${c.label}`, c.character_id && (isMaster || myCharacters.some((m) => m.id === c.character_id)) ? c.character_id : null, isMaster && c.hidden)}
               onChange={() => void combat.reload()}
               tokens={map.data.tokens}
               characters={characters}
@@ -855,6 +855,7 @@ export function MesaRoom(props: {
       )}
       <MarkerModal open={markerModal} isMaster={isMaster} onClose={() => setMarkerModal(false)} onSave={(k, n) => (setMarkerModal(false), void addMarker(k, n))} />
       <QuickRollModal
+        die={campaign.default_die}
         state={quickRoll}
         onClose={() => setQuickRoll(null)}
         onRoll={(f, hidden) => {
@@ -927,8 +928,8 @@ function MarkerModal({ open, isMaster, onClose, onSave }: { open: boolean; isMas
 }
 
 /** Rolagem rápida (Ctrl/⌘ D) ou oculta (Ctrl/⌘ Shift D): escreve a fórmula e Enter. Lembra a última. */
-function QuickRollModal({ state, onClose, onRoll }: { state: { hidden: boolean; character?: { id: string; name: string } } | null; onClose: () => void; onRoll: (formula: string, hidden: boolean) => void }) {
-  const [formula, setFormula] = useState("1d20");
+function QuickRollModal({ state, onClose, onRoll, die = 20 }: { state: { hidden: boolean; character?: { id: string; name: string } } | null; onClose: () => void; onRoll: (formula: string, hidden: boolean) => void; die?: number }) {
+  const [formula, setFormula] = useState(`1d${die}`);
   const [error, setError] = useState<string | null>(null);
   return (
     <Modal open={!!state} onOpenChange={(o) => !o && onClose()} title={state?.character ? `Rolar com ${state.character.name}` : state?.hidden ? "Rolagem oculta" : "Rolagem rápida"} description={state?.hidden ? "Só você (mestre) vê o resultado." : "Todos veem os dados caírem na mesa."}>
@@ -947,6 +948,9 @@ function QuickRollModal({ state, onClose, onRoll }: { state: { hidden: boolean; 
       >
         <input className={styles.sceneInput} autoFocus value={formula} onChange={(e) => setFormula(e.target.value)} aria-label="Fórmula" placeholder="1d20+5" onFocus={(e) => e.currentTarget.select()} />
         {error && <p className={styles.voiceError}>{error}</p>}
+        <a href="/ajuda/dados" target="_blank" rel="noreferrer" className={styles.helpLink}>
+          Como escrever fórmulas
+        </a>
         <Button type="submit" variant="mesa" icon="dice">
           Rolar
         </Button>

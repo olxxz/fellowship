@@ -55,9 +55,16 @@ export async function POST(request: Request) {
     character = { id: c.id, name: c.name, color: c.color, portrait_url: c.portrait_url };
   }
 
+  // Dado principal da campanha (o crítico segue ele); fora de campanha, d20.
+  let critSides = 20;
+  if (channel.campaign_id) {
+    const { data: camp } = await supabase.from("campaigns").select("default_die").eq("id", channel.campaign_id).maybeSingle<{ default_die: number }>();
+    critSides = camp?.default_die ?? 20;
+  }
+
   let result;
   try {
-    result = roll(body.formula, (sides) => randomInt(1, sides + 1));
+    result = roll(body.formula, (sides) => randomInt(1, sides + 1), { critSides });
   } catch (e) {
     return Response.json({ error: e instanceof DiceError ? e.message : "Fórmula inválida." }, { status: 400 });
   }

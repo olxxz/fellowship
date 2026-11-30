@@ -549,3 +549,24 @@
     background: color-mix(in srgb, var(--accent) 18%, transparent)
   &:focus-visible
     @include focus-ring
+
+.diceChoice
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+  margin-top: 4px
+
+.diceOption
+  font: inherit
+  font-size: 13px
+  font-weight: 600
+  min-width: 48px
+  padding: 6px 10px
+  border-radius: var(--radius-md)
+  border: 1px solid var(--border)
+  background: var(--bg-raised)
+  color: var(--text)
+  cursor: pointer
+  &[aria-checked="true"]
+    border-color: var(--accent)
+    color: var(--accent-text)

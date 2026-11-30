@@ -68,3 +68,18 @@ describe("aventura levada para a campanha", () => {
     expect(r.ids.sort()).toEqual([campaign, other].sort());
   });
 });
+
+describe("dado principal da campanha", () => {
+  it("nasce d20; só o mestre muda; só dados válidos", async () => {
+    const db = await createTestDb();
+    const ana = await createUser(db, "Ana");
+    const bruno = await createUser(db, "Bruno");
+    const space = await as(db, ana, async () => (await one<{ id: string }>(db, "select public.create_space('Vel') as id")).id);
+    const camp = await as(db, ana, async () => (await one<{ id: string }>(db, "select public.create_campaign($1, 'Seis') as id", [space])).id);
+    expect(await one(db, "select default_die from public.campaigns where id = $1", [camp])).toEqual({ default_die: 20 });
+    await as(db, ana, () => db.query("select public.set_campaign_die($1, 6)", [camp]));
+    expect(await one(db, "select default_die from public.campaigns where id = $1", [camp])).toEqual({ default_die: 6 });
+    await expect(as(db, ana, () => db.query("select public.set_campaign_die($1, 7)", [camp]))).rejects.toThrow(/inválido/);
+    await expect(as(db, bruno, () => db.query("select public.set_campaign_die($1, 12)", [camp]))).rejects.toThrow(/Só o mestre/);
+  });
+});

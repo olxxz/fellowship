@@ -7,7 +7,7 @@ import { SheetTemplateSettings } from "./SheetTemplateSettings";
 import { useState, useTransition } from "react";
 import { ImageUploadField } from "@/components/account/ImageUploadField";
 import settings from "@/components/account/Settings.module.sass";
-import { deleteCampaignAction, updateCampaignAction } from "@/lib/app/campaign-actions";
+import { deleteCampaignAction, setCampaignDieAction, updateCampaignAction } from "@/lib/app/campaign-actions";
 import styles from "./Campaign.module.sass";
 
 /** Ajustes da campanha (só o mestre): nome, descrição, cor, banner, aberta ou fechada, ficha da campanha, apagar. */
@@ -17,6 +17,7 @@ export function CampaignSettings({ spaceId, campaign, model, myTemplates }: { sp
   const [color, setColor] = useState(campaign.color);
   const [banner, setBanner] = useState(campaign.banner_url ?? "");
   const [open, setOpen] = useState(campaign.open_to_join);
+  const [die, setDie] = useState(campaign.default_die ?? 20);
   const [typed, setTyped] = useState("");
   const [pending, start] = useTransition();
 
@@ -29,6 +30,10 @@ export function CampaignSettings({ spaceId, campaign, model, myTemplates }: { sp
             e.preventDefault();
             start(async () => {
               const r = await updateCampaignAction(spaceId, campaign.id, { name, description, color, system: campaign.system, open, bannerUrl: banner });
+              if (!r.error && die !== (campaign.default_die ?? 20)) {
+                const d = await setCampaignDieAction(spaceId, campaign.id, die);
+                if (d.error) return void toast.error(d.error);
+              }
               if (r.error) toast.error(r.error);
               else toast.success("Campanha salva");
             });
@@ -54,6 +59,17 @@ export function CampaignSettings({ spaceId, campaign, model, myTemplates }: { sp
             preview={(url) => <div className={settings.bannerPreview} style={{ ["--player-color" as string]: color, ...(url ? { backgroundImage: `url("${url}")` } : {}) }} />}
           />
           <ColorPicker label="Cor" value={color} onChange={setColor} />
+          <div className={settings.field}>
+            <span className={settings.label}>Dado principal</span>
+            <span className={settings.help}>O dado dos testes desta mesa. O maior número dele sozinho é crítico e o 1 é falha; a rolagem rápida e a iniciativa começam com ele.</span>
+            <span className={settings.diceChoice} role="radiogroup" aria-label="Dado principal">
+              {[4, 6, 8, 10, 12, 20, 100].map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={die === d} className={settings.diceOption} onClick={() => setDie(d)}>
+                  d{d}
+                </button>
+              ))}
+            </span>
+          </div>
           <label className={settings.switchRow}>
             <input type="checkbox" role="switch" checked={open} onChange={(e) => setOpen(e.target.checked)} />
             <span className={settings.field}>

@@ -42,3 +42,12 @@ describe("roll", () => {
     }
   });
 });
+
+describe("dado principal da campanha", () => {
+  it("o crítico segue o dado escolhido (d6 sozinho: 6 é crítico)", () => {
+    expect(roll("1d6+2", () => 6, { critSides: 6 }).critical).toEqual({ kind: "success", label: "6 natural" });
+    expect(roll("1d6", () => 1, { critSides: 6 }).critical).toEqual({ kind: "failure", label: "1 natural" });
+    expect(roll("1d20", () => 20, { critSides: 6 }).critical).toBeUndefined();
+    expect(roll("1d20", () => 20).critical?.label).toBe("20 natural");
+  });
+});

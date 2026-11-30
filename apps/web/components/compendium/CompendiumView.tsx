@@ -508,7 +508,14 @@ function EntryEditor({
           <div className={styles.fieldsGrid}>
             {fields.map((f) => (
               <label key={f.key} className={styles.field}>
-                <span>{f.label}</span>
+                <span>
+                  {f.label}
+                  {f.type === "formula" && (
+                    <a href="/ajuda/dados" target="_blank" rel="noreferrer" className={styles.formulaHelp}>
+                      fórmulas
+                    </a>
+                  )}
+                </span>
                 <input
                   className={styles.input}
                   value={String(data[f.key] ?? "")}

@@ -32,7 +32,8 @@ type Random = (sides: number) => number;
 const defaultRandom: Random = (sides) => 1 + Math.floor(Math.random() * sides);
 
 /** Rola a fórmula. `random(sides)` deve devolver um inteiro de 1 a sides (no servidor, crypto.randomInt). */
-export function roll(input: string, random: Random = defaultRandom): RollResult {
+/** `critSides`: o dado principal da campanha (20 = d20); com um dado desse sozinho, o maior é crítico e o 1, falha. */
+export function roll(input: string, random: Random = defaultRandom, { critSides = 20 }: { critSides?: number } = {}): RollResult {
   const source = input.toLowerCase().replace(/\s+/g, " ").trim();
   if (!source) throw new DiceError("Escreva uma fórmula, como 1d20+5.");
   if (source.length > MAX_LENGTH) throw new DiceError("Fórmula longa demais.");
@@ -43,7 +44,7 @@ export function roll(input: string, random: Random = defaultRandom): RollResult 
   let pos = 0;
   const dice: RolledDie[] = [];
   let totalDiceGroups = 0;
-  let d20Kept: number[] | null = null;
+  let mainKept: number[] | null = null;
   let diceCount = 0;
 
   const peek = () => s[pos];
@@ -106,7 +107,7 @@ export function roll(input: string, random: Random = defaultRandom): RollResult 
         if (!discarded) sum += value;
       });
       totalDiceGroups++;
-      if (sides === 20) d20Kept = values.filter((_, i) => !dropped.has(i));
+      if (sides === critSides) mainKept = values.filter((_, i) => !dropped.has(i));
       return { value: sum, text: s.slice(start, pos) };
     }
     if (count === null) throw new DiceError(pos < s.length ? `Não entendi "${s[pos]}".` : "A fórmula terminou no meio.");
@@ -146,9 +147,9 @@ export function roll(input: string, random: Random = defaultRandom): RollResult 
 
   const keptSum = dice.filter((d) => !d.discarded).reduce((a, d) => a + d.value, 0);
   let critical: RollResult["critical"];
-  const kept = d20Kept as number[] | null;
+  const kept = mainKept as number[] | null;
   if (totalDiceGroups === 1 && kept && kept.length === 1) {
-    if (kept[0] === 20) critical = { kind: "success", label: "20 natural" };
+    if (kept[0] === critSides) critical = { kind: "success", label: `${critSides} natural` };
     if (kept[0] === 1) critical = { kind: "failure", label: "1 natural" };
   }
   return { formula: result.text, total: result.value, dice, modifier: result.value - keptSum, ...(critical ? { critical } : {}) };

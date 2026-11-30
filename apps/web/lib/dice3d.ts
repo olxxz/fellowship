@@ -42,6 +42,11 @@ export interface DicePrefs {
   simbolo: string;
   /** Símbolo no lugar do 1. */
   simboloMin: string;
+  /** Imagem (data URL, quadrada, até 128 px) no lugar do maior número e do 1; tem preferência sobre o símbolo. */
+  imagemMax: string | null;
+  imagemMin: string | null;
+  /** Pinta as imagens na cor dos números (silhueta) em vez das cores originais. */
+  imagemCor: boolean;
   /** Brilho no 20 natural e rachadura no 1 natural. */
   criticos: boolean;
   som: boolean;
@@ -62,6 +67,9 @@ export const DEFAULT_DICE: DicePrefs = {
   textura: "none",
   simbolo: "",
   simboloMin: "",
+  imagemMax: null,
+  imagemMin: null,
+  imagemCor: false,
   criticos: true,
   som: false,
   volume: 60,
@@ -402,6 +410,65 @@ export async function loadDiceFont(id: DiceFont) {
   return family;
 }
 
+// --- Imagens nas faces ---------------------------------------------------------------------------------------------
+// A biblioteca aceita uma imagem no lugar do rótulo e a estica na face inteira. Montamos antes uma imagem do tamanho
+// da face com o ícone no meio (do tamanho de um número) e, se pedido, pintado na cor dos números.
+const FACE_IMG = 256;
+const ICON_AT: Record<string, { size: number; y: number }> = {
+  d4: { size: 0.22, y: 0.32 },
+  d6: { size: 0.5, y: 0.5 },
+  d8: { size: 0.34, y: 0.58 },
+  d10: { size: 0.32, y: 0.6 },
+  d12: { size: 0.4, y: 0.54 },
+  d20: { size: 0.34, y: 0.58 },
+  d100: { size: 0.32, y: 0.6 },
+};
+const faceImages = new Map<string, Promise<HTMLImageElement>>();
+const loadImg = (src: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = reject;
+    i.src = src;
+  });
+
+/** Imagem pronta para uma face (ícone centralizado, pintado ou não). Fica em cache. */
+export function faceImage(src: string, die: string, tint: string | null, adj: DiceAdjust = NO_ADJUST): Promise<HTMLImageElement> {
+  const key = `${die}|${tint}|${adj.x},${adj.y},${adj.escala}|${src.slice(-40)}|${src.length}`;
+  let p = faceImages.get(key);
+  if (!p) {
+    p = loadImg(src).then((icon) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = FACE_IMG;
+      const ctx = c.getContext("2d")!;
+      const at = ICON_AT[die] ?? ICON_AT.d6!;
+      const size = FACE_IMG * at.size * adj.escala;
+      const x = FACE_IMG / 2 - size / 2 + (adj.x / 100) * FACE_IMG;
+      const y = FACE_IMG * at.y - size / 2 + (adj.y / 100) * FACE_IMG;
+      ctx.drawImage(icon, x, y, size, size);
+      if (tint) {
+        ctx.globalCompositeOperation = "source-in";
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, FACE_IMG, FACE_IMG);
+      }
+      return loadImg(c.toDataURL("image/png"));
+    });
+    faceImages.set(key, p);
+  }
+  return p;
+}
+
+/** Reduz uma imagem enviada para um quadrado de até 128 px (cabe nas preferências e fica nítida na face). */
+export async function prepareFaceUpload(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  c.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 128, 128);
+  bitmap.close();
+  return c.toDataURL("image/png");
+}
+
 const TYPES = ["d4", "d6", "d8", "d10", "d12", "d20", "d100"];
 const originals = new Map<string, unknown[]>();
 
@@ -431,6 +498,20 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
     },
   });
 
+  // Imagens do maior número e do 1, montadas por tipo de dado antes da rolagem (o desenho das faces é síncrono).
+  const tint = prefs.imagemCor ? foreground : null;
+  const images: Record<string, { max?: HTMLImageElement; min?: HTMLImageElement }> = {};
+  if (prefs.imagemMax || prefs.imagemMin)
+    await Promise.all(
+      TYPES.filter((t) => t !== "d4").map(async (t) => {
+        const adj = labelAdjust(prefs, t);
+        images[t] = {
+          max: prefs.imagemMax ? await faceImage(prefs.imagemMax, t, tint, adj).catch(() => undefined) : undefined,
+          min: prefs.imagemMin ? await faceImage(prefs.imagemMin, t, tint, adj).catch(() => undefined) : undefined,
+        };
+      }),
+    );
+
   const before = () => {
     const f = b.DiceFactory;
     if (!f) return;
@@ -443,11 +524,12 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
       const base = originals.get(t)!;
       if (die.shape === "d4") continue; // rótulos do d4 são outra estrutura: só a fonte muda
       let labels = base.map((l) => (prefs.numerais === "ascii" && typeof l === "string" ? asciiNumber(l) : l));
-      if (prefs.simbolo) labels = [...labels.slice(0, -1), prefs.simbolo];
-      if (prefs.simboloMin) {
-        const first = labels.findIndex((l) => typeof l === "string" && l.trim() !== "");
-        if (first >= 0) labels = labels.map((l, i) => (i === first ? prefs.simboloMin : l));
-      }
+      // A biblioteca guarda a lista de rótulos duplicada (e usa a primeira cópia): troca pelo valor, em todas.
+      const max: unknown = images[t]?.max ?? prefs.simbolo;
+      const min: unknown = images[t]?.min ?? prefs.simboloMin;
+      const maxLabel = base[base.length - 1];
+      const minLabel = base.find((l) => typeof l === "string" && l.trim() !== "");
+      if (max || min) labels = labels.map((l, i) => (max && base[i] === maxLabel ? max : min && base[i] === minLabel ? min : l));
       die.labels = labels;
     }
     f.materials_cache = {};

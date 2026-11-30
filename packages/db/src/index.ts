@@ -143,6 +143,8 @@ export interface Campaign {
   next_session_at: string | null;
   /** Aventura de onde a campanha veio (o roteiro do mestre é lido dela). */
   adventure_id: string | null;
+  /** Dado principal (4, 6, 8, 10, 12, 20 ou 100): crítico, rolagem rápida e iniciativa. */
+  default_die: number;
   /** Quando o mestre chamou o grupo ("a sessão está começando"); vale por 3 horas ou até abrir a sessão. */
   calling_at: string | null;
 }
