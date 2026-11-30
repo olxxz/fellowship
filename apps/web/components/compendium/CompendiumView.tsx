@@ -1,0 +1,459 @@
+"use client";
+
+import type { CompendiumEntry, CompendiumKind, Pack } from "@fellowship/db";
+import { Button, ColorPicker, Icon, IconButton, Modal, Sheet, cx, toast, type IconName } from "@fellowship/ui";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { invalidateAssetIndex } from "@/lib/useAssetIndex";
+import { KIND_FIELDS, KINDS, kindInfo } from "@/lib/compendium";
+import { getBrowserClient } from "@/lib/supabase/client";
+import { prepareObjectImage, uploadPublic } from "@/lib/upload";
+import { EffectsEditor, EffectsList, type Effect } from "./effects";
+import { ImageSearch } from "./ImageSearch";
+import styles from "./Compendium.module.sass";
+
+type Container = { spaceId: string; packId?: undefined } | { packId: string; spaceId?: undefined };
+
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+
+/**
+ * Compêndio (de um Cenário ou de um pacote): lista com o nº de cada coisa, filtros por tipo, busca por nome,
+ * nº ou etiqueta, detalhe ao clicar e editor para quem cuida. No Cenário, as entradas escondidas só aparecem
+ * para quem cuida do compêndio (e os mestres); "Revelar" mostra aos jogadores.
+ */
+export function CompendiumView({
+  container,
+  entries,
+  canEdit,
+  uploadFolder,
+  uploadBucket = "cenarios",
+  packs = [],
+  title,
+}: {
+  container: Container;
+  entries: CompendiumEntry[];
+  canEdit: boolean;
+  uploadFolder: string;
+  /** Balde das imagens: "cenarios" (Cenário) ou "perfis" (pacote da conta). */
+  uploadBucket?: "cenarios" | "perfis";
+  /** No Cenário: pacotes que dá para importar. */
+  packs?: Pack[];
+  title: string;
+}) {
+  const router = useRouter();
+  const search = useSearchParams();
+  const [kind, setKind] = useState<CompendiumKind | "todos">("todos");
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<CompendiumEntry | "nova" | null>(null);
+  const [importing, setImporting] = useState(false);
+  const initialNumber = Number(search.get("n")) || null;
+  const [openId, setOpenId] = useState<string | null>(() => entries.find((e) => e.number === initialNumber)?.id ?? null);
+  const open = entries.find((e) => e.id === openId) ?? null;
+
+  const counts = useMemo(() => Object.fromEntries(KINDS.map((k) => [k.id, entries.filter((e) => e.kind === k.id).length])), [entries]);
+  const visible = useMemo(() => {
+    const q = norm(query.trim().replace(/^[&#]/, ""));
+    return entries
+      .filter((e) => kind === "todos" || e.kind === kind)
+      .filter((e) => !q || String(e.number) === q || norm(e.name).includes(q) || e.tags.some((t) => norm(t).includes(q)) || norm(e.summary).includes(q))
+      .sort((a, b) => a.number - b.number);
+  }, [entries, kind, query]);
+
+  const refresh = () => {
+    if (container.spaceId) invalidateAssetIndex(container.spaceId);
+    router.refresh();
+  };
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.inner}>
+        <header className={styles.head}>
+          <div>
+            <h2 className={styles.title}>{title}</h2>
+            <p className={styles.help}>
+              Cada coisa tem um nº único{container.spaceId ? " no Cenário (personagens também)" : ""}. No chat, escreva <kbd>&amp;</kbd> e o nº ou o nome para mencionar.
+            </p>
+          </div>
+          {canEdit && (
+            <div className={styles.headActions}>
+              {container.spaceId && packs.length > 0 && (
+                <Button icon="box" onClick={() => setImporting(true)}>
+                  Importar de um pacote
+                </Button>
+              )}
+              <Button variant="primary" icon="plus" onClick={() => setEditing("nova")}>
+                Nova entrada
+              </Button>
+            </div>
+          )}
+        </header>
+
+        <div className={styles.filters}>
+          <input className={styles.search} value={query} placeholder="Buscar por nome, nº ou etiqueta" aria-label="Buscar no compêndio" onChange={(e) => setQuery(e.target.value)} />
+          <div className={styles.kinds} role="radiogroup" aria-label="Tipo">
+            <button type="button" role="radio" aria-checked={kind === "todos"} onClick={() => setKind("todos")}>
+              Tudo <span>{entries.length}</span>
+            </button>
+            {KINDS.filter((k) => counts[k.id]).map((k) => (
+              <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} onClick={() => setKind(k.id)}>
+                <Icon name={k.icon} size={14} /> {k.plural} <span>{counts[k.id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {visible.length === 0 ? (
+          <p className={styles.empty}>{entries.length ? "Nada encontrado." : canEdit ? "Vazio por enquanto. Crie a primeira entrada ou importe de um pacote." : "O mestre ainda não revelou nada."}</p>
+        ) : (
+          <ul className={styles.grid}>
+            {visible.map((e) => (
+              <li key={e.id}>
+                <button type="button" className={styles.card} style={{ ["--entry" as string]: e.color }} onClick={() => setOpenId(e.id)}>
+                  <EntryThumb entry={e} />
+                  <span className={styles.cardBody}>
+                    <span className={styles.cardTop}>
+                      <span className={styles.number}>nº{e.number}</span>
+                      <span className={styles.kind}>{kindInfo(e.kind).label}</span>
+                      {container.spaceId && !e.revealed && <span className={styles.hidden}>escondida</span>}
+                    </span>
+                    <span className={styles.cardName}>{e.name}</span>
+                    {e.summary && <span className={styles.cardSummary}>{e.summary}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)} title={open ? `nº${open.number} · ${open.name}` : ""} description={open ? kindInfo(open.kind).label : undefined} resizeKey="compendio">
+        {open && (
+          <EntryDetail
+            entry={open}
+            canEdit={canEdit}
+            inSpace={!!container.spaceId}
+            onEdit={() => setEditing(open)}
+            onChanged={refresh}
+            onDeleted={() => {
+              setOpenId(null);
+              refresh();
+            }}
+          />
+        )}
+      </Sheet>
+
+      {editing && (
+        <EntryEditor
+          container={container}
+          entry={editing === "nova" ? null : editing}
+          defaultKind={kind === "todos" ? "item" : kind}
+          uploadFolder={uploadFolder}
+          uploadBucket={uploadBucket}
+          onClose={() => setEditing(null)}
+          onSaved={(id) => {
+            setEditing(null);
+            setOpenId(id);
+            refresh();
+          }}
+        />
+      )}
+      {importing && container.spaceId && <ImportDialog spaceId={container.spaceId} packs={packs} onClose={() => setImporting(false)} onDone={refresh} />}
+    </main>
+  );
+}
+
+export function EntryThumb({ entry, size = "md" }: { entry: Pick<CompendiumEntry, "image_url" | "icon" | "color" | "kind" | "name">; size?: "md" | "lg" }) {
+  return entry.image_url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={cx(styles.thumb, size === "lg" && styles.thumbLg)} src={entry.image_url} alt="" />
+  ) : (
+    <span className={cx(styles.thumb, styles.thumbIcon, size === "lg" && styles.thumbLg)} style={{ background: `color-mix(in srgb, ${entry.color} 30%, var(--bg-raised))`, color: entry.color }}>
+      <Icon name={(entry.icon as IconName) ?? kindInfo(entry.kind).icon} size={size === "lg" ? 40 : 26} />
+    </span>
+  );
+}
+
+function EntryDetail({ entry, canEdit, inSpace, onEdit, onChanged, onDeleted }: { entry: CompendiumEntry; canEdit: boolean; inSpace: boolean; onEdit: () => void; onChanged: () => void; onDeleted: () => void }) {
+  const [pending, start] = useTransition();
+  const [confirm, setConfirm] = useState(false);
+  const fields = KIND_FIELDS[entry.kind] ?? [];
+  const effects = (entry.data.efeitos as Effect[] | undefined) ?? [];
+  return (
+    <div className={styles.detail}>
+      <EntryThumb entry={entry} size="lg" />
+      {entry.image_credit && <p className={styles.credit}>Imagem: {entry.image_credit}</p>}
+      {entry.summary && <p className={styles.summary}>{entry.summary}</p>}
+      {fields.some((f) => entry.data[f.key]) && (
+        <dl className={styles.stats}>
+          {fields
+            .filter((f) => entry.data[f.key])
+            .map((f) => (
+              <div key={f.key}>
+                <dt>{f.label}</dt>
+                <dd>{String(entry.data[f.key])}</dd>
+              </div>
+            ))}
+        </dl>
+      )}
+      {effects.length > 0 && <EffectsList effects={effects} />}
+      {entry.body && <div className={styles.body}>{entry.body}</div>}
+      {entry.tags.length > 0 && (
+        <p className={styles.tags}>
+          {entry.tags.map((t) => (
+            <span key={t}>{t}</span>
+          ))}
+        </p>
+      )}
+      <p className={styles.help}>
+        Para mencionar no chat: <code>&amp;{entry.number}</code>
+      </p>
+      {canEdit && (
+        <div className={styles.detailActions}>
+          <Button icon="pencil" onClick={onEdit}>
+            Editar
+          </Button>
+          {inSpace && (
+            <Button
+              icon={entry.revealed ? "eyeOff" : "eye"}
+              loading={pending}
+              onClick={() =>
+                start(async () => {
+                  const { error } = await getBrowserClient().rpc("reveal_compendium_entry", { p_id: entry.id, p_revealed: !entry.revealed });
+                  if (error) return void toast.error(error.message);
+                  toast.success(entry.revealed ? "Escondida dos jogadores" : "Revelada aos jogadores");
+                  onChanged();
+                })
+              }
+            >
+              {entry.revealed ? "Esconder" : "Revelar aos jogadores"}
+            </Button>
+          )}
+          <Button
+            variant={confirm ? "danger" : "secondary"}
+            icon="trash"
+            onClick={() => {
+              if (!confirm) return setConfirm(true);
+              start(async () => {
+                const { error } = await getBrowserClient().rpc("delete_compendium_entry", { p_id: entry.id });
+                if (error) return void toast.error(error.message);
+                onDeleted();
+              });
+            }}
+          >
+            {confirm ? "Apagar mesmo?" : "Apagar"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EntryEditor({
+  container,
+  entry,
+  defaultKind,
+  uploadFolder,
+  uploadBucket,
+  onClose,
+  onSaved,
+}: {
+  container: Container;
+  entry: CompendiumEntry | null;
+  defaultKind: CompendiumKind;
+  uploadFolder: string;
+  uploadBucket: "cenarios" | "perfis";
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
+  const [kind, setKind] = useState<CompendiumKind>(entry?.kind ?? defaultKind);
+  const [name, setName] = useState(entry?.name ?? "");
+  const [summary, setSummary] = useState(entry?.summary ?? "");
+  const [body, setBody] = useState(entry?.body ?? "");
+  const [image, setImage] = useState<string | null>(entry?.image_url ?? null);
+  const [credit, setCredit] = useState(entry?.image_credit ?? "");
+  const [icon, setIcon] = useState<string | null>(entry?.icon ?? null);
+  const [color, setColor] = useState(entry?.color ?? "#9b9ba5");
+  const [data, setData] = useState<Record<string, unknown>>(entry?.data ?? {});
+  const [tags, setTags] = useState((entry?.tags ?? []).join(", "));
+  const [revealed, setRevealed] = useState(entry?.revealed ?? false);
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const fields = KIND_FIELDS[kind] ?? [];
+  const canHaveEffects = kind === "item" || kind === "arma" || kind === "armadura" || kind === "magia";
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return toast.error("Dê um nome.");
+    setBusy(true);
+    const { data: id, error } = await getBrowserClient().rpc("save_compendium_entry", {
+      p_id: entry?.id ?? null,
+      p_space: container.spaceId ?? null,
+      p_pack: container.packId ?? null,
+      p_kind: kind,
+      p_name: name,
+      p_summary: summary,
+      p_body: body,
+      p_image: image,
+      p_image_credit: credit || null,
+      p_icon: icon,
+      p_color: color,
+      p_data: data,
+      p_tags: tags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+      p_revealed: container.packId ? true : revealed,
+    });
+    setBusy(false);
+    if (error) return void toast.error(error.message);
+    toast.success(entry ? "Entrada salva" : "Entrada criada");
+    onSaved(id as string);
+  }
+
+  return (
+    <Modal open onOpenChange={(o) => !o && onClose()} title={entry ? `Editar nº${entry.number}` : "Nova entrada"}>
+      <form className={styles.form} onSubmit={save}>
+        <div className={styles.kindPicker} role="radiogroup" aria-label="Tipo">
+          {KINDS.map((k) => (
+            <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} onClick={() => setKind(k.id)} title={k.label}>
+              <Icon name={k.icon} size={16} />
+              {k.label}
+            </button>
+          ))}
+        </div>
+        <label className={styles.field}>
+          <span>Nome</span>
+          <input className={styles.input} autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Lobo cinzento, Espada longa…" />
+        </label>
+        <label className={styles.field}>
+          <span>Resumo (uma linha)</span>
+          <input className={styles.input} value={summary} maxLength={300} onChange={(e) => setSummary(e.target.value)} />
+        </label>
+
+        <div className={styles.imageRow}>
+          <EntryThumb entry={{ image_url: image, icon, color, kind, name }} />
+          <div className={styles.imageActions}>
+            <input
+              ref={file}
+              type="file"
+              hidden
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                setUploading(true);
+                try {
+                  setImage(await uploadPublic(uploadBucket, uploadFolder, "compendio", await prepareObjectImage(f)));
+                  setCredit("");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Não foi possível enviar.");
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
+            <Button type="button" icon="gallery" loading={uploading} loadingLabel="Enviando…" onClick={() => file.current?.click()}>
+              Enviar imagem
+            </Button>
+            <Button type="button" icon="map" onClick={() => setSearching(true)}>
+              Buscar imagem livre
+            </Button>
+            {image && <IconButton type="button" icon="trash" variant="danger" label="Tirar a imagem" onClick={() => (setImage(null), setCredit(""))} />}
+          </div>
+        </div>
+        {credit && <p className={styles.credit}>Créditos: {credit}</p>}
+        <ColorPicker label="Cor" value={color} onChange={setColor} />
+
+        {fields.length > 0 && (
+          <div className={styles.fieldsGrid}>
+            {fields.map((f) => (
+              <label key={f.key} className={styles.field}>
+                <span>{f.label}</span>
+                <input
+                  className={styles.input}
+                  value={String(data[f.key] ?? "")}
+                  placeholder={f.placeholder}
+                  inputMode={f.type === "number" ? "numeric" : undefined}
+                  onChange={(e) => setData({ ...data, [f.key]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        {canHaveEffects && <EffectsEditor value={(data.efeitos as Effect[] | undefined) ?? []} onChange={(efeitos) => setData({ ...data, efeitos })} />}
+        <label className={styles.field}>
+          <span>Descrição</span>
+          <textarea className={cx(styles.input, styles.textarea)} value={body} maxLength={20000} rows={6} onChange={(e) => setBody(e.target.value)} />
+        </label>
+        <label className={styles.field}>
+          <span>Etiquetas (separadas por vírgula)</span>
+          <input className={styles.input} value={tags} onChange={(e) => setTags(e.target.value)} placeholder="floresta, chefe, mágico" />
+        </label>
+        {container.spaceId && (
+          <label className={styles.check}>
+            <input type="checkbox" role="switch" checked={revealed} onChange={(e) => setRevealed(e.target.checked)} /> Revelada aos jogadores
+          </label>
+        )}
+        <Button type="submit" variant="primary" loading={busy} loadingLabel="Salvando…">
+          {entry ? "Salvar" : "Criar"}
+        </Button>
+      </form>
+      {searching && (
+        <ImageSearch
+          initial={name}
+          onClose={() => setSearching(false)}
+          onPick={(url, c) => {
+            setImage(url);
+            setCredit(c);
+            setIcon(icon);
+            setSearching(false);
+          }}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function ImportDialog({ spaceId, packs, onClose, onDone }: { spaceId: string; packs: Pack[]; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  return (
+    <Modal open onOpenChange={(o) => !o && onClose()} title="Importar de um pacote" description="As entradas chegam escondidas, com números novos deste Cenário. Revele quando quiser.">
+      <ul className={styles.packList}>
+        {packs.map((p) => (
+          <li key={p.id}>
+            <span className={styles.packIcon} style={{ background: p.color }}>
+              <Icon name={(p.icon as IconName) ?? "box"} size={20} />
+            </span>
+            <span className={styles.packText}>
+              <strong>{p.name}</strong>
+              <span>{p.owner_id ? "Seu pacote" : "Oficial"}</span>
+            </span>
+            <Button
+              loading={busy === p.id}
+              disabled={!!busy}
+              onClick={async () => {
+                setBusy(p.id);
+                const { data, error } = await getBrowserClient().rpc("import_pack", { p_pack: p.id, p_space: spaceId, p_entries: null });
+                setBusy(null);
+                if (error) return void toast.error(error.message);
+                toast.success(`${data} entradas importadas`);
+                onDone();
+                onClose();
+              }}
+            >
+              Importar tudo
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}

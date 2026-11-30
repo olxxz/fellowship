@@ -18,3 +18,6 @@ export const dmHref = (username: string) => `/mensagens/${username}`;
 export const friendLinkHref = (username: string) => `/amigo/${username}`;
 export const campaignAppHref = (spaceId: string, campaignId: string, tab?: string) => `/c/${spaceId}/k/${campaignId}${tab ? `/${tab}` : ""}`;
 export const characterHref = (spaceId: string, campaignId: string, characterId: string) => `/c/${spaceId}/k/${campaignId}/personagens/${characterId}`;
+export const compendiumHref = (spaceId: string, number?: number) => `/c/${spaceId}/compendio${number ? `?n=${number}` : ""}`;
+export const packsHref = "/pacotes";
+export const packHref = (id: string) => `/pacotes/${id}`;

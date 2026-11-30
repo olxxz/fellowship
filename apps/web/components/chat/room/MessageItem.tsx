@@ -1,6 +1,8 @@
 "use client";
 
-import { ChatMessage, cx, Icon, Popover, RollCard, ContextMenu, Menu, Modal, Button, toast } from "@fellowship/ui";
+import { ChatMessage, cx, Icon, Popover, RollCard, ContextMenu, Menu, Modal, Button, toast, HoverCard, type IconName } from "@fellowship/ui";
+import { useParams } from "next/navigation";
+import { useAssetIndex, type AssetRef } from "@/lib/useAssetIndex";
 import type { RollPayload } from "@fellowship/db";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { QUICK_REACTIONS } from "@/lib/chat/emoji";
@@ -23,11 +25,14 @@ function formatTime(iso: string) {
   return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
-const TOKEN = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|((?:^|(?<=\s))@[a-z0-9_.]{3,20}\b)/g;
+const TOKEN = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|((?:^|(?<=\s))@[a-z0-9_.]{3,20}\b)|((?:^|(?<=[\s(]))&\d{1,5}\b)/g;
 
 /** Texto com links clicáveis e @menções destacadas (a sua, mais forte). */
 export function RichText({ text, authors, meId }: { text: string; authors: Record<string, ChatAuthor>; meId: string }) {
   const byNick = new Map(Object.values(authors).map((a) => [a.username, a]));
+  const { space } = useParams<{ space?: string }>();
+  const assets = useAssetIndex(text.includes("&") ? space : undefined);
+  const byNumber = new Map(assets.map((a) => [a.number, a]));
   const parts: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(TOKEN)) {
@@ -39,6 +44,10 @@ export function RichText({ text, authors, meId }: { text: string; authors: Recor
           {m[1]}
         </a>,
       );
+    } else if (m[3]) {
+      // &12: algo do Cenário pelo número (entrada do compêndio ou personagem).
+      const a = byNumber.get(Number(m[3].slice(1)));
+      parts.push(a ? <AssetChip key={i} asset={a} spaceId={space!} /> : m[3]);
     } else {
       const who = byNick.get(m[2]!.slice(1));
       parts.push(
@@ -55,6 +64,42 @@ export function RichText({ text, authors, meId }: { text: string; authors: Recor
   }
   if (last < text.length) parts.push(text.slice(last));
   return <>{parts}</>;
+}
+
+/** Menção a algo do Cenário (&12): nome com o nº; ao passar o mouse, imagem e resumo. */
+function AssetChip({ asset, spaceId }: { asset: AssetRef; spaceId: string }) {
+  const href = asset.type === "entrada" ? `/c/${spaceId}/compendio?n=${asset.number}` : asset.campaignId ? `/c/${spaceId}/k/${asset.campaignId}/personagens/${asset.id}` : `/c/${spaceId}`;
+  return (
+    <HoverCard
+      href={href}
+      side="top"
+      label={`nº${asset.number} ${asset.name}`}
+      triggerClassName={styles.asset}
+      trigger={
+        <span style={{ ["--asset" as string]: asset.color }} className={styles.assetInner}>
+          <span className={styles.assetNumber}>nº{asset.number}</span>
+          {asset.name}
+        </span>
+      }
+    >
+      <span className={styles.assetCard}>
+        {asset.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={asset.image} alt="" />
+        ) : (
+          <span className={styles.assetIcon} style={{ background: asset.color }}>
+            <Icon name={(asset.icon as IconName) ?? "book"} size={22} />
+          </span>
+        )}
+        <span>
+          <strong>
+            nº{asset.number} · {asset.name}
+          </strong>
+          <span className={styles.assetSummary}>{asset.summary}</span>
+        </span>
+      </span>
+    </HoverCard>
+  );
 }
 
 const previews = new Map<string, Promise<LinkPreview | null>>();

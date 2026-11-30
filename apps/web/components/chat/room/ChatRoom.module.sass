@@ -660,3 +660,49 @@
   display: flex
   justify-content: flex-end
   gap: var(--space-2)
+
+// Menção a algo do Cenário (&12).
+.asset
+  text-decoration: none
+  color: inherit
+
+.assetInner
+  display: inline-flex
+  align-items: baseline
+  gap: 4px
+  padding: 0 6px
+  border-radius: var(--radius-sm)
+  background: color-mix(in srgb, var(--asset, var(--accent)) 18%, transparent)
+  color: var(--text)
+  font-weight: 600
+  &:hover
+    background: color-mix(in srgb, var(--asset, var(--accent)) 30%, transparent)
+
+.assetNumber
+  font-size: 0.8em
+  font-variant-numeric: tabular-nums
+  color: var(--text-muted)
+
+.assetCard
+  display: flex
+  gap: var(--space-3)
+  max-width: 280px
+  img, .assetIcon
+    flex: none
+    width: 56px
+    height: 56px
+    border-radius: var(--radius-md)
+    object-fit: cover
+  > span:last-child
+    display: flex
+    flex-direction: column
+    gap: 2px
+
+.assetIcon
+  display: grid
+  place-items: center
+  color: #fff
+
+.assetSummary
+  font-size: 13px
+  color: var(--text-muted)

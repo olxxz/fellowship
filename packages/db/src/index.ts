@@ -261,6 +261,8 @@ export interface Character {
   sheet: Record<string, unknown>;
   revealed: boolean;
   updated_at: string;
+  /** Nº único no Cenário (como na Pokédex), o mesmo espaço de números do compêndio. */
+  number?: number | null;
 }
 
 /** Conteúdo de uma mensagem de rolagem (JSON em messages.content, gravado pelo servidor). */
@@ -330,4 +332,40 @@ export interface InvitePreview {
   inviter: string;
   status: InviteStatus;
   already_member: boolean;
+}
+
+/** Tipos de entrada do compêndio. */
+export type CompendiumKind = "personagem" | "criatura" | "item" | "arma" | "armadura" | "magia" | "local" | "faccao" | "nota";
+
+/** Entrada do compêndio (num Cenário ou num pacote). `number` é o nº único no Cenário (ou no pacote). */
+export interface CompendiumEntry {
+  id: string;
+  space_id: string | null;
+  pack_id: string | null;
+  number: number;
+  kind: CompendiumKind;
+  name: string;
+  summary: string;
+  body: string;
+  image_url: string | null;
+  image_credit: string | null;
+  icon: string | null;
+  color: string;
+  data: Record<string, unknown>;
+  tags: string[];
+  revealed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Pacote de entradas (da conta ou oficial, sem dono). */
+export interface Pack {
+  id: string;
+  owner_id: string | null;
+  name: string;
+  description: string;
+  cover_url: string | null;
+  icon: string | null;
+  color: string;
+  is_public: boolean;
 }

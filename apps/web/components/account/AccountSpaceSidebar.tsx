@@ -4,13 +4,13 @@ import { ChannelRow, Icon, playerColorStyle } from "@fellowship/ui";
 import { Permission } from "@fellowship/core";
 import type { Category, Channel, Space } from "@fellowship/db";
 import { PendingLink } from "@/components/nav/PendingLink";
-import { useParams } from "next/navigation";
+import { usePathname, useParams } from "next/navigation";
 import { useState } from "react";
 import { useShell } from "@/components/shell/ShellContext";
 import styles from "@/components/shell/Sidebar.module.sass";
 import { channelIcon } from "@/lib/app/channels";
 import type { SpaceCampaign } from "@/lib/app/queries";
-import { appSpaceHref, campaignAppHref } from "@/lib/routes";
+import { appSpaceHref, campaignAppHref, compendiumHref } from "@/lib/routes";
 import { CreateCampaignDialog } from "./CreateCampaignDialog";
 import { CreateChannelDialog } from "./CreateChannelDialog";
 import { InviteDialog } from "./InviteDialog";
@@ -43,6 +43,7 @@ export function AccountSpaceSidebar({
   initialUnread: Record<string, { unread: number; mentions: number }>;
 }) {
   const { channel: activeId, campaign: activeCampaignId } = useParams<{ channel?: string; campaign?: string }>();
+  const path = usePathname();
   const canCreateCampaign = (permissions & Permission.CREATE_CAMPAIGNS) !== 0;
   const [creatingCampaign, setCreatingCampaign] = useState(false);
 
@@ -166,6 +167,9 @@ export function AccountSpaceSidebar({
         </div>
       )}
       <div className={styles.scroll}>
+        <div className={styles.campaignRows}>
+          <ChannelRow icon="book" name="Compêndio" href={compendiumHref(space.id)} linkAs={PendingLink} onClick={closeDrawer} active={path === compendiumHref(space.id)} />
+        </div>
         {/* Campanhas no topo, como canais: entrar abre a barra da campanha. */}
         {campaigns.length > 0 && (
           <div className={styles.campaignRows}>

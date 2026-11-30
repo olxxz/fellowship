@@ -11,6 +11,7 @@ import { useOptionalVoice } from "@/lib/livekit/VoiceProvider";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { appHomeHref, appSpaceHref, campaignAppHref, editProfileHref, exploreHref, friendsHref, myProfileHref } from "@/lib/routes";
 import { useShell } from "./ShellContext";
+import { useAssetIndex } from "@/lib/useAssetIndex";
 import styles from "./CommandPalette.module.sass";
 
 interface Item {
@@ -43,6 +44,8 @@ export function CommandPalette() {
   const [index, setIndex] = useState(0);
   const [data, setData] = useState<{ spaces: Array<{ id: string; name: string }>; channels: Array<{ id: string; name: string; space_id: string; kind: string; campaign_id: string | null }>; campaigns: Array<{ id: string; name: string; space_id: string }> } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // Números do Cenário aberto: digitar "12" ou "&12" (ou o nome) acha a entrada do compêndio ou o personagem.
+  const assets = useAssetIndex(open ? params.space : undefined);
 
   useHotkey("mod+k", () => setOpen((o) => !o));
   useHotkey("mod+/", () => setHelp((h) => !h));
@@ -103,11 +106,28 @@ export function CommandPalette() {
       { id: "friends", label: "Amigos e mensagens", icon: "users", group: "Ir para", run: () => go(friendsHref) },
       { id: "explore", label: "Explorar Cenários", icon: "map", group: "Ir para", run: () => go(exploreHref) },
       { id: "adventures", label: "Aventuras", icon: "book", group: "Ir para", run: () => go("/a") },
+      { id: "packs", label: "Pacotes", hint: "armas, itens, criaturas", icon: "box", group: "Ir para", run: () => go("/pacotes") },
       { id: "profile", label: "Meu perfil", icon: "users", group: "Ir para", run: () => go(myProfileHref) },
       { id: "account", label: "Configurações", hint: "perfil, notificações, voz, aparência", icon: "settings", group: "Ir para", run: () => go(editProfileHref) },
     );
+    const num = q.match(/^&?(\d{1,5})$/);
+    if (params.space) {
+      const hits = num ? assets.filter((a) => a.number === Number(num[1])) : q.length >= 2 ? assets.filter((a) => norm(a.name).includes(norm(q.replace(/^&/, "")))).slice(0, 6) : [];
+      for (const a of hits)
+        list.push({
+          id: `as:${a.type}:${a.id}`,
+          label: `nº${a.number} ${a.name}`,
+          hint: a.type === "entrada" ? "Compêndio" : "Personagem",
+          icon: a.type === "entrada" ? "book" : "person",
+          group: "Do Cenário",
+          run: () => go(a.type === "entrada" ? `/c/${params.space}/compendio?n=${a.number}` : `/c/${params.space}/k/${a.campaignId}/personagens/${a.id}`),
+        });
+    }
     const spaceName = new Map((data?.spaces ?? []).map((s) => [s.id, s.name]));
-    for (const s of data?.spaces ?? []) list.push({ id: `s:${s.id}`, label: s.name, hint: "Cenário", icon: "flag", group: "Cenários", run: () => go(appSpaceHref(s.id)) });
+    for (const s of data?.spaces ?? []) {
+      list.push({ id: `s:${s.id}`, label: s.name, hint: "Cenário", icon: "flag", group: "Cenários", run: () => go(appSpaceHref(s.id)) });
+      list.push({ id: `cp:${s.id}`, label: `Compêndio de ${s.name}`, icon: "book", group: "Cenários", run: () => go(`/c/${s.id}/compendio`) });
+    }
     for (const k of data?.campaigns ?? []) list.push({ id: `k:${k.id}`, label: k.name, hint: `Mesa · ${spaceName.get(k.space_id) ?? ""}`, icon: "dice", group: "Campanhas", run: () => go(campaignAppHref(k.space_id, k.id)) });
     for (const c of data?.channels ?? []) {
       if (c.campaign_id) continue;
@@ -121,10 +141,11 @@ export function CommandPalette() {
     }
     list.push({ id: "help", label: "Atalhos de teclado", hint: `${modLabel()} /`, icon: "menu", group: "Ajuda", run: () => (setOpen(false), setHelp(true)) });
     if (!q || rollMatch) return list;
+    if (num && list.some((it) => it.group === "Do Cenário")) return list.filter((it) => it.group === "Do Cenário");
     const tokens = norm(q).split(/\s+/);
     return list.filter((it) => tokens.every((t) => norm(`${it.label} ${it.hint ?? ""} ${it.group}`).includes(t)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, data, voice?.current, voice?.muted, params.channel]);
+  }, [query, data, voice?.current, voice?.muted, params.channel, assets]);
 
   const visible = items.slice(0, 60);
   const safeIndex = Math.min(index, Math.max(0, visible.length - 1));

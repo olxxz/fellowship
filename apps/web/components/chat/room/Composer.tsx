@@ -4,6 +4,8 @@ import { Avatar, Icon, IconButton, Popover, toast } from "@fellowship/ui";
 import type { Sticker } from "@fellowship/db";
 import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import type { ChatAuthor } from "@/lib/chat/source";
+import { useParams } from "next/navigation";
+import { useAssetIndex, type AssetRef } from "@/lib/useAssetIndex";
 import { formatSize, MAX_ATTACHMENT } from "@/lib/upload";
 import { EmojiPicker } from "./EmojiPicker";
 import styles from "./ChatRoom.module.sass";
@@ -37,6 +39,10 @@ export function Composer({ placeholder, authors, meId, stickers, replyTo, onCanc
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [sending, setSending] = useState(false);
   const [mention, setMention] = useState<{ query: string; start: number; index: number } | null>(null);
+  // &: algo do Cenário pelo nº ou pelo nome (entrada do compêndio ou personagem).
+  const [assetQuery, setAssetQuery] = useState<{ query: string; start: number; index: number } | null>(null);
+  const { space } = useParams<{ space?: string }>();
+  const assets = useAssetIndex(assetQuery ? space : undefined);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -55,6 +61,27 @@ export function Composer({ placeholder, authors, meId, stickers, replyTo, onCanc
       .filter((a) => a.id !== meId && (a.username.startsWith(q) || a.display_name.toLowerCase().includes(q)))
       .slice(0, 6);
   }, [mention, authors, meId]);
+
+  const assetCandidates = useMemo(() => {
+    if (!assetQuery) return [];
+    const q = assetQuery.query.toLowerCase();
+    const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return assets.filter((a) => !q || String(a.number).startsWith(q) || norm(a.name).includes(norm(q))).slice(0, 7);
+  }, [assetQuery, assets]);
+
+  function pickAsset(a: AssetRef) {
+    if (!assetQuery) return;
+    const el = input.current!;
+    const caret = el.selectionStart;
+    const token = `&${a.number} `;
+    setText(`${text.slice(0, assetQuery.start)}${token}${text.slice(caret)}`);
+    setAssetQuery(null);
+    requestAnimationFrame(() => {
+      const pos = assetQuery.start + token.length;
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
+  }
 
   function addFiles(list: FileList | File[]) {
     const files = [...list];
@@ -75,6 +102,8 @@ export function Composer({ placeholder, authors, meId, stickers, replyTo, onCanc
     const before = value.slice(0, caret);
     const m = before.match(/(^|\s)@([a-z0-9_.]{0,20})$/i);
     setMention(m ? { query: m[2]!, start: caret - m[2]!.length - 1, index: 0 } : null);
+    const am = before.match(/(^|[\s(])&([^\s&]{0,30})$/);
+    setAssetQuery(am ? { query: am[2]!, start: caret - am[2]!.length - 1, index: 0 } : null);
   }
 
   function pickMention(a: ChatAuthor) {
@@ -128,6 +157,20 @@ export function Composer({ placeholder, authors, meId, stickers, replyTo, onCanc
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (assetQuery && assetCandidates.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const d = e.key === "ArrowDown" ? 1 : -1;
+        setAssetQuery({ ...assetQuery, index: (assetQuery.index + d + assetCandidates.length) % assetCandidates.length });
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        pickAsset(assetCandidates[assetQuery.index]!);
+        return;
+      }
+      if (e.key === "Escape") return setAssetQuery(null);
+    }
     if (mention && candidates.length) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -209,6 +252,19 @@ export function Composer({ placeholder, authors, meId, stickers, replyTo, onCanc
         </button>
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => e.target.files && (addFiles(e.target.files), (e.target.value = ""))} />
         <div className={styles.inputWrap}>
+          {assetQuery && assetCandidates.length > 0 && (
+            <ul className={styles.mentionList} role="listbox" aria-label="Mencionar do Cenário">
+              {assetCandidates.map((a, i) => (
+                <li key={`${a.type}-${a.id}`} role="option" aria-selected={i === assetQuery.index}>
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickAsset(a)}>
+                    <Avatar name={a.name} src={a.image ?? undefined} color={a.color} size={24} />
+                    <span>{a.name}</span>
+                    <span className={styles.fileSize}>nº{a.number}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {mention && candidates.length > 0 && (
             <ul className={styles.mentionList} role="listbox" aria-label="Mencionar">
               {candidates.map((a, i) => (

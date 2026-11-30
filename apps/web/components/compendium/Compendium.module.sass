@@ -1,0 +1,382 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.page
+  flex: 1
+  overflow-y: auto
+  padding: var(--space-6) var(--space-5)
+  @include mobile
+    padding: var(--space-4)
+
+.inner
+  display: flex
+  flex-direction: column
+  gap: var(--space-4)
+  max-width: 1100px
+
+.head
+  display: flex
+  flex-wrap: wrap
+  align-items: flex-end
+  justify-content: space-between
+  gap: var(--space-3)
+
+.headActions
+  display: flex
+  flex-wrap: wrap
+  gap: var(--space-2)
+
+.title
+  @include text-display
+
+.help
+  @include text-caption
+  color: var(--text-muted)
+  kbd, code
+    padding: 0 4px
+    border: 1px solid var(--border)
+    border-radius: 4px
+    font-family: var(--font-mono, monospace)
+
+.empty
+  padding: var(--space-8) 0
+  text-align: center
+  color: var(--text-muted)
+
+.filters
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+
+.search, .input
+  width: 100%
+  min-height: 40px
+  padding: var(--space-2) var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  background: var(--bg-input, var(--bg-raised))
+  color: var(--text)
+  @include text-body-sm
+  &:focus-visible
+    @include focus-ring
+
+.inputSm
+  @extend .input
+  width: 76px
+  flex: none
+
+.textarea
+  resize: vertical
+  min-height: 120px
+
+.kinds, .kindPicker
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+  button
+    @include reset-interactive
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    min-height: 32px
+    padding: 0 var(--space-3)
+    border: 1px solid var(--border)
+    border-radius: 99px
+    @include text-body-sm
+    color: var(--text-muted)
+    span
+      color: var(--text-faint)
+      font-variant-numeric: tabular-nums
+    &:hover
+      color: var(--text)
+    &[aria-checked="true"]
+      border-color: var(--accent)
+      background: color-mix(in srgb, var(--accent) 16%, transparent)
+      color: var(--text)
+    &:focus-visible
+      @include focus-ring
+
+.grid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr))
+  gap: var(--space-3)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.card
+  @include reset-interactive
+  display: flex
+  gap: var(--space-3)
+  width: 100%
+  height: 100%
+  padding: var(--space-3)
+  border: 1px solid var(--border)
+  border-left: 3px solid var(--entry)
+  border-radius: var(--radius-lg)
+  background: var(--bg-sidebar)
+  text-align: left
+  &:hover
+    border-color: var(--border-strong)
+    border-left-color: var(--entry)
+  &:focus-visible
+    @include focus-ring
+
+.thumb
+  flex: none
+  width: 56px
+  height: 56px
+  border-radius: var(--radius-md)
+  object-fit: cover
+  background: var(--bg-raised)
+
+.thumbIcon
+  display: grid
+  place-items: center
+
+.thumbLg
+  width: 100%
+  height: auto
+  max-height: 260px
+  aspect-ratio: 16 / 10
+  object-fit: contain
+
+.cardBody
+  min-width: 0
+  display: flex
+  flex-direction: column
+  gap: 2px
+
+.cardTop
+  display: flex
+  align-items: center
+  gap: 6px
+
+.number
+  font-family: var(--font-mono, monospace)
+  font-weight: 700
+  font-size: 12px
+  color: var(--entry)
+
+.kind
+  @include text-caption
+  color: var(--text-faint)
+
+.hidden
+  padding: 0 6px
+  border-radius: 99px
+  background: var(--bg-raised)
+  @include text-caption
+  color: var(--text-muted)
+
+.cardName
+  @include text-label
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+
+.cardSummary
+  @include text-caption
+  color: var(--text-muted)
+  display: -webkit-box
+  -webkit-line-clamp: 2
+  -webkit-box-orient: vertical
+  overflow: hidden
+
+.detail
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+
+.credit
+  @include text-caption
+  color: var(--text-faint)
+
+.summary
+  @include text-body
+  font-weight: 600
+
+.body
+  white-space: pre-wrap
+  @include text-body-sm
+
+.stats
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr))
+  gap: var(--space-2)
+  margin: 0
+  div
+    padding: var(--space-2)
+    border-radius: var(--radius-md)
+    background: var(--bg-raised)
+  dt
+    @include text-caption
+    color: var(--text-muted)
+  dd
+    margin: 0
+    @include text-label
+
+.tags
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+  span
+    padding: 1px 8px
+    border-radius: 99px
+    background: var(--bg-raised)
+    @include text-caption
+
+.detailActions
+  display: flex
+  flex-wrap: wrap
+  gap: var(--space-2)
+
+.form
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+
+.field
+  display: flex
+  flex-direction: column
+  gap: 4px
+  @include text-caption
+  color: var(--text-muted)
+
+.fieldsGrid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr))
+  gap: var(--space-2)
+
+.check
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  @include text-body-sm
+
+.imageRow
+  display: flex
+  align-items: center
+  gap: var(--space-3)
+
+.imageActions
+  display: flex
+  flex-wrap: wrap
+  gap: var(--space-2)
+
+.effects
+  display: flex
+  flex-direction: column
+  gap: 4px
+  margin: 0
+  padding: var(--space-2) var(--space-3)
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  list-style: none
+  li
+    display: flex
+    align-items: center
+    gap: 6px
+    @include text-body-sm
+
+.effectsEditor
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0
+  padding: var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  legend
+    padding: 0 4px
+    @include text-label
+
+.effectRow
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 6px
+  > .input
+    flex: 1
+    min-width: 110px
+
+.packList
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0
+  padding: 0
+  list-style: none
+  li
+    display: flex
+    align-items: center
+    gap: var(--space-3)
+
+.packIcon
+  flex: none
+  display: grid
+  place-items: center
+  width: 40px
+  height: 40px
+  border-radius: var(--radius-md)
+  color: #fff
+
+.packText
+  flex: 1
+  min-width: 0
+  display: flex
+  flex-direction: column
+  span
+    @include text-caption
+    color: var(--text-muted)
+
+.searchRow
+  display: flex
+  gap: var(--space-2)
+
+.imageGrid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr))
+  gap: 6px
+  max-height: 50vh
+  overflow-y: auto
+  margin: var(--space-3) 0 0
+  padding: 0
+  list-style: none
+  button
+    @include reset-interactive
+    display: block
+    width: 100%
+    aspect-ratio: 1
+    border-radius: var(--radius-md)
+    overflow: hidden
+    &:hover
+      outline: 2px solid var(--accent)
+    &:focus-visible
+      @include focus-ring
+  img
+    width: 100%
+    height: 100%
+    object-fit: cover
+
+// Pacotes
+.packGrid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))
+  gap: var(--space-3)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.packCard
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  padding: var(--space-4)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: linear-gradient(150deg, color-mix(in srgb, var(--pack) 28%, var(--bg-sidebar)), var(--bg-sidebar) 70%)
+  color: var(--text)
+  text-decoration: none
+  &:hover
+    border-color: var(--border-strong)

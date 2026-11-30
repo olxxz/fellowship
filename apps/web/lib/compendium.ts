@@ -1,0 +1,55 @@
+import type { CompendiumKind } from "@fellowship/db";
+import type { IconName } from "@fellowship/ui";
+
+export const ENTRY_COLUMNS = "id, space_id, pack_id, number, kind, name, summary, body, image_url, image_credit, icon, color, data, tags, revealed, created_at, updated_at";
+export const PACK_COLUMNS = "id, owner_id, name, description, cover_url, icon, color, is_public";
+
+export const KINDS: Array<{ id: CompendiumKind; label: string; plural: string; icon: IconName }> = [
+  { id: "personagem", label: "Personagem", plural: "Personagens", icon: "person" },
+  { id: "criatura", label: "Criatura", plural: "Criaturas", icon: "claw" },
+  { id: "item", label: "Item", plural: "Itens", icon: "box" },
+  { id: "arma", label: "Arma", plural: "Armas", icon: "sword" },
+  { id: "armadura", label: "Armadura", plural: "Armaduras", icon: "shield" },
+  { id: "magia", label: "Magia", plural: "Magias", icon: "sparkle" },
+  { id: "local", label: "Local", plural: "Locais", icon: "map" },
+  { id: "faccao", label: "Facção", plural: "Facções", icon: "flag" },
+  { id: "nota", label: "Nota", plural: "Notas", icon: "book" },
+];
+export const kindInfo = (k: CompendiumKind) => KINDS.find((x) => x.id === k)!;
+
+/** Campos extras por tipo (guardados em `data`). */
+export const KIND_FIELDS: Partial<Record<CompendiumKind, Array<{ key: string; label: string; placeholder?: string; type?: "text" | "number" | "formula" }>>> = {
+  arma: [
+    { key: "dano", label: "Dano", placeholder: "1d8+2", type: "formula" },
+    { key: "tipoDano", label: "Tipo de dano", placeholder: "cortante, fogo…" },
+    { key: "alcance", label: "Alcance", placeholder: "corpo a corpo, 18 m" },
+    { key: "peso", label: "Peso", placeholder: "1,5 kg" },
+    { key: "raridade", label: "Raridade", placeholder: "comum, rara…" },
+  ],
+  armadura: [
+    { key: "defesa", label: "Defesa", placeholder: "+2", type: "number" },
+    { key: "peso", label: "Peso" },
+    { key: "raridade", label: "Raridade" },
+  ],
+  item: [
+    { key: "peso", label: "Peso" },
+    { key: "raridade", label: "Raridade" },
+    { key: "valor", label: "Valor", placeholder: "50 po" },
+  ],
+  criatura: [
+    { key: "vida", label: "Vida", placeholder: "11", type: "number" },
+    { key: "defesa", label: "Defesa", placeholder: "13", type: "number" },
+    { key: "ataque", label: "Ataque", placeholder: "Mordida +4, 2d4+2" },
+    { key: "deslocamento", label: "Deslocamento", placeholder: "12 m" },
+  ],
+  personagem: [
+    { key: "papel", label: "Papel", placeholder: "taberneiro, rival…" },
+    { key: "vida", label: "Vida", type: "number" },
+  ],
+  magia: [
+    { key: "nivel", label: "Nível / círculo", placeholder: "2" },
+    { key: "custo", label: "Custo", placeholder: "4 PM" },
+    { key: "dano", label: "Dano / efeito", placeholder: "3d6 fogo", type: "formula" },
+    { key: "alcance", label: "Alcance" },
+  ],
+};
