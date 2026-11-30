@@ -4,6 +4,7 @@ import type { RollPayload } from "@fellowship/db";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { DiceCrit } from "@/components/dice/DiceCrit";
 import { createDiceBox, critOf, type DiceBoxLike, diceNotation, dieScreenPositions, freezeDice, loadDicePrefs, loadDiceView, rollStyled, setDiceSize } from "@/lib/dice3d";
+import { remoteDiceStyle } from "@/lib/diceSync";
 import styles from "./Mesa.module.sass";
 
 // Dados 3D por cima do palco. O resultado já vem do servidor: a física só anima até a face sorteada
@@ -13,7 +14,7 @@ const MAX_DICE = 12;
 
 export interface DiceStageHandle {
   /** Rola na mesa; `who` aparece ao passar o mouse. A promessa resolve quando os dados param. */
-  show: (roll: RollPayload, color?: string, who?: string) => Promise<void>;
+  show: (roll: RollPayload, color?: string, who?: string, authorId?: string) => Promise<void>;
 }
 
 /** "1d20+2d6@15,3,4": agrupa por tipo de dado, na ordem, com os valores sorteados (dados que não existem viram outros). */
@@ -22,7 +23,7 @@ export function toNotation(roll: RollPayload) {
 }
 
 /** `campaignId`: usa o estilo de dados que a pessoa fez para esta campanha, se houver. */
-export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string }>(function DiceStage({ campaignId }, ref) {
+export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId?: string }>(function DiceStage({ campaignId, meId }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const box = useRef<Promise<DiceBoxLike> | null>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -43,7 +44,7 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string }>(fu
   }, []);
 
   useImperativeHandle(ref, () => ({
-    show(roll, color, who) {
+    show(roll, color, who, authorId) {
       const prepared = diceNotation(roll.dice.slice(0, MAX_DICE));
       const notation = prepared?.notation;
       const el = container.current;
@@ -55,7 +56,8 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string }>(fu
       queue.current = queue.current
         .then(() => getBox())
         .then(async (b) => {
-          const prefs = loadDicePrefs(campaignId);
+          // Os seus dados com o seu estilo; os dos outros, com o estilo de cada um (guardado na conta).
+          const prefs = (authorId && authorId !== meId ? await remoteDiceStyle(authorId, campaignId) : null) ?? loadDicePrefs(campaignId);
           const view = loadDiceView();
           setDiceSize(b, view.tamanho);
           if (!onTable.current) owners.current = [];

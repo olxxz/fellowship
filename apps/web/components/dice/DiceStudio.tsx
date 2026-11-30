@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, ColorPicker, cx, Icon } from "@fellowship/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { readableOn } from "@fellowship/ui";
 import {
   campaignDiceKey,
@@ -27,6 +27,7 @@ import {
   NO_ADJUST,
   parseDicePrefs,
 } from "@/lib/dice3d";
+import { fetchMyDiceStyle, pushDiceStyle } from "@/lib/diceSync";
 import { usePref } from "@/lib/prefs";
 import { DicePreview } from "./DicePreview";
 import { FacePreview } from "./FacePreview";
@@ -62,7 +63,17 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
   const raw = ownCampaign ? campaignRaw : generalRaw;
   const setRaw = ownCampaign ? setCampaign : setGeneral;
   const prefs = parseDicePrefs(raw || null);
-  const set = (patch: Partial<DicePrefs>) => setRaw(JSON.stringify({ ...prefs, ...patch }));
+  const set = (patch: Partial<DicePrefs>) => {
+    const next = JSON.stringify({ ...prefs, ...patch });
+    setRaw(next);
+    // Também vai para a conta: os outros jogadores veem os seus dados assim.
+    pushDiceStyle(next, ownCampaign ? campaign!.id : undefined);
+  };
+  // Outro aparelho: sem estilo neste navegador, traz o da conta.
+  useEffect(() => {
+    if (generalRaw) return;
+    void fetchMyDiceStyle().then((r) => r && setGeneral(r));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Cor, material e textura: de todos os dados ou de um tipo só.
   const [styleDie, setStyleDie] = useState<string>("todos");
   const eff = styleDie === "todos" ? prefs : prefsForDie(prefs, styleDie);
@@ -133,14 +144,29 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
             {ownCampaign ? (
               <>
                 <span className={styles.help}>Estes dados valem só nesta campanha.</span>
-                <button type="button" className={styles.chip} onClick={() => setCampaign("")}>
+                <button
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => {
+                    setCampaign("");
+                    pushDiceStyle("", campaign.id);
+                  }}
+                >
                   Voltar a usar o meu estilo geral
                 </button>
               </>
             ) : (
               <>
                 <span className={styles.help}>Esta campanha usa o seu estilo geral.</span>
-                <button type="button" className={cx(styles.chip, styles.chipOn)} onClick={() => setCampaign(generalRaw || JSON.stringify(DEFAULT_DICE))}>
+                <button
+                  type="button"
+                  className={cx(styles.chip, styles.chipOn)}
+                  onClick={() => {
+                    const start = generalRaw || JSON.stringify(DEFAULT_DICE);
+                    setCampaign(start);
+                    pushDiceStyle(start, campaign.id);
+                  }}
+                >
                   Personalizar só para esta campanha
                 </button>
               </>
@@ -463,7 +489,7 @@ export function DiceStudio({ campaign }: { campaign?: { id: string; name: string
         )}
 
         <div className={styles.footer}>
-          <Button icon="close" onClick={() => setRaw(JSON.stringify(DEFAULT_DICE))}>
+          <Button icon="close" onClick={() => set({ ...DEFAULT_DICE, sets: prefs.sets })}>
             Voltar tudo ao padrão
           </Button>
         </div>

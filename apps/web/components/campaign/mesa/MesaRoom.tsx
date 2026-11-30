@@ -240,7 +240,7 @@ export function MesaRoom(props: {
       try {
         const roll = JSON.parse(m.content) as RollPayload;
         // O valor só aparece no chat quando os dados param (antes ele estragava a surpresa).
-        const landed = dice.current?.show(roll, roll.character?.color ?? author?.color, roll.character?.name ?? author?.display_name);
+        const landed = dice.current?.show(roll, roll.character?.color ?? author?.color, roll.character?.name ?? author?.display_name, m.author_id);
         const reveal = () => {
           pushFeed(m, "ingame");
           if (chatVisible.current) return;
@@ -767,7 +767,7 @@ export function MesaRoom(props: {
             </>
           )}
 
-          <DiceStage ref={dice} campaignId={campaign.id} />
+          <DiceStage ref={dice} campaignId={campaign.id} meId={me.id} />
           {activeCombat && (
             <InitiativeBar
               combat={activeCombat}

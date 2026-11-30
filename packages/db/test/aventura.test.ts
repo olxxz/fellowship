@@ -83,3 +83,20 @@ describe("dado principal da campanha", () => {
     await expect(as(db, bruno, () => db.query("select public.set_campaign_die($1, 12)", [camp]))).rejects.toThrow(/Só o mestre/);
   });
 });
+
+describe("estilo de dados na conta", () => {
+  it("cada um guarda o seu; quem divide o Cenário lê; campanha só para membro", async () => {
+    const db = await createTestDb();
+    const ana = await createUser(db, "Ana");
+    const bruno = await createUser(db, "Bruno");
+    const space = await as(db, ana, async () => (await one<{ id: string }>(db, "select public.create_space('Vel') as id")).id);
+    const code = await as(db, ana, async () => (await one<{ c: string }>(db, "select public.create_invite($1) as c", [space])).c);
+    await as(db, bruno, () => db.query("select public.accept_invite($1)", [code]));
+    const camp = await as(db, ana, async () => (await one<{ id: string }>(db, "select public.create_campaign($1, 'Dados') as id", [space])).id);
+    await as(db, ana, () => db.query("select public.set_my_dice_style($1::jsonb)", [JSON.stringify({ fonte: "terminal", cor: "#d4a24c" })]));
+    await as(db, ana, () => db.query("select public.set_my_campaign_dice_style($1, $2::jsonb)", [camp, JSON.stringify({ cor: "#2f6b3a" })]));
+    const seen = await as(db, bruno, () => one<{ dice_style: { fonte: string } }>(db, "select dice_style from public.profiles where id = $1", [ana]));
+    expect(seen.dice_style.fonte).toBe("terminal");
+    await expect(as(db, bruno, () => db.query("select public.set_my_campaign_dice_style($1, '{}'::jsonb)", [camp]))).rejects.toThrow(/não está/);
+  });
+});
