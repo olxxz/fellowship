@@ -68,7 +68,7 @@ As migrações ficam em `supabase/migrations` e a **integração do Supabase com
 
 ## Protótipo (`/demo`)
 
-Além do app com login, há um **protótipo navegável com dados de exemplo** em `/demo` (também publicado no GitHub Pages). Tudo nele vive no navegador e some ao recarregar.
+Além do app com login, há um **protótipo navegável com dados de exemplo** em `/demo`. Tudo nele vive no navegador e some ao recarregar.
 Ele serve de wireframe da Mesa até as campanhas reais (fase 1).
 
 - **Estrutura em 4 colunas:** barra de Cenários, barra do Cenário (canais e campanhas) ou da campanha (com voltar), conteúdo e membros recolhíveis. No celular, a navegação vira gaveta.
@@ -79,7 +79,7 @@ Ele serve de wireframe da Mesa até as campanhas reais (fase 1).
 
 ## Voz (LiveKit)
 
-A Mesa tem voz de verdade no deploy da Vercel. No GitHub Pages, que é estático, ela continua sem voz e simula quem fala.
+A Mesa tem voz de verdade no deploy da Vercel.
 
 1. Cada pessoa abre a Mesa, escolhe quem é em **engrenagem → Você é** e clica em **Entrar na voz**.
 2. O servidor gera um token para a sala daquela campanha (`POST /api/livekit/token`) e o navegador conecta ao LiveKit.
@@ -114,7 +114,7 @@ pnpm dev          # http://localhost:3000
 
 **Deploy:**
 - **Vercel** (app com login e voz): cada push na `main` publica. Root Directory `apps/web`.
-- **GitHub Pages** (protótipo e design system, estático): `.github/workflows/pages.yml`, em https://olxxz.github.io/fellowship/. O workflow remove `app/(conta)` antes do build ([ADR 0015](docs/adr/0015-app-na-vercel-prototipo-no-pages.md)).
+- **GitHub Pages**: só redireciona para a Vercel (`.github/workflows/pages.yml`). https://olxxz.github.io/fellowship/ e qualquer caminho dele abrem o mesmo caminho em https://joinfellowship.vercel.app.
 - **Supabase**: a integração com o GitHub aplica `supabase/migrations` a cada push na `main`.
 
 ## Convenções
