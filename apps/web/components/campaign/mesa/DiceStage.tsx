@@ -2,6 +2,7 @@
 
 import type { RollPayload } from "@fellowship/db";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef } from "react";
+import { createDiceBox, type DiceBoxLike, diceStyle, loadDiceStyle, prepareStyle } from "@/lib/dice3d";
 import styles from "./Mesa.module.sass";
 
 // Dados 3D por cima do palco. O resultado já vem do servidor: a física só anima até a face sorteada
@@ -9,14 +10,6 @@ import styles from "./Mesa.module.sass";
 
 const SIDES = new Set([4, 6, 8, 10, 12, 20, 100]);
 const MAX_DICE = 12;
-
-interface DiceBoxLike {
-  initialize: () => Promise<void>;
-  roll: (notation: string) => Promise<unknown>;
-  add: (notation: string) => Promise<unknown>;
-  clearDice: () => void;
-  updateConfig: (config: Record<string, unknown>) => Promise<void> | void;
-}
 
 export interface DiceStageHandle {
   show: (roll: RollPayload, color?: string) => void;
@@ -45,21 +38,7 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
   const id = useRef(`dados-${useId().replace(/[^a-zA-Z0-9]/g, "")}`);
 
   const getBox = useCallback(() => {
-    box.current ??= import("@3d-dice/dice-box-threejs").then(async (mod) => {
-      const DiceBox = (mod as unknown as { default: new (selector: string, config: Record<string, unknown>) => DiceBoxLike }).default;
-      const b = new DiceBox(`#${id.current}`, {
-        sounds: false,
-        shadows: true,
-        theme_material: "plastic",
-        theme_customColorset: { name: "fellowship", foreground: "#f5efe6", background: "#7a1e2b", outline: "#1a0d10", texture: "none", material: "plastic" },
-        light_intensity: 0.9,
-        gravity_multiplier: 400,
-        baseScale: 90,
-        strength: 1.2,
-      });
-      await b.initialize();
-      return b;
-    });
+    box.current ??= createDiceBox(`#${id.current}`);
     return box.current;
   }, []);
 
@@ -73,7 +52,8 @@ export const DiceStage = forwardRef<DiceStageHandle>(function DiceStage(_, ref) 
       queue.current = queue.current
         .then(() => getBox())
         .then(async (b) => {
-          await b.updateConfig({ theme_customColorset: { name: `c${color ?? "padrao"}`, foreground: "#ffffff", background: color ?? "#7a1e2b", outline: "#111111", texture: "none", material: "plastic" } });
+          const apply = await prepareStyle(b, diceStyle(loadDiceStyle()), color);
+          apply();
           // Já tem dado na mesa: soma este (não apaga os outros). Sem nada: rola do zero.
           const run = onTable.current ? b.add(notation) : b.roll(notation);
           onTable.current = true;

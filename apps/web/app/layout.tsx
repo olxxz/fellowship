@@ -9,6 +9,7 @@ import { APP_ICON_SVG_DATA_URI } from "@/lib/appIcon";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
 import { DemoProvider } from "@/lib/demo/store";
 import { siteUrl } from "@/lib/site";
+import { terminalFont } from "@/lib/fonts";
 import { themeScript } from "@/lib/theme";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -49,7 +50,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // suppressHydrationWarning: o script abaixo pode pôr data-theme no <html> antes do React hidratar.
-    <html lang="pt-BR" className={`${inter.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${inter.variable} ${spaceGrotesk.variable} ${terminalFont.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
