@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/DiceStage";
 import { adventuresVersion, loadSave, storeSave, subscribeAdventures, type AdventureSave } from "@/lib/adventures/progress";
+import { asset } from "@/lib/adventures/asset";
 import styles from "./Adventure.module.sass";
 import { AsciiArt } from "./AsciiArt";
 import { useHotkey } from "@/lib/hotkeys";
@@ -15,9 +16,7 @@ function rollD20() {
   return 1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 20);
 }
 
-
 /** Endereço de imagem da aventura: arquivos de public/ ganham o prefixo do site estático. */
-const asset = (src: string) => (src.startsWith("/") ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${src}` : src);
 
 const ENDING = {
   vitoria: { title: "Vitória", text: "Você chegou ao melhor final." },
@@ -104,7 +103,9 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
         {a.capaImagem ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className={styles.coverImage} src={asset(a.capaImagem)} alt="" />
-        ) : a.capa && <AsciiArt art={a.capa} layers={a.capaCamadas} size="cover" />}
+        ) : (
+          a.capa && <AsciiArt art={a.capa} layers={a.capaCamadas} size="cover" />
+        )}
         <h1 className={styles.introTitle}>{a.titulo}</h1>
         <p className={styles.introMeta}>
           {a.genero} · solo · ~{a.duracao} min · {a.autor}
@@ -138,8 +139,10 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
     </main>
   );
 
-  const body = showIntro ? intro : (
-    <main className={styles.wrap}>
+  const body = showIntro ? (
+    intro
+  ) : (
+    <main className={`${styles.wrap} ${styles.play}`}>
       {!embedded && <h1 className={styles.heading}>{a.titulo}</h1>}
 
       <div className={styles.status} aria-label="Seu personagem">
@@ -181,7 +184,9 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                       {info.imagem ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img className={styles.popImage} src={asset(info.imagem)} alt="" />
-                      ) : info.arte && <AsciiArt art={info.arte} layers={info.arteCamadas} size="mini" />}
+                      ) : (
+                        info.arte && <AsciiArt art={info.arte} layers={info.arteCamadas} size="mini" />
+                      )}
                       <p className={styles.itemText}>{info.descricao ?? "Sem descrição."}</p>
                     </Popover.Popup>
                   </Popover.Root>
@@ -204,7 +209,9 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
                     {n.imagem ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className={styles.popImage} src={asset(n.imagem)} alt="" />
-                    ) : n.arte && <AsciiArt art={n.arte} layers={n.arteCamadas} size="mini" />}
+                    ) : (
+                      n.arte && <AsciiArt art={n.arte} layers={n.arteCamadas} size="mini" />
+                    )}
                     <p className={styles.itemText}>{n.descricao}</p>
                   </Popover.Popup>
                 </Popover.Root>
@@ -215,31 +222,38 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
       </div>
 
       <section className={styles.scene} key={`${state.cena}-${state.caminho.length}`} aria-live="polite">
-        <h2 className={styles.sceneTitle}>{scene.titulo}</h2>
-        {scene.imagem && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className={styles.sceneImage} src={asset(scene.imagem)} alt="" />
+        {(scene.imagem || scene.arte) && (
+          <div className={styles.sceneArt}>
+            {scene.imagem ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className={styles.sceneImage} src={asset(scene.imagem)} alt="" />
+            ) : (
+              scene.arte && <AsciiArt art={scene.arte} layers={scene.arteCamadas} />
+            )}
+          </div>
         )}
-        {!scene.imagem && scene.arte && <AsciiArt art={scene.arte} layers={scene.arteCamadas} />}
-        {check && (
-          <p className={styles.check}>
-            Teste de {statName(check.stat)}: <strong className={check.ok ? styles.ok : styles.fail}>{check.total}</strong>
-            <span>
-              (d20 {check.roll} {check.bonus >= 0 ? "+" : "−"} {Math.abs(check.bonus)}, precisava de {check.cd}) · {check.ok ? "passou" : "não passou"}
-            </span>
-          </p>
-        )}
-        {lost > 0 && (
-          <p className={`${styles.check} ${styles.damage}`}>
-            Você perdeu <strong className={styles.fail}>{lost}</strong> de vida
-            <span>({danos.map((d) => `${d.formula}: ${d.dice.map((x) => x.value).join(" + ")}${d.total !== d.dice.reduce((t, x) => t + x.value, 0) ? ` → ${d.total}` : ""}`).join(", ")})</span>
-          </p>
-        )}
-        {scene.texto.split(/\n\n+/).map((p, i) => (
-          <p key={i} className={styles.paragraph}>
-            {p}
-          </p>
-        ))}
+        <div className={styles.sceneText}>
+          <h2 className={styles.sceneTitle}>{scene.titulo}</h2>
+          {check && (
+            <p className={styles.check}>
+              Teste de {statName(check.stat)}: <strong className={check.ok ? styles.ok : styles.fail}>{check.total}</strong>
+              <span>
+                (d20 {check.roll} {check.bonus >= 0 ? "+" : "−"} {Math.abs(check.bonus)}, precisava de {check.cd}) · {check.ok ? "passou" : "não passou"}
+              </span>
+            </p>
+          )}
+          {lost > 0 && (
+            <p className={`${styles.check} ${styles.damage}`}>
+              Você perdeu <strong className={styles.fail}>{lost}</strong> de vida
+              <span>({danos.map((d) => `${d.formula}: ${d.dice.map((x) => x.value).join(" + ")}${d.total !== d.dice.reduce((t, x) => t + x.value, 0) ? ` → ${d.total}` : ""}`).join(", ")})</span>
+            </p>
+          )}
+          {scene.texto.split(/\n\n+/).map((p, i) => (
+            <p key={i} className={styles.paragraph}>
+              {p}
+            </p>
+          ))}
+        </div>
       </section>
 
       {scene.fim ? (
@@ -269,7 +283,9 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
           {choices.map((c, i) => (
             <button key={i} type="button" className={styles.choice} disabled={!!rolling} onClick={() => pick(c)}>
               <span>
-                <kbd className={styles.choiceKey} aria-hidden="true">{i + 1}</kbd>
+                <kbd className={styles.choiceKey} aria-hidden="true">
+                  {i + 1}
+                </kbd>
                 {c.texto}
               </span>
               {c.teste && (
@@ -310,4 +326,3 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
     </div>
   );
 }
-

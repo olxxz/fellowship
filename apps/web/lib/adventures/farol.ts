@@ -21,6 +21,7 @@ export const farol: Adventure = {
   autor: "Fellowship",
   duracao: 20,
   genero: "Mistério",
+  banner: "/aventuras/banner-farol-de-vel.webp",
   sigla: "FV",
   cor: "#3d5a73",
   saga: { id: "sino-de-vel", nome: "O Sino de Vel", ordem: 2 },

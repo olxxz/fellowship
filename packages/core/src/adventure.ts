@@ -205,6 +205,8 @@ export interface Adventure {
   capaCamadas?: string;
   /** Ilustração da abertura; tem preferência sobre a capa em texto. */
   capaImagem?: string;
+  /** Faixa larga (3:1) para a vitrine e o topo da barra; na direção de arte das sagas, ASCII renderizado em imagem. */
+  banner?: string;
   personagem?: AdventureCharacter;
   /** Personagens da história (chave → ficha). */
   personagens?: Record<string, AdventureNpc>;

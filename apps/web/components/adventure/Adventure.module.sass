@@ -612,3 +612,56 @@
   font-size: 15px
   font-weight: 600
   margin: 0
+
+// Jogando, em tela larga: a ficha numa coluna à esquerda, a arte ao lado do texto e as escolhas embaixo.
+// Assim a cena cabe sem rolar; só rola se o texto for muito longo.
+.sceneArt, .sceneText
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+  min-width: 0
+
+@media (min-width: 1100px)
+  .play
+    max-width: 1320px
+    display: grid
+    grid-template-columns: 250px minmax(0, 1fr)
+    grid-template-rows: auto auto auto 1fr
+    grid-template-areas: "head head" "status scene" "status choices" "status ."
+    align-items: start
+    gap: var(--space-4) var(--space-5)
+    padding-bottom: var(--space-6)
+    > .heading
+      grid-area: head
+    > .status
+      grid-area: status
+      grid-template-columns: 1fr
+      grid-template-areas: "life" "attrs" "items" "npcs"
+      position: sticky
+      top: 0
+    > .scene
+      grid-area: scene
+      display: grid
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr)
+      align-items: center
+      gap: var(--space-5)
+      min-height: 0
+      &:not(:has(.sceneArt))
+        grid-template-columns: 1fr
+    > .choices, > .ending
+      grid-area: choices
+    .attrs
+      justify-content: flex-start
+    // Ao lado do texto a arte tem espaço: letra maior (até 11px).
+    .ascii_scene
+      font-size: min(11px, calc((100cqw - 2 * var(--space-2)) / (var(--cols) * 0.61)))
+
+.cardBanner
+  display: block
+  max-width: none
+  align-self: stretch
+  width: calc(100% + 2 * var(--space-4))
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-1)
+  aspect-ratio: 3 / 1
+  object-fit: cover
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0

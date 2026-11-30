@@ -1,6 +1,7 @@
 import type { Adventure } from "@fellowship/core";
 import { Icon } from "@fellowship/ui";
 import Link from "next/link";
+import { asset } from "@/lib/adventures/asset";
 import styles from "./Adventure.module.sass";
 
 /** Vitrine de aventuras: por enquanto só as de teste, para jogar sozinho, só com texto. */
@@ -45,6 +46,10 @@ export function AdventureShowcase({ adventures, backHref, hrefBase = "/aventuras
               {g.items.map((a) => (
                 <li key={a.id}>
                   <Link href={`${hrefBase}/${a.id}`} className={styles.card} style={{ ["--card-color" as string]: a.cor }}>
+                    {a.banner && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className={styles.cardBanner} src={asset(a.banner)} alt="" />
+                    )}
                     <span className={styles.cardTitle}>{a.titulo}</span>
                     <span className={styles.cardText}>{a.resumo}</span>
                     <span className={styles.tags}>

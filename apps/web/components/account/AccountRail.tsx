@@ -15,11 +15,30 @@ export function AccountRail({ spaces, initial, ...rest }: { spaces: RailSpace[];
   const { space, adventure } = useParams<{ space?: string; adventure?: string }>();
   const path = usePathname();
   const started = useSyncExternalStore(subscribeAdventures, startedIds, () => "");
-  const adventures = started
+  // Histórias da mesma saga viram um ícone só (o da saga); o ícone fica ativo em qualquer uma delas.
+  const list = started
     .split(",")
     .map((id) => adventureById(id))
-    .filter((a) => !!a)
-    .map((a) => ({ id: a.id, name: a.titulo, short: a.sigla, color: a.cor, href: `/a/${a.id}` }));
+    .filter((a) => !!a);
+  const adventures: RailSpace[] = [];
+  const seen = new Set<string>();
+  for (const a of list) {
+    if (!a.saga) {
+      adventures.push({ id: a.id, name: a.titulo, short: a.sigla, color: a.cor, href: `/a/${a.id}` });
+      continue;
+    }
+    if (seen.has(a.saga.id)) continue;
+    seen.add(a.saga.id);
+    const inSaga = list.filter((x) => x.saga?.id === a.saga!.id);
+    const active = inSaga.find((x) => x.id === adventure);
+    const initials = a.saga.nome
+      .split(/\s+/)
+      .filter((w) => w.length > 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("")
+      .slice(0, 2);
+    adventures.push({ id: active?.id ?? a.id, name: `Saga ${a.saga.nome}`, short: initials || a.sigla, color: a.cor, href: `/a/${active?.id ?? a.id}` });
+  }
   const [counts, setCounts] = useState(initial);
   const load = useCallback(async () => {
     const { data } = await getBrowserClient().rpc("space_unread");
