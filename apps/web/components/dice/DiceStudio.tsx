@@ -1,151 +1,246 @@
 "use client";
 
-import { Button, ColorPicker, cx } from "@fellowship/ui";
-import { DEFAULT_DICE, DICE_FONTS, DICE_MATERIALS, DICE_PRESETS, DICE_SYMBOLS, DICE_TEXTURES, type DicePrefs, parseDicePrefs } from "@/lib/dice3d";
+import { Button, ColorPicker, cx, Icon } from "@fellowship/ui";
+import { useState } from "react";
+import { DEFAULT_DICE, DICE_FONTS, diceFont, DICE_MATERIALS, DICE_PRESETS, DICE_SYMBOLS, DICE_TEXTURES, type DiceAdjust, type DicePrefs, NO_ADJUST, parseDicePrefs } from "@/lib/dice3d";
 import { usePref } from "@/lib/prefs";
 import { DicePreview } from "./DicePreview";
+import { FacePreview } from "./FacePreview";
 import styles from "./Dice.module.sass";
 
 /** Cor de exemplo para "a cor de quem rolou" na prévia. */
 const SAMPLE = "#3d6e8f";
+const asset = (src: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${src}`;
+const texUrl = (id?: string) => {
+  const file = DICE_TEXTURES.find((t) => t.id === id)?.file;
+  return file ? `url("${asset(`/dice/textures/${file}.webp`)}")` : undefined;
+};
+
+const TABS = [
+  { id: "prontos", nome: "Prontos", icon: "sparkle" },
+  { id: "numeros", nome: "Números", icon: "pencil" },
+  { id: "cor", nome: "Cor e material", icon: "sun" },
+  { id: "textura", nome: "Textura", icon: "layers" },
+  { id: "extras", nome: "Símbolo, efeitos e som", icon: "star" },
+] as const;
+
+const SWATCHES = ["#7a1e2b", "#a8322c", "#d4a24c", "#a8762f", "#2f6b3a", "#3d6e8f", "#4b3f8f", "#6b5bd6", "#c06a9a", "#efe3c8", "#e8e6e1", "#2a2a2e", "#0d0f0c"];
 
 /**
- * Área de dados: cada parte do estilo se escolhe separada (fonte, cor, material, textura, símbolo, críticos e som)
- * e a prévia rola de novo a cada mudança. Também há combinações prontas, como a da saga do Sino de Vel.
+ * Editor de dados: à esquerda os dados rolando e as faces de perto (para acertar a posição dos números); à direita,
+ * cada parte do estilo com amostras. Tudo fica salvo neste navegador e vale para os seus dados na Mesa.
  */
 export function DiceStudio() {
   const [raw, setRaw] = usePref<string>("dados", "");
   const prefs = parseDicePrefs(raw || null);
   const set = (patch: Partial<DicePrefs>) => setRaw(JSON.stringify({ ...prefs, ...patch }));
-
-  const chip = (on: boolean) => cx(styles.chip, on && styles.chipOn);
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("numeros");
+  const adj: DiceAdjust = { ...NO_ADJUST, ...prefs.ajustes[prefs.fonte] };
+  const setAdj = (patch: Partial<DiceAdjust>) => set({ ajustes: { ...prefs.ajustes, [prefs.fonte]: { ...adj, ...patch } } });
+  const bodyColor = prefs.cor ?? SAMPLE;
 
   return (
     <div className={styles.studio}>
       <div className={styles.studioPreview}>
         <DicePreview prefs={prefs} color={SAMPLE} big tests />
-        <p className={styles.help}>Na Mesa, os seus dados rolam assim para todo mundo. Com “cor de quem rolou”, cada personagem rola na própria cor.</p>
+        <FacePreview prefs={prefs} color={SAMPLE} />
+        <p className={styles.help}>Em cima, os dados rolando como na Mesa. Embaixo, as faces de perto: a cruz marca o centro, para conferir se o número está no meio.</p>
       </div>
 
       <div className={styles.studioControls}>
-        <section className={styles.group}>
-          <h2 className={styles.h2}>Combinações prontas</h2>
-          <div className={styles.presets}>
-            {DICE_PRESETS.map((p) => (
-              <button key={p.id} type="button" className={styles.preset} onClick={() => set(p.prefs)}>
-                <span className={styles.swatch} style={{ background: p.prefs.cor ?? SAMPLE, color: p.prefs.numeros ?? "#fff" }}>
-                  {p.prefs.simbolo || "20"}
-                </span>
-                <span>
+        <nav className={styles.tabs} role="tablist" aria-label="Partes do dado">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={cx(styles.tab, tab === t.id && styles.tabOn)} onClick={() => setTab(t.id)}>
+              <Icon name={t.icon} size={16} /> {t.nome}
+            </button>
+          ))}
+        </nav>
+
+        {tab === "prontos" && (
+          <section className={styles.group}>
+            <p className={styles.help}>Combinações prontas. Escolher uma preenche tudo; dá para mexer depois.</p>
+            <div className={styles.tiles}>
+              {DICE_PRESETS.map((p) => (
+                <button key={p.id} type="button" className={styles.tile} onClick={() => set(p.prefs)}>
+                  <span
+                    className={styles.tileArt}
+                    data-texture={p.prefs.textura !== "none" ? "" : undefined}
+                    style={{
+                      ["--die" as string]: p.prefs.cor ?? SAMPLE,
+                      color: p.prefs.numeros ?? "#fff",
+                      fontFamily: diceFont(p.prefs.fonte ?? "classica").family(),
+                      backgroundImage: texUrl(p.prefs.textura),
+                    }}
+                  >
+                    <span className={styles.miniD20}>{p.prefs.simbolo || "20"}</span>
+                  </span>
                   <strong>{p.nome}</strong>
                   {p.saga && <span className={styles.badge}>Saga</span>}
                   <span className={styles.help}>{p.descricao}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
-        <section className={styles.group}>
-          <h2 className={styles.h2}>Fonte dos números</h2>
-          <div className={styles.options}>
-            {DICE_FONTS.map((f) => (
-              <label key={f.id} className={cx(styles.option, prefs.fonte === f.id && styles.optionOn)}>
-                <input type="radio" name="fonte" checked={prefs.fonte === f.id} onChange={() => set({ fonte: f.id })} />
+        {tab === "numeros" && (
+          <>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Fonte</h2>
+              <div className={styles.fontGrid}>
+                {DICE_FONTS.map((f) => (
+                  <button key={f.id} type="button" className={cx(styles.fontTile, prefs.fonte === f.id && styles.tileOn)} onClick={() => set({ fonte: f.id })} aria-pressed={prefs.fonte === f.id}>
+                    <span className={styles.fontSample} style={{ fontFamily: f.family() }}>
+                      20
+                    </span>
+                    <span className={styles.fontName}>{f.nome}</span>
+                    <span className={styles.help}>{f.estilo}</span>
+                  </button>
+                ))}
+              </div>
+              <div className={styles.chips}>
+                <button type="button" className={cx(styles.chip, prefs.numerais === "normal" && styles.chipOn)} onClick={() => set({ numerais: "normal" })}>
+                  Números normais
+                </button>
+                <button type="button" className={cx(styles.chip, prefs.numerais === "ascii" && styles.chipOn)} onClick={() => set({ numerais: "ascii" })}>
+                  Números em ASCII
+                </button>
+              </div>
+              {prefs.numerais === "ascii" && (
+                <p className={styles.help}>Cada número desenhado com traços, como num visor de sete segmentos (sempre na fonte de terminal). Fica melhor nos dados grandes.</p>
+              )}
+            </section>
+
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Posição dos números</h2>
+              <label className={styles.switchRow}>
+                <input type="checkbox" role="switch" checked={prefs.auto} onChange={(e) => set({ auto: e.target.checked })} />
                 <span>
-                  <strong className={f.id !== "classica" ? styles.terminal : undefined}>{f.nome}</strong>
-                  <span className={styles.help}>{f.descricao}</span>
+                  Centralizar sozinho <span className={styles.help}>Mede o número em cada fonte e põe no meio da face, com a altura dos números da Arial.</span>
                 </span>
               </label>
-            ))}
-          </div>
-        </section>
+              <p className={styles.help}>Ajuste fino para a fonte {DICE_FONTS.find((f) => f.id === prefs.fonte)?.nome} (cada fonte guarda o seu):</p>
+              <Slider label="Para os lados" value={adj.x} min={-20} max={20} step={0.5} unit="%" onChange={(x) => setAdj({ x })} />
+              <Slider label="Para cima e para baixo" value={adj.y} min={-20} max={20} step={0.5} unit="%" onChange={(y) => setAdj({ y })} />
+              <Slider label="Tamanho" value={Math.round(adj.escala * 100)} min={50} max={160} step={1} unit="%" onChange={(v) => setAdj({ escala: v / 100 })} />
+              <div>
+                <Button icon="close" onClick={() => setAdj(NO_ADJUST)}>
+                  Zerar ajuste desta fonte
+                </Button>
+              </div>
+            </section>
+          </>
+        )}
 
-        <section className={styles.group}>
-          <h2 className={styles.h2}>Cor</h2>
-          <div className={styles.chips}>
-            <button type="button" className={chip(prefs.cor === null)} onClick={() => set({ cor: null })}>
-              Cor de quem rolou
-            </button>
-            <button type="button" className={chip(prefs.cor !== null)} onClick={() => set({ cor: prefs.cor ?? "#7a1e2b" })}>
-              Escolher uma cor
-            </button>
-          </div>
-          {prefs.cor !== null && <ColorPicker label="Cor do dado" value={prefs.cor} onChange={(cor) => set({ cor })} />}
-          <div className={styles.chips}>
-            <button type="button" className={chip(prefs.numeros === null)} onClick={() => set({ numeros: null })}>
-              Números automáticos
-            </button>
-            <button type="button" className={chip(prefs.numeros !== null)} onClick={() => set({ numeros: prefs.numeros ?? "#ffffff" })}>
-              Escolher a cor dos números
-            </button>
-          </div>
-          {prefs.numeros !== null && <ColorPicker label="Cor dos números" value={prefs.numeros} onChange={(numeros) => set({ numeros })} />}
-        </section>
+        {tab === "cor" && (
+          <>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Cor do dado</h2>
+              <div className={styles.swatches}>
+                <button type="button" className={cx(styles.swatchBtn, styles.swatchAuto, prefs.cor === null && styles.tileOn)} onClick={() => set({ cor: null })} title="Cor de quem rolou">
+                  <Icon name="users" size={16} />
+                </button>
+                {SWATCHES.map((c) => (
+                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.cor === c && styles.tileOn)} style={{ background: c }} onClick={() => set({ cor: c })} aria-label={c} />
+                ))}
+              </div>
+              <p className={styles.help}>{prefs.cor === null ? "Cada personagem rola na própria cor." : "Uma cor só, para todos os seus dados."}</p>
+              {prefs.cor !== null && <ColorPicker label="Outra cor" value={prefs.cor} onChange={(cor) => set({ cor })} />}
+            </section>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Cor dos números</h2>
+              <div className={styles.swatches}>
+                <button type="button" className={cx(styles.swatchBtn, styles.swatchAuto, prefs.numeros === null && styles.tileOn)} onClick={() => set({ numeros: null })} title="Automática">
+                  A
+                </button>
+                {["#ffffff", "#fff1c9", "#f2e28b", "#7fd18b", "#e8e6e1", "#2a2a2e", "#4a3218", "#0d0f0c"].map((c) => (
+                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.numeros === c && styles.tileOn)} style={{ background: c }} onClick={() => set({ numeros: c })} aria-label={c} />
+                ))}
+              </div>
+              {prefs.numeros !== null && <ColorPicker label="Outra cor" value={prefs.numeros} onChange={(numeros) => set({ numeros })} />}
+            </section>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Material</h2>
+              <div className={styles.tiles4}>
+                {DICE_MATERIALS.map((m) => (
+                  <button key={m.id} type="button" className={cx(styles.matTile, prefs.material === m.id && styles.tileOn)} onClick={() => set({ material: m.id })}>
+                    <span className={styles.matArt} data-material={m.id} style={{ ["--mat" as string]: bodyColor }} />
+                    {m.nome}
+                  </button>
+                ))}
+              </div>
+              <p className={styles.help}>Vidro e metal refletem um estúdio de luz; o vidro também fica translúcido.</p>
+            </section>
+          </>
+        )}
 
-        <section className={styles.group}>
-          <h2 className={styles.h2}>Material</h2>
-          <div className={styles.chips}>
-            {DICE_MATERIALS.map((m) => (
-              <button key={m.id} type="button" className={chip(prefs.material === m.id)} onClick={() => set({ material: m.id })}>
-                {m.nome}
-              </button>
-            ))}
-          </div>
-          <p className={styles.help}>Vidro e metal refletem um estúdio de luz (mapa de reflexo); o vidro também fica translúcido.</p>
-        </section>
+        {tab === "textura" && (
+          <section className={styles.group}>
+            <div className={styles.texGrid}>
+              {DICE_TEXTURES.map((t) => (
+                <button key={t.id} type="button" className={cx(styles.texTile, prefs.textura === t.id && styles.tileOn)} onClick={() => set({ textura: t.id })}>
+                  <span className={styles.texArt} style={{ backgroundColor: bodyColor, backgroundImage: texUrl(t.id) }} />
+                  {t.nome}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
-        <section className={styles.group}>
-          <h2 className={styles.h2}>Textura</h2>
-          <div className={styles.chips}>
-            {DICE_TEXTURES.map((t) => (
-              <button key={t.id} type="button" className={chip(prefs.textura === t.id)} onClick={() => set({ textura: t.id })}>
-                {t.nome}
-              </button>
-            ))}
-          </div>
-        </section>
+        {tab === "extras" && (
+          <>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Símbolo no maior número</h2>
+              <p className={styles.help}>O 20 do d20 (e o maior de cada dado) vira um símbolo seu.</p>
+              <div className={styles.symbols}>
+                {DICE_SYMBOLS.map((s) => (
+                  <button key={s || "nenhum"} type="button" className={cx(styles.symbolTile, prefs.simbolo === s && styles.tileOn)} onClick={() => set({ simbolo: s })}>
+                    {s || <span className={styles.symbolNone}>20</span>}
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Efeitos e som</h2>
+              <label className={styles.switchRow}>
+                <input type="checkbox" role="switch" checked={prefs.criticos} onChange={(e) => set({ criticos: e.target.checked })} />
+                <span>
+                  Crítico e falha <span className={styles.help}>O dado acende no 20 natural e racha no 1 natural.</span>
+                </span>
+              </label>
+              <label className={styles.switchRow}>
+                <input type="checkbox" role="switch" checked={prefs.som} onChange={(e) => set({ som: e.target.checked })} />
+                <span>
+                  Som <span className={styles.help}>Barulho dos dados na mesa.</span>
+                </span>
+              </label>
+              {prefs.som && <Slider label="Volume" value={prefs.volume} min={0} max={100} step={1} unit="%" onChange={(volume) => set({ volume })} />}
+            </section>
+          </>
+        )}
 
-        <section className={styles.group}>
-          <h2 className={styles.h2}>Símbolo no maior número</h2>
-          <p className={styles.help}>O 20 do d20 (e o maior de cada dado) vira um símbolo seu.</p>
-          <div className={styles.chips}>
-            {DICE_SYMBOLS.map((s) => (
-              <button key={s || "nenhum"} type="button" className={chip(prefs.simbolo === s)} onClick={() => set({ simbolo: s })}>
-                {s || "Número"}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.group}>
-          <h2 className={styles.h2}>Efeitos e som</h2>
-          <label className={styles.switchRow}>
-            <input type="checkbox" role="switch" checked={prefs.criticos} onChange={(e) => set({ criticos: e.target.checked })} />
-            <span>
-              Crítico e falha <span className={styles.help}>O dado acende no 20 natural e racha no 1 natural.</span>
-            </span>
-          </label>
-          <label className={styles.switchRow}>
-            <input type="checkbox" role="switch" checked={prefs.som} onChange={(e) => set({ som: e.target.checked })} />
-            <span>
-              Som <span className={styles.help}>Barulho dos dados na mesa.</span>
-            </span>
-          </label>
-          {prefs.som && (
-            <label className={styles.range}>
-              Volume
-              <input type="range" min={0} max={100} value={prefs.volume} onChange={(e) => set({ volume: Number(e.target.value) })} />
-            </label>
-          )}
-        </section>
-
-        <div>
+        <div className={styles.footer}>
           <Button icon="close" onClick={() => setRaw(JSON.stringify(DEFAULT_DICE))}>
-            Voltar ao padrão
+            Voltar tudo ao padrão
           </Button>
         </div>
       </div>
     </div>
+  );
+}
+
+function Slider({ label, value, min, max, step, unit, onChange }: { label: string; value: number; min: number; max: number; step: number; unit: string; onChange: (v: number) => void }) {
+  return (
+    <label className={styles.slider}>
+      <span className={styles.sliderHead}>
+        {label}
+        <output>
+          {value > 0 && unit === "%" && min < 0 ? "+" : ""}
+          {value}
+          {unit}
+        </output>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
   );
 }

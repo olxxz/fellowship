@@ -6,13 +6,27 @@
 // dado, que a biblioteca guarda num cache global; por isso são trocados logo antes de cada rolagem (que cria os
 // dados na hora) e voltam ao normal depois.
 import { readableOn } from "@fellowship/ui";
-import { terminalFont } from "@/lib/fonts";
+import { bebas, cinzel, creepster, fell, metamorphous, orbitron, pirata, pixel, spaceMono, terminalFont, uncial } from "@/lib/fonts";
 
-export type DiceFont = "classica" | "terminal" | "ascii";
+export type DiceFont = "classica" | "terminal" | "serifa" | "cinzel" | "fell" | "uncial" | "pirata" | "metamorphous" | "pixel" | "orbitron" | "mono" | "bebas" | "creepster";
+
+/** Ajuste dos números na face: deslocamento (em % da face) e tamanho. */
+export interface DiceAdjust {
+  x: number;
+  y: number;
+  escala: number;
+}
+export const NO_ADJUST: DiceAdjust = { x: 0, y: 0, escala: 1 };
 export type DiceMaterial = "plastico" | "metal" | "vidro" | "madeira";
 
 export interface DicePrefs {
   fonte: DiceFont;
+  /** Números normais ou desenhados em ASCII (sete segmentos). */
+  numerais: "normal" | "ascii";
+  /** Centraliza sozinho: mede o número na fonte escolhida e o põe no meio da face, na altura dos da Arial. */
+  auto: boolean;
+  /** Ajuste fino por fonte (cada fonte tem tamanho e linha diferentes). */
+  ajustes: Partial<Record<DiceFont, DiceAdjust>>;
   /** Cor do dado; nulo = a cor de quem rolou (personagem ou pessoa). */
   cor: string | null;
   /** Cor dos números; nulo = automática (clara ou escura, conforme o dado). */
@@ -29,13 +43,37 @@ export interface DicePrefs {
   volume: number;
 }
 
-export const DEFAULT_DICE: DicePrefs = { fonte: "classica", cor: null, numeros: null, material: "plastico", textura: "none", simbolo: "", criticos: true, som: false, volume: 60 };
+export const DEFAULT_DICE: DicePrefs = {
+  fonte: "classica",
+  numerais: "normal",
+  auto: true,
+  ajustes: {},
+  cor: null,
+  numeros: null,
+  material: "plastico",
+  textura: "none",
+  simbolo: "",
+  criticos: true,
+  som: false,
+  volume: 60,
+};
 
-export const DICE_FONTS: Array<{ id: DiceFont; nome: string; descricao: string }> = [
-  { id: "classica", nome: "Clássica", descricao: "Números em Arial, como sempre foi." },
-  { id: "terminal", nome: "Terminal", descricao: "Fonte de terminal (pixel), no estilo das artes em ASCII das aventuras." },
-  { id: "ascii", nome: "ASCII", descricao: "Cada número desenhado com traços e barras, como num visor de sete segmentos. Melhor nos dados grandes." },
+export const DICE_FONTS: Array<{ id: DiceFont; nome: string; estilo: string; family: () => string }> = [
+  { id: "classica", nome: "Clássica", estilo: "Arial", family: () => "Arial, Helvetica, sans-serif" },
+  { id: "terminal", nome: "Terminal", estilo: "Pixel de terminal", family: () => terminalFont.style.fontFamily },
+  { id: "serifa", nome: "Livro", estilo: "Serifa de livro", family: () => "Georgia, 'Times New Roman', serif" },
+  { id: "cinzel", nome: "Romana", estilo: "Letras de pedra", family: () => cinzel.style.fontFamily },
+  { id: "fell", nome: "Antiga", estilo: "Tipografia de 1700", family: () => fell.style.fontFamily },
+  { id: "uncial", nome: "Celta", estilo: "Manuscrito celta", family: () => uncial.style.fontFamily },
+  { id: "pirata", nome: "Gótica", estilo: "Blackletter", family: () => pirata.style.fontFamily },
+  { id: "metamorphous", nome: "Arcana", estilo: "Fantasia", family: () => metamorphous.style.fontFamily },
+  { id: "pixel", nome: "Arcade", estilo: "8 bits", family: () => pixel.style.fontFamily },
+  { id: "orbitron", nome: "Futurista", estilo: "Ficção científica", family: () => orbitron.style.fontFamily },
+  { id: "mono", nome: "Máquina", estilo: "Máquina de escrever", family: () => spaceMono.style.fontFamily },
+  { id: "bebas", nome: "Cartaz", estilo: "Condensada", family: () => bebas.style.fontFamily },
+  { id: "creepster", nome: "Terror", estilo: "Pingando", family: () => creepster.style.fontFamily },
 ];
+export const diceFont = (id: string) => DICE_FONTS.find((f) => f.id === id) ?? DICE_FONTS[0]!;
 
 export const DICE_MATERIALS: Array<{ id: DiceMaterial; nome: string; lib: string }> = [
   { id: "plastico", nome: "Plástico", lib: "plastic" },
@@ -45,26 +83,26 @@ export const DICE_MATERIALS: Array<{ id: DiceMaterial; nome: string; lib: string
 ];
 
 /** Texturas da biblioteca que fazem sentido sozinhas (as outras são temas de outros jogos). */
-export const DICE_TEXTURES: Array<{ id: string; nome: string }> = [
+export const DICE_TEXTURES: Array<{ id: string; nome: string; file?: string }> = [
   { id: "none", nome: "Lisa" },
-  { id: "marble", nome: "Mármore" },
-  { id: "wood", nome: "Madeira" },
-  { id: "paper", nome: "Papel" },
-  { id: "metal", nome: "Metal escovado" },
-  { id: "speckles", nome: "Granito" },
-  { id: "cloudy_2", nome: "Nuvens" },
-  { id: "water", nome: "Água" },
-  { id: "ice", nome: "Gelo" },
-  { id: "fire", nome: "Fogo" },
-  { id: "stars", nome: "Estrelas" },
-  { id: "astral", nome: "Astral" },
-  { id: "glitter", nome: "Purpurina" },
-  { id: "stainedglass", nome: "Vitral" },
-  { id: "dragon", nome: "Escamas de dragão" },
-  { id: "skulls", nome: "Caveiras" },
+  { id: "marble", nome: "Mármore", file: "marble" },
+  { id: "wood", nome: "Madeira", file: "wood" },
+  { id: "paper", nome: "Papel", file: "paper" },
+  { id: "metal", nome: "Metal escovado", file: "metal" },
+  { id: "speckles", nome: "Granito", file: "speckles" },
+  { id: "cloudy_2", nome: "Nuvens", file: "cloudy.alt" },
+  { id: "water", nome: "Água", file: "water" },
+  { id: "ice", nome: "Gelo", file: "ice" },
+  { id: "fire", nome: "Fogo", file: "fire" },
+  { id: "stars", nome: "Estrelas", file: "stars" },
+  { id: "astral", nome: "Astral", file: "astral" },
+  { id: "glitter", nome: "Purpurina", file: "glitter" },
+  { id: "stainedglass", nome: "Vitral", file: "stainedglass" },
+  { id: "dragon", nome: "Escamas de dragão", file: "dragon" },
+  { id: "skulls", nome: "Caveiras", file: "skulls" },
 ];
 
-export const DICE_SYMBOLS = ["", "⚓", "☠", "★", "♛", "✦", "☾", "☀", "♥", "⚔", "✠", "◆"];
+export const DICE_SYMBOLS = ["", "⚓", "☠", "★", "♛", "✦", "☾", "☀", "♥", "⚔", "✠", "◆", "☘", "⚜", "♞", "✿", "☯", "⌘"];
 
 /** Combinações prontas (sagas e estilos). Escolher uma preenche as partes; dá para mexer depois. */
 export const DICE_PRESETS: Array<{ id: string; nome: string; descricao: string; saga?: string; prefs: Partial<DicePrefs> }> = [
@@ -79,7 +117,7 @@ export const DICE_PRESETS: Array<{ id: string; nome: string; descricao: string; 
     id: "fosforo",
     nome: "Fósforo",
     descricao: "Tela de terminal antiga: dado preto e o número aceso em verde.",
-    prefs: { fonte: "terminal", cor: "#0d0f0c", numeros: "#7fd18b", material: "plastico", textura: "none", simbolo: "" },
+    prefs: { fonte: "terminal", numerais: "normal", cor: "#0d0f0c", numeros: "#7fd18b", material: "plastico", textura: "none", simbolo: "" },
   },
   {
     id: "pergaminho",
@@ -109,7 +147,11 @@ export function parseDicePrefs(raw: string | null): DicePrefs {
   if (raw === "terminal") return { ...DEFAULT_DICE, fonte: "terminal" };
   if (!raw.startsWith("{")) return DEFAULT_DICE;
   try {
-    return { ...DEFAULT_DICE, ...(JSON.parse(raw) as Partial<DicePrefs>) };
+    const v = { ...DEFAULT_DICE, ...(JSON.parse(raw) as Partial<DicePrefs> & { fonte?: string }) };
+    // Formato antigo: "ascii" era uma fonte.
+    if ((v.fonte as string) === "ascii") return { ...v, fonte: "terminal", numerais: "ascii" };
+    if (!DICE_FONTS.some((f) => f.id === v.fonte)) v.fonte = "classica";
+    return v;
   } catch {
     return DEFAULT_DICE;
   }
@@ -149,7 +191,13 @@ export interface DiceBoxLike {
   renderer?: unknown;
   scene?: { environment: unknown };
   diceList?: Array<{ material?: Array<{ opacity: number; transparent: boolean; needsUpdate: boolean; envMapIntensity?: number }> }>;
-  DiceFactory?: { get: (type: string) => { font: string; labels: unknown[]; shape: string }; materials_cache: Record<string, unknown> };
+  DiceFactory?: {
+    get: (type: string) => { font: string; labels: unknown[]; shape: string };
+    materials_cache: Record<string, unknown>;
+    createTextMaterial?: (...args: unknown[]) => unknown;
+    __adjust?: LabelAdjust | null;
+    __patched?: boolean;
+  };
 }
 
 /** Cria a mesa de dados num elemento (por seletor CSS). A biblioteca só baixa na primeira vez. */
@@ -183,6 +231,109 @@ async function ensureEnvironment(b: DiceBoxLike) {
   b.scene.environment = tex;
 }
 
+// --- Posição dos números ------------------------------------------------------------------------------------------
+// A biblioteca desenha cada número num canvas (fillText) com tamanho e linha de base pensados para a Arial. Em outras
+// fontes o número sai maior, menor ou fora do centro. Durante o desenho das faces trocamos fillText/strokeText por uma
+// versão que mede o número na fonte e o reposiciona: mesma altura dos números da Arial, centro no centro da face
+// (no automático), mais o ajuste fino da pessoa.
+
+export interface LabelAdjust extends DiceAdjust {
+  auto: boolean;
+}
+const ARIAL_DIGIT = 0.716; // altura dos algarismos da Arial, em relação ao tamanho da fonte
+const fontPx = (font: string) => {
+  const m = /([\d.]+)(pt|px)/.exec(font);
+  if (!m) return 16;
+  return m[2] === "pt" ? Number(m[1]) * (96 / 72) : Number(m[1]);
+};
+const lastPos = new WeakMap<CanvasRenderingContext2D, { x0: number; y0: number }>();
+const lastScale = new WeakMap<CanvasRenderingContext2D, number>();
+
+/** Desenha um rótulo como a biblioteca faria, mas centralizado e ajustado. `draw` é o fillText/strokeText original. */
+export function drawLabel(ctx: CanvasRenderingContext2D, raw: unknown, x: number, y: number, adj: LabelAdjust, draw: (t: string, x: number, y: number) => void) {
+  const text = String(raw);
+  const px = fontPx(ctx.font);
+  const face = ctx.canvas.width || px * 3;
+  // A biblioteca usa textBaseline "middle": o meio de um algarismo da Arial fica praticamente em y.
+  const cy = y - 0.012 * px;
+  const multi = text.includes("\n");
+  // O pontinho do 6 e do 9 ("  .") acompanha o número desenhado logo antes.
+  if (/^\s+\.$/.test(text)) {
+    const last = lastPos.get(ctx);
+    if (last) {
+      ctx.save();
+      ctx.translate(x + (adj.x / 100) * face, cy + (adj.y / 100) * face);
+      ctx.scale(adj.escala * (lastScale.get(ctx) ?? 1), adj.escala * (lastScale.get(ctx) ?? 1));
+      draw(text, last.x0, last.y0);
+      ctx.restore();
+      return;
+    }
+  }
+  let k = adj.escala;
+  let x0 = 0;
+  let y0 = y - cy;
+  if (adj.auto && !multi && text.trim()) {
+    const ref = ctx.measureText("8");
+    const h8 = ref.actualBoundingBoxAscent + ref.actualBoundingBoxDescent;
+    const norm = h8 > 0 ? Math.min(2.2, Math.max(0.45, (ARIAL_DIGIT * px) / h8)) : 1;
+    k *= norm;
+    const m = ctx.measureText(text);
+    x0 = -(m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
+    y0 = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    // Largura demais (ex.: "100" em fonte larga): encolhe para caber na face.
+    const width = (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) * k;
+    if (width > face * 0.5) k *= (face * 0.5) / width;
+  }
+  lastPos.set(ctx, { x0, y0 });
+  lastScale.set(ctx, k / adj.escala);
+  ctx.save();
+  ctx.translate(x + (adj.x / 100) * face, cy + (adj.y / 100) * face);
+  ctx.scale(k, k);
+  draw(text, x0, y0);
+  ctx.restore();
+}
+/** Envolve o desenho das faces da biblioteca (uma vez por mesa) para passar por drawLabel. */
+function patchFactory(f: NonNullable<DiceBoxLike["DiceFactory"]>) {
+  if (f.__patched || !f.createTextMaterial) return;
+  const original = f.createTextMaterial.bind(f);
+  f.createTextMaterial = (...args: unknown[]) => {
+    const adj = f.__adjust;
+    if (!adj) return original(...args);
+    const proto = CanvasRenderingContext2D.prototype;
+    const fill = proto.fillText;
+    const stroke = proto.strokeText;
+    proto.fillText = function (this: CanvasRenderingContext2D, t: string, x: number, y: number) {
+      drawLabel(this, t, x, y, adj, (tt, xx, yy) => fill.call(this, tt, xx, yy));
+    };
+    proto.strokeText = function (this: CanvasRenderingContext2D, t: string, x: number, y: number) {
+      drawLabel(this, t, x, y, adj, (tt, xx, yy) => stroke.call(this, tt, xx, yy));
+    };
+    try {
+      return original(...args);
+    } finally {
+      proto.fillText = fill;
+      proto.strokeText = stroke;
+    }
+  };
+  f.__patched = true;
+}
+
+/** Ajuste que vale para a fonte escolhida (o automático não vale para os números em ASCII, de várias linhas). */
+export function labelAdjust(prefs: DicePrefs): LabelAdjust {
+  return { ...NO_ADJUST, ...prefs.ajustes[prefs.fonte], auto: prefs.auto && prefs.numerais !== "ascii" };
+}
+
+/** Carrega a fonte antes de desenhar (o canvas não espera a fonte chegar). */
+export async function loadDiceFont(id: DiceFont) {
+  const family = diceFont(id).family();
+  try {
+    await document.fonts.load(`40pt ${family}`, "0123456789");
+  } catch {
+    // sem a API de fontes: desenha com o que tiver
+  }
+  return family;
+}
+
 const TYPES = ["d4", "d6", "d8", "d10", "d12", "d20", "d100"];
 const originals = new Map<string, unknown[]>();
 
@@ -192,14 +343,9 @@ const originals = new Map<string, unknown[]>();
  * devolve os moldes ao normal.
  */
 export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?: string) {
-  const font = prefs.fonte === "classica" ? "Arial" : `${terminalFont.style.fontFamily}, monospace`;
-  if (prefs.fonte !== "classica") {
-    try {
-      await document.fonts.load(`40pt ${terminalFont.style.fontFamily}`);
-    } catch {
-      // sem a API de fontes: desenha com o que tiver
-    }
-  }
+  const family = await loadDiceFont(prefs.fonte);
+  const font = prefs.numerais === "ascii" ? `${terminalFont.style.fontFamily}, monospace` : `${family}, sans-serif`;
+  if (prefs.numerais === "ascii") await loadDiceFont("terminal");
   const background = prefs.cor ?? rollerColor ?? "#7a1e2b";
   const foreground = prefs.numeros ?? readableOn(background);
   const material = DICE_MATERIALS.find((m) => m.id === prefs.material)?.lib ?? "plastic";
@@ -213,13 +359,15 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
   const before = () => {
     const f = b.DiceFactory;
     if (!f) return;
+    patchFactory(f);
+    f.__adjust = labelAdjust(prefs);
     for (const t of TYPES) {
       const die = f.get(t);
       if (!originals.has(t)) originals.set(t, [...die.labels]);
       die.font = font;
       const base = originals.get(t)!;
       if (die.shape === "d4") continue; // rótulos do d4 são outra estrutura: só a fonte muda
-      let labels = base.map((l) => (prefs.fonte === "ascii" && typeof l === "string" ? asciiNumber(l) : l));
+      let labels = base.map((l) => (prefs.numerais === "ascii" && typeof l === "string" ? asciiNumber(l) : l));
       if (prefs.simbolo) labels = [...labels.slice(0, -1), prefs.simbolo];
       die.labels = labels;
     }
