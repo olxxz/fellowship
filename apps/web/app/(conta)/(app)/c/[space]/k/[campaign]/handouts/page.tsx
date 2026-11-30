@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { HANDOUT_COLUMNS, HandoutView, type Handout } from "@/components/campaign/Handouts";
+import { HandoutView, type Handout } from "@/components/campaign/Handouts";
+import { HANDOUT_COLUMNS } from "@/lib/handouts";
 import styles from "@/components/campaign/Handouts.module.sass";
 import page from "@/components/compendium/Compendium.module.sass";
 import { LocalTime } from "@/components/common/LocalTime";

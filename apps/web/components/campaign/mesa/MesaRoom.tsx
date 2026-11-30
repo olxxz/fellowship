@@ -560,9 +560,9 @@ export function MesaRoom(props: {
   );
 
   const seatCards = live ? (
-    <MesaLiveCards room={voice.room!} seats={seats} portraits={portraits || mapMode} meId={me.id} onlyPresent={mapMode} inMesa={inMesa} />
+    <MesaLiveCards room={voice.room!} seats={seats} portraits={portraits || mapMode} meId={me.id} onlyPresent inMesa={inMesa} />
   ) : (
-    <MesaCards seats={seats} presence={presence} portraits={portraits || mapMode} meId={me.id} onlyPresent={mapMode} />
+    <MesaCards seats={seats} presence={presence} portraits={portraits || mapMode} meId={me.id} onlyPresent />
   );
 
   const preparing = isMaster && scene && scene.id !== map.data.activeId;
@@ -637,6 +637,16 @@ export function MesaRoom(props: {
               <div className={styles.hudTop}>
                 <div className={styles.hudSeats}>{seatCards}</div>
               </div>
+              {isMaster && editTiles && (
+                <div className={styles.preparing} role="status" style={{ bottom: "auto", top: "var(--space-3)" }}>
+                  <span>
+                    Ajustando as imagens do mapa: arraste para mover, a alça no canto muda o tamanho, clique direito para mais.
+                  </span>
+                  <Button variant="primary" onClick={() => setEditTiles(false)}>
+                    Concluir
+                  </Button>
+                </div>
+              )}
               {preparing && (
                 <div className={styles.preparing} role="status">
                   <span>
@@ -663,7 +673,7 @@ export function MesaRoom(props: {
                 <MapToolbar
                   zoomRef={setZoomHost}
                   onCombat={() => void combat.reload()}
-                  onEditTiles={setEditTiles}
+                  onEditTiles={(open) => open && setEditTiles(true)}
                   onHandout={() => setHandoutOpen(true)}
                   api={map}
                   campaign={campaign}
@@ -716,17 +726,7 @@ export function MesaRoom(props: {
                 )}
               </div>
               {seatCards}
-              {voice.enabled && voiceChannel && (
-                <p className={styles.voiceStatus} role="status">
-                  {live
-                    ? `Você está na voz da mesa${isMaster ? " como Narrador" : myCharacter ? ` como ${myCharacter.name}` : ""}.`
-                    : inThisVoice && voice.status === "connecting"
-                      ? "Conectando à voz…"
-                      : voice.error && inThisVoice
-                        ? voice.error
-                        : "Entre na voz para falar com o grupo. Quem não entrou aparece como fora da chamada."}
-                </p>
-              )}
+
             </>
           )}
 
@@ -1196,8 +1196,8 @@ function MasterTools({
     <div className={styles.tools} role="group" aria-label="Ferramentas do mestre">
       <SessionButton spaceId={spaceId} campaign={campaign} session={session} />
       <Popover.Root>
-        <Popover.Trigger render={<Button icon="map">Cena</Button>} />
-        <Popover.Popup title="Cena atual">
+        <Popover.Trigger render={<Button icon="gallery">Fundo</Button>} />
+        <Popover.Popup title="Fundo da Mesa">
           <form
             className={styles.sceneForm}
             onSubmit={(e) => {
@@ -1205,12 +1205,12 @@ function MasterTools({
               start(async () => {
                 const r = await setSceneAction(spaceId, campaign.id, sceneName, sceneUrl);
                 if (r.error) return void toast.error(r.error);
-                toast.success("Cena atualizada");
+                toast.success("Fundo atualizado");
                 router.refresh();
               });
             }}
           >
-            <input className={styles.sceneInput} value={sceneName} maxLength={80} placeholder="A taverna do Corvo" aria-label="Nome da cena" onChange={(e) => setSceneName(e.target.value)} />
+            <input className={styles.sceneInput} value={sceneName} maxLength={80} placeholder="Onde estão (ex.: A taverna do Corvo)" aria-label="Onde estão" onChange={(e) => setSceneName(e.target.value)} />
             <ImageUploadField
               label="Imagem de fundo"
               name="scene"
@@ -1219,7 +1219,7 @@ function MasterTools({
               shape="scene"
               bucket="cenarios"
               folder={`${spaceId}/personagens/${meId}`}
-              help="Mapa, paisagem ou ilustração. Aparece atrás dos cards."
+              help="Só uma imagem de clima atrás dos cards, quando não há mapa no palco. Para mapas com fichas, use Mapa."
               preview={(url) =>
                 url ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -1237,7 +1237,7 @@ function MasterTools({
               }
             />
             <Button type="submit" variant="primary" loading={pending} loadingLabel="Salvando…">
-              Salvar cena
+              Salvar fundo
             </Button>
           </form>
         </Popover.Popup>

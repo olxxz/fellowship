@@ -7,10 +7,8 @@ import styles from "./Compendium.module.sass";
 interface Result {
   id: string;
   title: string;
-  creator?: string;
-  license: string;
-  license_version?: string;
-  thumbnail: string;
+  thumb: string;
+  credit: string;
 }
 
 /**
@@ -26,12 +24,12 @@ export function ImageSearch({ initial, onPick, onClose }: { initial: string; onP
     if (!term.trim()) return;
     setLoading(true);
     try {
-      const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=24&mature=false`);
-      if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { results: Result[] };
+      const res = await fetch(`/api/imagens?q=${encodeURIComponent(term)}`);
+      const data = (await res.json()) as { results?: Result[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? String(res.status));
       setResults(data.results ?? []);
-    } catch {
-      toast.error("Não foi possível buscar agora.", "Tente de novo em instantes.");
+    } catch (err) {
+      toast.error("Não foi possível buscar agora.", err instanceof Error ? err.message : "Tente de novo em instantes.");
       setResults([]);
     } finally {
       setLoading(false);
@@ -66,11 +64,11 @@ export function ImageSearch({ initial, onPick, onClose }: { initial: string; onP
             <li key={r.id}>
               <button
                 type="button"
-                title={`${r.title}${r.creator ? ` — ${r.creator}` : ""}`}
-                onClick={() => onPick(`https://api.openverse.org/v1/images/${r.id}/thumb/`, `${r.title || "Sem título"}${r.creator ? ` — ${r.creator}` : ""} (CC ${r.license.toUpperCase()}${r.license_version ? ` ${r.license_version}` : ""}, via Openverse)`)}
+                title={r.credit}
+                onClick={() => onPick(r.thumb, r.credit)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={r.thumbnail} alt={r.title} loading="lazy" />
+                <img src={r.thumb} alt={r.title} loading="lazy" />
               </button>
             </li>
           ))}

@@ -17,7 +17,6 @@ export interface Handout {
   created_at: string;
 }
 
-export const HANDOUT_COLUMNS = "id, campaign_id, title, body, image_url, recipients, created_at";
 
 /** Handouts novos chegando na Mesa: abre na tela de quem recebeu (o banco só manda os seus). */
 export function useHandoutPopup(campaignId: string, enabled: boolean) {

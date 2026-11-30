@@ -413,6 +413,33 @@ export function MapBoard({
     };
   }
 
+  /** Alça no canto da imagem de mapa: arrastar muda a largura (a altura acompanha a proporção). */
+  function tileResize(t: MapToken) {
+    let start: { px: number; w: number } | null = null;
+    return {
+      onPointerDown: (e: React.PointerEvent) => {
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start = { px: toMap(e.clientX, e.clientY).x, w: t.w ?? 20 };
+        dragRef.current = t.id;
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (!start) return;
+        const w = Math.max(1, start.w + toMap(e.clientX, e.clientY).x - start.px);
+        api.setLocal(t.id, { w });
+      },
+      onPointerUp: (e: React.PointerEvent) => {
+        if (!start) return;
+        let w = Math.max(1, start.w + toMap(e.clientX, e.clientY).x - start.px);
+        if (!e.altKey) w = Math.round(w * 4) / 4;
+        start = null;
+        dragRef.current = null;
+        api.setLocal(t.id, { w });
+        void rpc("set_map_tile", { p_token: t.id, p_x: t.x, p_y: t.y, p_w: w, p_h: t.h ?? null });
+      },
+    };
+  }
+
   function tokenProps(t: MapToken) {
     const movable = canMove(t);
     const px = tokenPx(t);
@@ -524,7 +551,8 @@ export function MapBoard({
           <div className={styles.board} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
             {(scene.floor || tiles.length === 0) && <div className={cx(styles.blank, styles.floorInfinite)} data-floor={scene.floor ?? "lajota"} />}
             {tiles.map((t) => (
-              // eslint-disable-next-line @next/next/no-img-element
+              <div key={t.id} className={styles.tileWrap}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 key={t.id}
                 data-token-id={t.id}
@@ -541,7 +569,17 @@ export function MapBoard({
                   }
                 }}
                 {...(editTiles && isMaster ? tileDrag(t) : {})}
+                onContextMenuCapture={() => editTiles && setCtx({ kind: "token", token: t, x: t.x, y: t.y })}
               />
+              {editTiles && isMaster && (
+                <span
+                  className={styles.tileHandle}
+                  title="Arraste para mudar o tamanho (mantém a proporção)"
+                  style={{ left: (t.x + (t.w ?? 20)) * CELL, top: (t.y + tileH(t)) * CELL }}
+                  {...tileResize(t)}
+                />
+              )}
+              </div>
             ))}
           </div>
           {/* Camada 2: grade infinita (linhas centradas na borda dos quadrados). */}
@@ -610,7 +648,30 @@ export function MapBoard({
           </div>
         </ContextMenu.Trigger>
         <ContextMenu.Popup>
-          {ctxToken ? (
+          {ctxToken?.kind === "mapa" ? (
+            <>
+              {[
+                ["Aumentar 10%", 1.1],
+                ["Diminuir 10%", 1 / 1.1],
+                ["Dobrar o tamanho", 2],
+                ["Metade do tamanho", 0.5],
+              ].map(([label, k]) => (
+                <Menu.Item key={label as string} icon={(k as number) > 1 ? "plus" : "minus"} onClick={() => void rpc("set_map_tile", { p_token: ctxToken.id, p_x: ctxToken.x, p_y: ctxToken.y, p_w: Math.max(1, (ctxToken.w ?? 20) * (k as number)), p_h: ctxToken.h ? ctxToken.h * (k as number) : null })}>
+                  {label as string}
+                </Menu.Item>
+              ))}
+              <Menu.Item
+                icon="copy"
+                onClick={() => void rpc("add_map_token", { p_scene: scene.id, p_label: "Mapa", p_color: "#9b9ba5", p_image: ctxToken.image_url, p_kind: "mapa", p_size: 1, p_x: ctxToken.x + (ctxToken.w ?? 20), p_y: ctxToken.y, p_hidden: false, p_icon: null, p_w: ctxToken.w ?? 20 })}
+              >
+                Duplicar ao lado
+              </Menu.Item>
+              <Menu.Separator />
+              <Menu.Item icon="trash" tone="danger" onClick={() => void rpc("remove_map_token", { p_token: ctxToken.id })}>
+                Tirar esta imagem do mapa
+              </Menu.Item>
+            </>
+          ) : ctxToken ? (
             <>
               {ctxChar && (
                 <>

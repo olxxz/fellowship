@@ -338,3 +338,20 @@
   z-index: 3
   .face
     box-shadow: 0 0 0 calc(4px / var(--z)) var(--mesa-gold), 0 0 calc(18px / var(--z)) var(--mesa-gold)
+
+.tileWrap
+  display: contents
+
+// Alça de tamanho no canto inferior direito da imagem (modo de ajuste).
+.tileHandle
+  position: absolute
+  z-index: 1
+  width: calc(18px / var(--z))
+  height: calc(18px / var(--z))
+  margin: calc(-9px / var(--z)) 0 0 calc(-9px / var(--z))
+  border: calc(2px / var(--z)) solid #fff
+  border-radius: calc(4px / var(--z))
+  background: var(--accent)
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5)
+  cursor: nwse-resize
+  touch-action: none

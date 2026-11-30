@@ -86,29 +86,34 @@ export function ScenesPanel({ api, campaignId, viewId, setViewId, folder }: { ap
                 ) : (
                   <span className={styles.thumb} />
                 )}
-                <span className={styles.sceneName}>{s.name}</span>
-                {shown && <span className={styles.badge}>Mostrando</span>}
+                <span className={styles.sceneText}>
+                  <span className={styles.sceneName}>{s.name}</span>
+                  <span className={styles.sceneSub}>{shown ? "Os jogadores estão vendo" : viewing ? "Você está preparando" : "Escondida"}</span>
+                </span>
+                {shown && <span className={styles.badge}>Ao vivo</span>}
               </button>
-              {!shown && (
-                <Button
-                  variant="primary"
-                  onClick={() =>
-                    void rpc("show_map_scene", {
-                      p_campaign: campaignId,
-                      p_scene: s.id,
-                    }).then((r) => !("error" in r) && setViewId(s.id))
-                  }
-                >
-                  Mostrar
-                </Button>
-              )}
-              {confirm === s.id ? (
-                <Button variant="danger" onClick={() => void rpc("delete_map_scene", { p_scene: s.id }).then(() => (setConfirm(null), viewId === s.id && setViewId(null)))}>
-                  Apagar?
-                </Button>
-              ) : (
-                <IconButton icon="trash" variant="danger" label={`Apagar a cena ${s.name}`} onClick={() => setConfirm(s.id)} />
-              )}
+              <span className={styles.rowActions}>
+                {!shown && (
+                  <IconButton
+                    icon="eye"
+                    variant="ghost"
+                    label={`Mostrar ${s.name} para todos`}
+                    onClick={() =>
+                      void rpc("show_map_scene", {
+                        p_campaign: campaignId,
+                        p_scene: s.id,
+                      }).then((r) => !("error" in r) && setViewId(s.id))
+                    }
+                  />
+                )}
+                {confirm === s.id ? (
+                  <Button variant="danger" onClick={() => void rpc("delete_map_scene", { p_scene: s.id }).then(() => (setConfirm(null), viewId === s.id && setViewId(null)))}>
+                    Apagar?
+                  </Button>
+                ) : (
+                  <IconButton icon="trash" variant="ghost" className={styles.dangerGhost} label={`Apagar a cena ${s.name}`} onClick={() => setConfirm(s.id)} />
+                )}
+              </span>
             </li>
           );
         })}
@@ -116,6 +121,7 @@ export function ScenesPanel({ api, campaignId, viewId, setViewId, folder }: { ap
       {data.activeId && (
         <Button
           icon="close"
+          variant="ghost"
           onClick={() =>
             void rpc("show_map_scene", {
               p_campaign: campaignId,
@@ -302,8 +308,8 @@ function TileRow({ api, tile, index }: { api: MapApi; tile: MapToken; index: num
         />
         <span>quadrados</span>
       </label>
-      <IconButton icon="grid" label="Achar a grade desta imagem" loading={detecting} onClick={() => void detect()} />
-      <IconButton icon="trash" variant="danger" label="Tirar esta imagem do mapa" onClick={() => void api.rpc("remove_map_token", { p_token: tile.id })} />
+      <IconButton icon="grid" variant="ghost" label="Achar a grade desta imagem (alinha os quadrados dela aos da Mesa)" loading={detecting} onClick={() => void detect()} />
+      <IconButton icon="trash" variant="ghost" className={styles.dangerGhost} label="Tirar esta imagem do mapa" onClick={() => void api.rpc("remove_map_token", { p_token: tile.id })} />
     </li>
   );
 }
@@ -349,13 +355,9 @@ export function TokensPanel({ api, scene, onAdd, onEdit }: { api: MapApi; scene:
           <ul className={styles.list}>
             {tokens.map((t) => (
               <li key={t.id} className={styles.tokenRow}>
-                <span
-                  className={styles.dot}
-                  style={{
-                    background: t.color,
-                    ...(t.image_url ? { backgroundImage: `url("${t.image_url}")` } : {}),
-                  }}
-                />
+                <span className={styles.miniFace}>
+                  <TokenFace look={t} px={28} />
+                </span>
                 <button type="button" className={styles.tokenName} onClick={() => onEdit(t)}>
                   {t.label}
                   {t.kind === "objeto" && <span className={styles.muted}> · objeto</span>}

@@ -85,10 +85,14 @@
   display: flex
   align-items: center
   gap: var(--space-2)
-  padding: 2px
+  padding: 4px
+  border: 1px solid transparent
   border-radius: var(--radius-md)
+  &:hover
+    background: var(--bg-hover)
 
 .viewing
+  border-color: var(--border)
   background: var(--bg-raised)
 
 .sceneMain
@@ -346,3 +350,42 @@
   .input
     width: 76px
     min-height: 32px
+
+// Linhas dos painéis: mais limpas, ações discretas à direita.
+.sceneText
+  flex: 1
+  min-width: 0
+  display: flex
+  flex-direction: column
+
+.sceneSub
+  font-size: 12px
+  color: var(--text-muted)
+
+.rowActions
+  flex: none
+  display: inline-flex
+  align-items: center
+  gap: 2px
+
+.dangerGhost
+  color: var(--text-muted)
+  &:hover
+    --button-bg: color-mix(in srgb, var(--danger) 18%, transparent) !important
+    --button-fg: var(--danger) !important
+
+.miniFace
+  position: relative
+  flex: none
+  width: 28px
+  height: 28px
+
+.tokenRow
+  padding: 4px
+  border-radius: var(--radius-md)
+  &:hover
+    background: var(--bg-hover)
+
+.thumb
+  width: 56px
+  height: 38px

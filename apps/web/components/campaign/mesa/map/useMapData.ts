@@ -132,7 +132,12 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
     setData((d) => ({ ...d, tokens: d.tokens.map((t) => (t.id === id ? { ...t, x, y } : t)) }));
   }, []);
 
-  return { data, pings, reload, rpc, ping, sync, dragRef, moveLocal };
+  /** Muda campos de uma ficha/imagem só nesta tela (enquanto arrasta ou redimensiona). */
+  const setLocal = useCallback((id: string, patch: Partial<MapToken>) => {
+    setData((d) => ({ ...d, tokens: d.tokens.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+  }, []);
+
+  return { data, pings, reload, rpc, ping, sync, dragRef, moveLocal, setLocal };
 }
 
 export type MapApi = ReturnType<typeof useMapData>;
