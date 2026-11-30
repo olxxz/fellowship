@@ -1,0 +1,227 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.empty
+  margin: 0
+  @include text-body-sm
+  color: var(--text-muted)
+
+// Campos em grade: os números ficam estreitos, os textos dividem o resto.
+.fields
+  display: flex
+  flex-wrap: wrap
+  gap: var(--space-3)
+  align-items: flex-end
+
+.field
+  display: flex
+  flex-direction: column
+  gap: 4px
+  flex: 1 1 160px
+  min-width: 0
+
+.small
+  flex: 0 0 96px
+
+.wide
+  flex-basis: 100%
+
+.rollField
+  flex: 1 1 200px
+
+.rollRow
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+
+.formula
+  flex: 1
+  min-width: 0
+  padding: 8px 10px
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  font-size: 13px
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+
+.computed
+  display: flex
+  align-items: center
+  min-height: 40px
+  padding: 0 10px
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  font-size: 16px
+  font-weight: 700
+  font-variant-numeric: tabular-nums
+  cursor: help
+
+.lock
+  margin-left: 4px
+  vertical-align: -1px
+  color: var(--text-faint)
+
+.check
+  display: inline-flex
+  align-items: center
+  gap: 8px
+  min-height: 40px
+  @include text-body-sm
+  input
+    width: 18px
+    height: 18px
+    accent-color: var(--player-color, var(--accent))
+
+// Atributos: nome | valor | (bônus) | total | dado
+.attrGroups
+  display: grid
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr))
+  gap: var(--space-4)
+
+.attrGroup
+  display: flex
+  flex-direction: column
+  gap: 4px
+
+.attrRow
+  display: grid
+  grid-template-columns: minmax(90px, 1fr) 56px 52px 32px
+  align-items: center
+  gap: 6px
+  &[data-bonus]
+    grid-template-columns: minmax(90px, 1fr) 56px 56px 52px 32px
+
+.attrName
+  min-width: 0
+  @include text-label
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+
+.attrTotal
+  position: relative
+  text-align: center
+  font-family: var(--font-display)
+  font-size: 20px
+  color: var(--player-color, var(--accent-text))
+
+.fromItems
+  position: absolute
+  top: -6px
+  right: -4px
+  font-family: var(--font-sans)
+  font-size: 10px
+  font-weight: 700
+  color: var(--text-muted)
+
+// Lista com rolagem (perícias, salvaguardas): marcação | nome | valor | dado
+.list
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr))
+  gap: 2px var(--space-4)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.listRow
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  min-height: 36px
+
+.mark
+  @include reset-interactive
+  flex: none
+  width: 18px
+  height: 18px
+  border: 2px solid var(--text-faint)
+  border-radius: 50%
+  &[data-level="1"]
+    border-color: var(--player-color, var(--accent))
+    background: var(--player-color, var(--accent))
+  &[data-level="2"]
+    border-color: var(--player-color, var(--accent))
+    background: radial-gradient(circle, var(--bg-content) 0 3px, var(--player-color, var(--accent)) 3.5px)
+  &:focus-visible
+    @include focus-ring
+
+.listName
+  flex: 1
+  min-width: 0
+  display: flex
+  align-items: baseline
+  gap: 6px
+  @include text-body-sm
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+
+.listAttr
+  @include text-caption
+  text-transform: uppercase
+  color: var(--text-faint)
+
+.listValue
+  flex: none
+  min-width: 32px
+  text-align: right
+  font-weight: 700
+  font-variant-numeric: tabular-nums
+
+// Coleção: um cartão por entrada; o primeiro campo é o título.
+.entries
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.entry
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  padding: var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-lg)
+  background: var(--bg-content)
+
+.entryHead
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+
+.entryTitle
+  flex: 1
+  min-width: 0
+  min-height: 36px
+  padding: 0 8px
+  border: 1px solid transparent
+  border-radius: var(--radius-md)
+  background: transparent
+  color: var(--text)
+  font: inherit
+  font-weight: 700
+  font-size: 16px
+  &:not([readonly]):hover, &:focus
+    border-color: var(--border)
+    background: var(--bg-input)
+    outline: none
+
+.text
+  min-height: 90px
+  padding: 8px 10px
+  line-height: 1.5
+
+// Coleção de um campo só (perícias, vantagens): linhas finas, não cartões.
+.entriesCompact
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr))
+  gap: 4px
+  .entry
+    padding: 2px 4px 2px var(--space-2)
+  .entryTitle
+    min-height: 32px
+    font-size: 14px
+    font-weight: 600

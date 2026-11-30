@@ -83,7 +83,7 @@ export function CampaignSettings({ spaceId, campaign, model, myTemplates }: { sp
             </Button>
           </div>
         </form>
-        <SheetTemplateSettings spaceId={spaceId} campaignId={campaign.id} model={model} mine={myTemplates} />
+        <SheetTemplateSettings spaceId={spaceId} campaignId={campaign.id} model={model} mine={myTemplates} automation={campaign.sheet_automation ?? true} />
         <section className={settings.section}>
           <h3 className={settings.sectionTitle}>Apagar campanha</h3>
           <p className={settings.help}>Apaga canais, mensagens e fichas da campanha. Não tem volta.</p>

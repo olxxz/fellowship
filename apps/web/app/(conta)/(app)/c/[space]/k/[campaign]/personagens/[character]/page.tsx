@@ -8,7 +8,7 @@ export default async function CharacterPage({ params }: { params: Promise<{ spac
   const { space, campaign, character: id } = await params;
   const c = await loadCampaign(space, campaign, `/c/${space}/k/${campaign}/personagens/${id}`);
   const character = c.characters.find((ch) => ch.id === id);
-  if (!character) notFound();
+  if (!character || character.sheetHidden) notFound();
   const mesa = c.channels.find((ch) => ch.kind === "texto");
   return (
     <>
@@ -26,6 +26,7 @@ export default async function CharacterPage({ params }: { params: Promise<{ spac
           ownerName={character.owner_id ? (c.profiles[character.owner_id]?.display_name ?? null) : null}
           mesaChannelId={mesa?.id ?? null}
           model={c.model}
+          automation={c.campaign.sheet_automation ?? true}
         />
       </div>
     </main>

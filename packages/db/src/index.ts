@@ -118,7 +118,7 @@ export interface Channel {
   campaign_id?: string | null;
 }
 
-export type CampaignSystem = "homebrew" | "dnd2024";
+export type CampaignSystem = "homebrew" | "dnd2024" | "blocos";
 export type CampaignRole = "mestre" | "jogador" | "espectador";
 
 export interface Campaign {
@@ -145,6 +145,8 @@ export interface Campaign {
   adventure_id: string | null;
   /** Dado principal (4, 6, 8, 10, 12, 20 ou 100): crítico, rolagem rápida e iniciativa. */
   default_die: number;
+  /** Ficha automática (fórmulas, bônus dos itens, dano das armas) ou anotação livre. */
+  sheet_automation?: boolean;
   /** Quando o mestre chamou o grupo ("a sessão está começando"); vale por 3 horas ou até abrir a sessão. */
   calling_at: string | null;
 }

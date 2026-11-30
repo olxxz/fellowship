@@ -302,3 +302,11 @@ export async function setCampaignDieAction(spaceId: string, campaignId: string, 
   revalidatePath(`/c/${spaceId}`, "layout");
   return error ? { error: message(error, "Não foi possível mudar o dado.") } : {};
 }
+
+/** Automação da ficha na campanha: automática (fórmulas, bônus, dano) ou anotação livre. */
+export async function setCampaignAutomationAction(spaceId: string, campaignId: string, on: boolean): Promise<Result> {
+  const { supabase } = await requireAccount();
+  const { error } = await supabase.rpc("set_campaign_automation", { p_campaign: campaignId, p_on: on });
+  revalidatePath(`/c/${spaceId}`, "layout");
+  return error ? { error: message(error, "Não foi possível mudar a automação.") } : {};
+}

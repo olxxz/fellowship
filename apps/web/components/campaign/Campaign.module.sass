@@ -225,3 +225,43 @@
   @include text-body
   overflow-wrap: anywhere
   white-space: pre-wrap
+
+// Ficha em blocos: chamada nos ajustes e links com cara de botão.
+.templateCta
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: var(--space-3)
+  margin: var(--space-3) 0
+  padding: var(--space-4)
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border))
+  border-radius: var(--radius-lg)
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-content))
+  > div
+    flex: 1 1 260px
+  strong
+    font-size: 15px
+
+.templateLink, .templateLinkGhost
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  min-height: 40px
+  padding: 0 var(--space-4)
+  border-radius: var(--radius-md)
+  font-weight: 600
+  font-size: 14px
+  text-decoration: none
+  white-space: nowrap
+
+.templateLink
+  background: var(--accent)
+  color: var(--on-accent, #fff)
+  &:hover
+    filter: brightness(1.08)
+
+.templateLinkGhost
+  border: 1px solid var(--border)
+  color: var(--text)
+  &:hover
+    background: var(--bg-raised)

@@ -3,6 +3,7 @@
 import type { CampaignSystem } from "@fellowship/db";
 import { ABILITIES, SKILLS } from "./dnd";
 import { DEFAULT_SLOTS, normalizeSlots, type BodySlot } from "./equipment";
+import { PRESETS, normalizeBlockConfig, type BlockConfig } from "./blocks";
 
 export interface DndAbilityDef {
   key: string;
@@ -67,11 +68,12 @@ export interface HbConfig {
 
 export type SheetModel =
   | { system: "dnd2024"; templateId: string | null; name: string; config: DndConfig }
-  | { system: "homebrew"; templateId: string | null; name: string; config: HbConfig };
+  | { system: "homebrew"; templateId: string | null; name: string; config: HbConfig }
+  | { system: "blocos"; templateId: string | null; name: string; config: BlockConfig };
 
 const allOn = <K extends string>(keys: Record<K, string>) => Object.fromEntries(Object.keys(keys).map((k) => [k, true])) as Record<K, boolean>;
 
-export const SYSTEM_NAMES: Record<CampaignSystem, string> = { homebrew: "Homebrew do grupo", dnd2024: "D&D 5e (2024)" };
+export const SYSTEM_NAMES: Record<CampaignSystem, string> = { homebrew: "Homebrew do grupo", dnd2024: "D&D 5e (2024)", blocos: "Ficha em blocos" };
 
 export function defaultDndConfig(): DndConfig {
   return { abilities: ABILITIES.map((a) => ({ key: a.key, nome: a.nome })), skills: SKILLS.map((s) => ({ ...s })), sections: allOn(DND_SECTIONS), slots: DEFAULT_SLOTS.map((s) => ({ ...s })) };
@@ -134,6 +136,8 @@ function pickStrings(raw: unknown): Partial<HbFormulas> {
 
 /** Modelo da campanha a partir do sistema e (se houver) do modelo próprio escolhido pelo mestre. */
 export function sheetModel(system: CampaignSystem, template?: { id: string; name: string; base: CampaignSystem; config: unknown } | null): SheetModel {
+  if (template?.base === "blocos") return { system: "blocos", templateId: template.id, name: template.name, config: normalizeBlockConfig(template.config) };
+  if (system === "blocos") return { system: "blocos", templateId: null, name: PRESETS.simples!.nome, config: PRESETS.simples!.make() };
   if (template) {
     return template.base === "dnd2024"
       ? { system: "dnd2024", templateId: template.id, name: template.name, config: normalizeConfig("dnd2024", template.config) as DndConfig }

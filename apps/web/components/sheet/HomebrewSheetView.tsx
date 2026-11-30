@@ -27,6 +27,7 @@ export function HomebrewSheetView({
   config = defaultHbConfig(),
   body,
   weapons,
+  automation = true,
 }: {
   sheet: HomebrewSheet;
   set: (s: HomebrewSheet) => void;
@@ -35,9 +36,12 @@ export function HomebrewSheetView({
   config?: HbConfig;
   body?: ReactNode;
   weapons?: ReactNode;
+  /** Desligada (anotação livre): itens não somam e as fórmulas do mestre não valem; tudo é escrito à mão. */
+  automation?: boolean;
 }) {
-  // Bônus dos itens do inventário (equipados ou "sempre"), por atributo.
-  const bonuses = itemBonuses(sheet.inventario);
+  // Bônus dos itens do inventário (equipados ou "sempre"), por atributo. Sem automação, nenhum.
+  const bonuses = itemBonuses(automation ? sheet.inventario : []);
+  if (!automation) config = { ...config, formulas: { teste: "", hp: "", sp: "", xp: "" } };
   const on = config.sections;
   const patch = (p: Partial<HomebrewSheet>) => set({ ...sheet, ...p });
   const ro = readOnly;
@@ -50,7 +54,7 @@ export function HomebrewSheetView({
   const resource = (key: "hp" | "sp" | "xp", label: string, color: string) => {
     const r: HbResource = sheet[key];
     const locked = config.formulas[key] || undefined;
-    const formula = locked ? undefined : r.maxFormula;
+    const formula = locked || !automation ? undefined : r.maxFormula;
     const computed = locked ? evalFormula(locked, vars) : formula ? evalFormula(formula, vars) : null;
     const base = computed ?? r.max;
     const extra = RESOURCE_ALIASES[key].map((n) => bonuses.get(n)).reduce((acc, b) => ({ total: acc.total + b.total, sources: [...acc.sources, ...b.sources] }), { total: 0, sources: [] as ReturnType<typeof bonuses.get>["sources"] });

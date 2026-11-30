@@ -6,8 +6,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import settings from "@/components/account/Settings.module.sass";
 import { createCharacterAction } from "@/lib/app/campaign-actions";
-import { emptyDnd } from "@/lib/sheets/dnd";
-import { emptyHomebrew } from "@/lib/sheets/homebrew";
+import { newSheet } from "@/lib/sheets/newSheet";
 import { importHomebrewMarkdown } from "@/lib/sheets/import-md";
 import { characterHref } from "@/lib/routes";
 import type { SheetModel } from "@/lib/sheets/template";
@@ -114,7 +113,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, players, onClose }: 
           e.preventDefault();
           const finalName = name.trim() || imported?.name || "";
           if (!finalName) return toast.error("Dê um nome ao personagem.");
-          const sheet = imported?.sheet ?? (model.system === "dnd2024" ? emptyDnd(model.config.abilities) : emptyHomebrew(model.config));
+          const sheet = imported?.sheet ?? newSheet(model);
           start(async () => {
             const r = await createCharacterAction(spaceId, campaign.id, { name: finalName, template: model.system, kind, revealed, sheet: sheet as unknown as Record<string, unknown>, token: isMaster && token, ownerId: isMaster && owner !== "npc" ? owner : undefined });
             if (r?.error) toast.error(r.error);

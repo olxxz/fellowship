@@ -387,6 +387,7 @@ export function MesaRoom(props: {
       ownerName={c.owner_id ? (profiles[c.owner_id]?.display_name ?? null) : null}
       mesaChannelId={ingame?.channel.id ?? null}
       model={model}
+      automation={campaign.sheet_automation ?? true}
       compact
     />
   );

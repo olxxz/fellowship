@@ -5,7 +5,9 @@ import type { CampaignSystem, CustomSheetTemplate } from "@fellowship/db";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import settings from "@/components/account/Settings.module.sass";
-import { saveTemplateAction, setCampaignTemplateAction } from "@/lib/app/campaign-actions";
+import Link from "next/link";
+import { saveTemplateAction, setCampaignAutomationAction, setCampaignTemplateAction } from "@/lib/app/campaign-actions";
+import { campaignAppHref } from "@/lib/routes";
 import {
   DND_SECTIONS,
   HB_SECTIONS,
@@ -24,7 +26,7 @@ import styles from "./Campaign.module.sass";
  * abre o editor a partir do modelo atual. Editar um modelo pronto salva um modelo novo, seu, com o nome que
  * você der (o D&D 5e original continua igual para todo mundo).
  */
-export function SheetTemplateSettings({ spaceId, campaignId, model, mine }: { spaceId: string; campaignId: string; model: SheetModel; mine: CustomSheetTemplate[] }) {
+export function SheetTemplateSettings({ spaceId, campaignId, model, mine, automation = true }: { spaceId: string; campaignId: string; model: SheetModel; mine: CustomSheetTemplate[]; automation?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
@@ -32,7 +34,7 @@ export function SheetTemplateSettings({ spaceId, campaignId, model, mine }: { sp
   const options: Array<{ value: string; label: string }> = [
     { value: "homebrew", label: SYSTEM_NAMES.homebrew },
     { value: "dnd2024", label: SYSTEM_NAMES.dnd2024 },
-    ...mine.map((t) => ({ value: t.id, label: `${t.name} (seu, ${t.base === "dnd2024" ? "D&D" : "homebrew"})` })),
+    ...mine.map((t) => ({ value: t.id, label: `${t.name} (seu${t.base === "blocos" ? ", em blocos" : t.base === "dnd2024" ? ", D&D" : ", homebrew"})` })),
   ];
   if (model.templateId && !mine.some((t) => t.id === model.templateId)) options.push({ value: model.templateId, label: `${model.name} (de outro mestre)` });
 
@@ -62,10 +64,49 @@ export function SheetTemplateSettings({ spaceId, campaignId, model, mine }: { sp
             </option>
           ))}
         </select>
-        <Button icon="pencil" onClick={() => setEditing(true)}>
-          Editar ficha
-        </Button>
+        {model.system === "blocos" ? (
+          <Link className={styles.templateLink} href={`${campaignAppHref(spaceId, campaignId, "ajustes")}/ficha`}>
+            <span aria-hidden="true">✎</span> Editar ficha
+          </Link>
+        ) : (
+          <Button icon="pencil" variant="ghost" onClick={() => setEditing(true)}>
+            Ajustes rápidos
+          </Button>
+        )}
       </div>
+      {model.system !== "blocos" && (
+        <div className={styles.templateCta}>
+          <div>
+            <strong>Ficha em blocos</strong>
+            <p className={settings.help}>Monte a ficha como quiser: recursos com fórmula, atributos, perícias, coleções, encaixes do corpo. As fichas atuais são convertidas sem perder nada.</p>
+          </div>
+          <Link className={styles.templateLink} href={`${campaignAppHref(spaceId, campaignId, "ajustes")}/ficha`}>
+            Montar a partir desta
+          </Link>
+          <Link className={styles.templateLinkGhost} href={`${campaignAppHref(spaceId, campaignId, "ajustes")}/ficha?de=zero`}>
+            Do zero (sistema próprio)
+          </Link>
+        </div>
+      )}
+      <label className={settings.switchRow}>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={automation}
+          disabled={pending}
+          onChange={(e) =>
+            start(async () => {
+              const r = await setCampaignAutomationAction(spaceId, campaignId, e.target.checked);
+              if (r.error) return void toast.error(r.error);
+              router.refresh();
+            })
+          }
+        />
+        <span className={settings.field}>
+          <span className={settings.label}>Ficha automática</span>
+          <span className={settings.help}>Ligada: fórmulas calculam, itens somam bônus e armas rolam o dano sozinhas. Desligada (anotação livre): os mesmos campos, tudo escrito à mão.</span>
+        </span>
+      </label>
       {editing && <TemplateEditor spaceId={spaceId} campaignId={campaignId} model={model} own={!!model.templateId && mine.some((t) => t.id === model.templateId)} onClose={() => setEditing(false)} />}
     </section>
   );
@@ -75,8 +116,8 @@ function TemplateEditor({ spaceId, campaignId, model, own, onClose }: { spaceId:
   const router = useRouter();
   const [pending, start] = useTransition();
   const [name, setName] = useState(own ? model.name : `${model.name} (editado)`);
-  const [dnd, setDnd] = useState<DndConfig>(() => (model.system === "dnd2024" ? structuredClone(model.config) : sheetModel("dnd2024").config as DndConfig));
-  const [hb, setHb] = useState<HbConfig>(() => (model.system === "homebrew" ? structuredClone(model.config) : sheetModel("homebrew").config as HbConfig));
+  const [dnd, setDnd] = useState<DndConfig>(() => (model.system === "dnd2024" ? structuredClone(model.config) : (sheetModel("dnd2024").config as DndConfig)));
+  const [hb, setHb] = useState<HbConfig>(() => (model.system === "homebrew" ? structuredClone(model.config) : (sheetModel("homebrew").config as HbConfig)));
 
   function save() {
     const config = model.system === "dnd2024" ? dnd : hb;

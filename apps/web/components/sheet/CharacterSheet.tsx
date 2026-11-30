@@ -9,7 +9,7 @@ import { normalizeDnd, type DndSheet } from "@/lib/sheets/dnd";
 import { normalizeHomebrew, type HomebrewSheet } from "@/lib/sheets/homebrew";
 import { importHomebrewMarkdown } from "@/lib/sheets/import-md";
 import { getBrowserClient } from "@/lib/supabase/client";
-import { sheetModel, type SheetModel } from "@/lib/sheets/template";
+import { sheetModel, type HbConfig, type SheetModel } from "@/lib/sheets/template";
 import { DndSheetView } from "./DndSheetView";
 import { HomebrewSheetView } from "./HomebrewSheetView";
 import { notesOf } from "@/lib/sheets/notes";
@@ -17,6 +17,8 @@ import type { InventoryItem } from "@/lib/sheets/inventory";
 import styles from "./CharacterSheet.module.sass";
 import { BodySection, Inventory, WeaponList, useEquip } from "./Inventory";
 import { NotesSection } from "./NotesSection";
+import { BlockSheetView } from "./BlockSheetView";
+import { fromDnd, fromHomebrew, normalizeBlockSheet, type BlockSheet } from "@/lib/sheets/blocks";
 
 type Save = "salvo" | "salvando" | "erro";
 
@@ -35,6 +37,7 @@ export function CharacterSheet({
   mesaChannelId,
   model = sheetModel(character.template),
   compact,
+  automation = true,
 }: {
   character: Character;
   spaceId: string;
@@ -48,12 +51,14 @@ export function CharacterSheet({
   model?: SheetModel;
   /** Na gaveta da Mesa: sem cor e sem apagar. */
   compact?: boolean;
+  /** Automação da campanha: fórmulas calculam, itens somam e armas rolam o dano. Desligada: anotação livre. */
+  automation?: boolean;
 }) {
   const [name, setName] = useState(character.name);
   const [color, setColor] = useState(character.color);
   const [portrait, setPortrait] = useState(character.portrait_url ?? "");
   const [revealed, setRevealed] = useState(character.revealed);
-  const [sheet, setSheet] = useState<HomebrewSheet | DndSheet>(() => (model.system === "dnd2024" ? normalizeDnd(character.sheet) : normalizeHomebrew(character.sheet)));
+  const [sheet, setSheet] = useState<HomebrewSheet | DndSheet | BlockSheet>(() => loadSheet(model, character));
   const [save, setSave] = useState<Save>("salvo");
   const [deleting, startDelete] = useTransition();
   const first = useRef(true);
@@ -62,6 +67,7 @@ export function CharacterSheet({
   const items = sheet.inventario ?? [];
   const setItems = (inventario: InventoryItem[]) => setSheet({ ...sheet, inventario } as typeof sheet);
   const slots = model.config.slots;
+  const blockSheet = model.system === "blocos" ? (sheet as BlockSheet) : null;
   const equip = useEquip(items, setItems, slots, isMaster);
 
   // Salvamento automático, 700 ms depois da última mudança.
@@ -123,12 +129,13 @@ export function CharacterSheet({
       onChange={setItems}
       readOnly={!canEdit}
       spaceId={spaceId}
-      roll={canRoll ? roll : undefined}
+      roll={canRoll && automation ? roll : undefined}
       slots={slots}
       equip={equip.request}
       money={model.system === "homebrew" ? { value: (sheet as HomebrewSheet).dinheiro, onChange: (dinheiro) => setSheet({ ...(sheet as HomebrewSheet), dinheiro }) } : undefined}
     />
   );
+  const notes = <NotesSection notes={notesOf(sheet, model.system === "homebrew")} onChange={(anotacoes) => setSheet({ ...sheet, anotacoes } as typeof sheet)} readOnly={!canEdit} folder={folder} />;
 
   return (
     <div className={styles.wrap} style={{ ["--player-color" as string]: color }}>
@@ -225,7 +232,37 @@ export function CharacterSheet({
           </div>
         </Modal>
       )}
-      {model.system === "dnd2024" ? (
+      {model.system === "blocos" && blockSheet ? (
+        <BlockSheetView
+          config={model.config}
+          sheet={blockSheet}
+          set={setSheet}
+          readOnly={!canEdit}
+          isMaster={isMaster}
+          automation={automation}
+          roll={canRoll ? (f, l) => void roll(f, l) : undefined}
+          slot={(kind, block) =>
+            kind === "inventario" ? (
+              <Inventory
+                items={items}
+                onChange={setItems}
+                readOnly={!canEdit || (!isMaster && block.jogadorEdita === false)}
+                spaceId={spaceId}
+                roll={canRoll && automation ? roll : undefined}
+                slots={slots}
+                equip={equip.request}
+                money={block.kind === "inventario" && block.dinheiro ? { value: blockSheet.dinheiro ?? 0, onChange: (dinheiro) => setSheet({ ...blockSheet, dinheiro }) } : undefined}
+              />
+            ) : kind === "corpo" ? (
+              <BodySection title={block.titulo} items={items} slots={slots} readOnly={!canEdit} equip={equip.request} />
+            ) : kind === "armas" ? (
+              <WeaponList items={items} slots={slots} onChange={setItems} readOnly={!canEdit} roll={canRoll && automation ? roll : undefined} equip={equip.request} />
+            ) : (
+              notes
+            )
+          }
+        />
+      ) : model.system === "dnd2024" ? (
         <>
           <DndSheetView sheet={sheet as DndSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
           {model.config.sections.equipamento && <BodySection title="Equipado" items={items} slots={slots} readOnly={!canEdit} equip={equip.request} />}
@@ -238,15 +275,32 @@ export function CharacterSheet({
             set={setSheet}
             readOnly={!canEdit}
             roll={canRoll ? (f, l) => void roll(f, l) : undefined}
-            config={model.config}
+            config={model.config as HbConfig}
+            automation={automation}
             body={<BodySection items={items} slots={slots} readOnly={!canEdit} equip={equip.request} legacy={(sheet as HomebrewSheet).corpo} />}
-            weapons={<WeaponList items={items} slots={slots} onChange={setItems} readOnly={!canEdit} roll={canRoll ? roll : undefined} equip={equip.request} />}
+            weapons={<WeaponList items={items} slots={slots} onChange={setItems} readOnly={!canEdit} roll={canRoll && automation ? roll : undefined} equip={equip.request} />}
           />
           {inventory}
         </>
       )}
-      <NotesSection notes={notesOf(sheet, model.system === "homebrew")} onChange={(anotacoes) => setSheet({ ...sheet, anotacoes } as typeof sheet)} readOnly={!canEdit} folder={folder} />
+      {model.system !== "blocos" && notes}
       {equip.dialog}
     </div>
   );
+}
+
+/**
+ * Ficha do personagem no formato do modelo. Mudou de sistema (ex.: o mestre passou a campanha para a ficha em
+ * blocos)? Converte a ficha antiga e guarda o original em `legado`, para voltar sem perder nada.
+ */
+function loadSheet(model: SheetModel, character: Character): HomebrewSheet | DndSheet | BlockSheet {
+  const raw = (character.sheet ?? {}) as Record<string, unknown> & { legado?: { template: string; sheet: Record<string, unknown> } };
+  const isBlock = (raw as { v?: number }).v === 2;
+  if (model.system === "blocos") {
+    if (isBlock) return normalizeBlockSheet(raw);
+    const converted = character.template === "dnd2024" ? fromDnd(raw) : fromHomebrew(raw);
+    return { ...converted, legado: { template: character.template, sheet: raw } } as BlockSheet;
+  }
+  const source = isBlock && raw.legado?.template === model.system ? raw.legado.sheet : raw;
+  return model.system === "dnd2024" ? normalizeDnd(source) : normalizeHomebrew(source);
 }
