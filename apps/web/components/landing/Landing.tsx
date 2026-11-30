@@ -6,8 +6,6 @@ import elfa from "./art/elfa.webp";
 import mago from "./art/mago.webp";
 import orc from "./art/orc.webp";
 import { APP_NAME } from "@/lib/brand";
-import { campaignHref, spaceHref } from "@/lib/routes";
-import { authEnabled } from "@/lib/supabase/config";
 import styles from "./Landing.module.sass";
 
 const FEATURES: Array<[IconName, string]> = [
@@ -32,7 +30,7 @@ export interface LandingAccount {
   color: string;
 }
 
-/** Página de apresentação (em /sobre). Com a conta logada, mostra o avatar e troca os botões por "Explorar". */
+/** Página de apresentação (em /sobre). Com a conta logada, mostra o avatar e troca os botões por "Abrir o app". */
 export function Landing({ account }: { account?: LandingAccount | null }) {
   return (
     <div className={styles.page}>
@@ -49,8 +47,8 @@ export function Landing({ account }: { account?: LandingAccount | null }) {
             <Avatar name={account.display_name} src={account.avatar_url ?? undefined} color={account.color} size={36} />
           </Link>
         ) : (
-          <Link className={styles.headerLink} href={authEnabled ? "/entrar" : "/aventuras"}>
-            {authEnabled ? "Entrar" : "Aventuras"}
+          <Link className={styles.headerLink} href="/entrar">
+            Entrar
           </Link>
         )}
       </header>
@@ -61,44 +59,20 @@ export function Landing({ account }: { account?: LandingAccount | null }) {
           <p className={styles.lead}>Voz, fichas e dados para jogar com o seu grupo.</p>
           <div className={styles.ctas}>
             {account ? (
-              <>
-                <ButtonLink className={styles.cta} href="/inicio" linkAs={Link} variant="primary" icon="home">
-                  Explorar
-                </ButtonLink>
-                <ButtonLink className={styles.cta} href={campaignHref("vel", "maldicao")} linkAs={Link}>
-                  Ver a Mesa de exemplo
-                </ButtonLink>
-              </>
-            ) : authEnabled ? (
+              <ButtonLink className={styles.cta} href="/inicio" linkAs={Link} variant="primary" icon="home">
+                Abrir o app
+              </ButtonLink>
+            ) : (
               <>
                 <ButtonLink className={styles.cta} href="/cadastro" linkAs={Link} variant="primary">
                   Criar conta grátis
                 </ButtonLink>
                 <ButtonLink className={styles.cta} href="/entrar" linkAs={Link}>
-                  Já tenho conta
-                </ButtonLink>
-              </>
-            ) : (
-              <>
-                <ButtonLink className={styles.cta} href={campaignHref("vel", "maldicao")} linkAs={Link} variant="primary" icon="dice">
-                  Entrar na Mesa
-                </ButtonLink>
-                <ButtonLink className={styles.cta} href={spaceHref("vel", "geral")} linkAs={Link}>
-                  Ver o Cenário
+                  Entrar
                 </ButtonLink>
               </>
             )}
           </div>
-          <span className={styles.demoLinks}>
-            {authEnabled && !account && (
-              <Link className={styles.demo} href={campaignHref("vel", "maldicao")}>
-                Ver a Mesa sem conta
-              </Link>
-            )}
-            <Link className={styles.demo} href="/aventuras">
-              Jogar uma aventura solo
-            </Link>
-          </span>
         </div>
 
         <div className={styles.scene} aria-hidden="true">
