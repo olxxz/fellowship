@@ -25,8 +25,12 @@ export interface DicePrefs {
   numerais: "normal" | "ascii";
   /** Centraliza sozinho: mede o número na fonte escolhida e o põe no meio da face, na altura dos da Arial. */
   auto: boolean;
-  /** Ajuste fino por fonte (cada fonte tem tamanho e linha diferentes). */
-  ajustes: Partial<Record<DiceFont, DiceAdjust>>;
+  /** Ajuste fino por fonte ("terminal") e por fonte e dado ("terminal:d20"); o do dado soma ao da fonte. */
+  ajustes: Record<string, DiceAdjust>;
+  /** Mantém o número dentro da face (encolhe o que passaria da borda). */
+  dentro: boolean;
+  /** Contorno dos números: nenhum, automático (contrasta com o número) ou uma cor. */
+  contorno: "nenhum" | "auto" | string;
   /** Cor do dado; nulo = a cor de quem rolou (personagem ou pessoa). */
   cor: string | null;
   /** Cor dos números; nulo = automática (clara ou escura, conforme o dado). */
@@ -34,8 +38,10 @@ export interface DicePrefs {
   material: DiceMaterial;
   /** Textura da biblioteca ("none" = lisa). */
   textura: string;
-  /** Símbolo no lugar do maior número (o 20 do d20, o 6 do d6…); vazio = número. */
+  /** Símbolo no lugar do maior número (o 20 do d20, o 6 do d6…); vazio = número. Aceita emoji (vira silhueta). */
   simbolo: string;
+  /** Símbolo no lugar do 1. */
+  simboloMin: string;
   /** Brilho no 20 natural e rachadura no 1 natural. */
   criticos: boolean;
   som: boolean;
@@ -48,11 +54,14 @@ export const DEFAULT_DICE: DicePrefs = {
   numerais: "normal",
   auto: true,
   ajustes: {},
+  dentro: true,
+  contorno: "nenhum",
   cor: null,
   numeros: null,
   material: "plastico",
   textura: "none",
   simbolo: "",
+  simboloMin: "",
   criticos: true,
   som: false,
   volume: 60,
@@ -195,7 +204,7 @@ export interface DiceBoxLike {
     get: (type: string) => { font: string; labels: unknown[]; shape: string };
     materials_cache: Record<string, unknown>;
     createTextMaterial?: (...args: unknown[]) => unknown;
-    __adjust?: LabelAdjust | null;
+    __adjustFor?: ((die: string) => LabelAdjust) | null;
     __patched?: boolean;
   };
 }
@@ -239,6 +248,44 @@ async function ensureEnvironment(b: DiceBoxLike) {
 
 export interface LabelAdjust extends DiceAdjust {
   auto: boolean;
+  dentro: boolean;
+  /** Formato da face (d4, d6, d8, d10, d12, d20): quanto cabe nela. */
+  shape?: string;
+}
+
+export const DIE_TYPES = ["d4", "d6", "d8", "d10", "d12", "d20"] as const;
+export type DieType = (typeof DIE_TYPES)[number];
+// Área útil de cada face (largura e altura, em fração da textura), para "manter dentro da face".
+const FIT: Record<string, [number, number]> = { d4: [0.26, 0.22], d6: [0.62, 0.56], d8: [0.4, 0.34], d10: [0.36, 0.36], d12: [0.5, 0.44], d20: [0.4, 0.33], d100: [0.42, 0.36] };
+const EMOJI = /\p{Extended_Pictographic}/u;
+
+// fillText original enquanto o desenho das faces está interceptado (a silhueta do emoji usa o de verdade).
+let rawFill: CanvasRenderingContext2D["fillText"] | null = null;
+
+/** Emoji como silhueta na cor do número (emoji colorido some no dado e ignora a cor do texto). */
+function drawTinted(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {
+  const fill = rawFill ?? CanvasRenderingContext2D.prototype.fillText;
+  const off = document.createElement("canvas");
+  const o = off.getContext("2d")!;
+  o.font = ctx.font;
+  o.textAlign = "left";
+  o.textBaseline = "alphabetic";
+  const m = o.measureText(text);
+  const w = Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight) + 4;
+  const h = Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 4;
+  if (w <= 4 || h <= 4) return;
+  off.width = w;
+  off.height = h;
+  o.font = ctx.font;
+  o.textAlign = "left";
+  o.textBaseline = "alphabetic";
+  fill.call(o, text, m.actualBoundingBoxLeft + 2, m.actualBoundingBoxAscent + 2);
+  o.globalCompositeOperation = "source-in";
+  o.fillStyle = ctx.fillStyle;
+  o.fillRect(0, 0, w, h);
+  // Onde o contexto original poria o emoji (alinhamento e linha de base dele).
+  const base = ctx.measureText(text);
+  ctx.drawImage(off, x - base.actualBoundingBoxLeft - 2, y - base.actualBoundingBoxAscent - 2);
 }
 const ARIAL_DIGIT = 0.716; // altura dos algarismos da Arial, em relação ao tamanho da fonte
 const fontPx = (font: string) => {
@@ -250,8 +297,11 @@ const lastPos = new WeakMap<CanvasRenderingContext2D, { x0: number; y0: number }
 const lastScale = new WeakMap<CanvasRenderingContext2D, number>();
 
 /** Desenha um rótulo como a biblioteca faria, mas centralizado e ajustado. `draw` é o fillText/strokeText original. */
-export function drawLabel(ctx: CanvasRenderingContext2D, raw: unknown, x: number, y: number, adj: LabelAdjust, draw: (t: string, x: number, y: number) => void) {
+export function drawLabel(ctx: CanvasRenderingContext2D, raw: unknown, x: number, y: number, adj: LabelAdjust, draw: (t: string, x: number, y: number) => void, mode: "fill" | "stroke" = "fill") {
   const text = String(raw);
+  const emoji = EMOJI.test(text);
+  if (emoji && mode === "stroke") return; // silhueta não leva contorno
+  const paint = emoji ? (t: string, xx: number, yy: number) => drawTinted(ctx, t, xx, yy) : draw;
   const px = fontPx(ctx.font);
   const face = ctx.canvas.width || px * 3;
   // A biblioteca usa textBaseline "middle": o meio de um algarismo da Arial fica praticamente em y.
@@ -264,7 +314,7 @@ export function drawLabel(ctx: CanvasRenderingContext2D, raw: unknown, x: number
       ctx.save();
       ctx.translate(x + (adj.x / 100) * face, cy + (adj.y / 100) * face);
       ctx.scale(adj.escala * (lastScale.get(ctx) ?? 1), adj.escala * (lastScale.get(ctx) ?? 1));
-      draw(text, last.x0, last.y0);
+      paint(text, last.x0, last.y0);
       ctx.restore();
       return;
     }
@@ -280,16 +330,22 @@ export function drawLabel(ctx: CanvasRenderingContext2D, raw: unknown, x: number
     const m = ctx.measureText(text);
     x0 = -(m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
     y0 = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-    // Largura demais (ex.: "100" em fonte larga): encolhe para caber na face.
+  }
+  // Manter dentro da face: encolhe o que passaria da área útil desta face (largura e altura).
+  if (adj.dentro && !multi && text.trim()) {
+    const m = ctx.measureText(text);
+    const [fw, fh] = FIT[adj.shape ?? "d6"] ?? FIT.d6!;
     const width = (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) * k;
-    if (width > face * 0.5) k *= (face * 0.5) / width;
+    const height = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) * k;
+    const fit = Math.min(1, (face * fw) / Math.max(1, width), (face * fh) / Math.max(1, height));
+    k *= fit;
   }
   lastPos.set(ctx, { x0, y0 });
   lastScale.set(ctx, k / adj.escala);
   ctx.save();
   ctx.translate(x + (adj.x / 100) * face, cy + (adj.y / 100) * face);
   ctx.scale(k, k);
-  draw(text, x0, y0);
+  paint(text, x0, y0);
   ctx.restore();
 }
 /** Envolve o desenho das faces da biblioteca (uma vez por mesa) para passar por drawLabel. */
@@ -297,30 +353,42 @@ function patchFactory(f: NonNullable<DiceBoxLike["DiceFactory"]>) {
   if (f.__patched || !f.createTextMaterial) return;
   const original = f.createTextMaterial.bind(f);
   f.createTextMaterial = (...args: unknown[]) => {
-    const adj = f.__adjust;
+    const die = args[0] as { shape?: string; type?: string } | undefined;
+    const adj = f.__adjustFor?.(die?.type ?? die?.shape ?? "d6");
     if (!adj) return original(...args);
     const proto = CanvasRenderingContext2D.prototype;
     const fill = proto.fillText;
     const stroke = proto.strokeText;
+    rawFill = fill;
     proto.fillText = function (this: CanvasRenderingContext2D, t: string, x: number, y: number) {
       drawLabel(this, t, x, y, adj, (tt, xx, yy) => fill.call(this, tt, xx, yy));
     };
     proto.strokeText = function (this: CanvasRenderingContext2D, t: string, x: number, y: number) {
-      drawLabel(this, t, x, y, adj, (tt, xx, yy) => stroke.call(this, tt, xx, yy));
+      drawLabel(this, t, x, y, adj, (tt, xx, yy) => stroke.call(this, tt, xx, yy), "stroke");
     };
     try {
       return original(...args);
     } finally {
       proto.fillText = fill;
       proto.strokeText = stroke;
+      rawFill = null;
     }
   };
   f.__patched = true;
 }
 
-/** Ajuste que vale para a fonte escolhida (o automático não vale para os números em ASCII, de várias linhas). */
-export function labelAdjust(prefs: DicePrefs): LabelAdjust {
-  return { ...NO_ADJUST, ...prefs.ajustes[prefs.fonte], auto: prefs.auto && prefs.numerais !== "ascii" };
+/** Ajuste de um dado na fonte escolhida: o da fonte mais o do dado (o automático não vale para ASCII, de várias linhas). */
+export function labelAdjust(prefs: DicePrefs, die = "d6"): LabelAdjust {
+  const font = { ...NO_ADJUST, ...prefs.ajustes[prefs.fonte] };
+  const own = { ...NO_ADJUST, ...prefs.ajustes[`${prefs.fonte}:${die}`] };
+  return { x: font.x + own.x, y: font.y + own.y, escala: font.escala * own.escala, auto: prefs.auto && prefs.numerais !== "ascii", dentro: prefs.dentro, shape: die };
+}
+
+/** Cor do contorno dos números (igual ao fundo = sem contorno, a biblioteca pula). */
+export function outlineColor(prefs: DicePrefs, background: string, foreground: string) {
+  if (prefs.contorno === "nenhum") return background;
+  if (prefs.contorno === "auto") return readableOn(foreground);
+  return prefs.contorno;
 }
 
 /** Carrega a fonte antes de desenhar (o canvas não espera a fonte chegar). */
@@ -353,14 +421,21 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
   await b.updateConfig({
     sounds: prefs.som,
     volume: prefs.volume,
-    theme_customColorset: { name: `s-${background}-${foreground}-${material}-${prefs.textura}`, foreground, background, outline: background, texture: prefs.textura, material },
+    theme_customColorset: {
+      name: `s-${background}-${foreground}-${outlineColor(prefs, background, foreground)}-${material}-${prefs.textura}`,
+      foreground,
+      background,
+      outline: outlineColor(prefs, background, foreground),
+      texture: prefs.textura,
+      material,
+    },
   });
 
   const before = () => {
     const f = b.DiceFactory;
     if (!f) return;
     patchFactory(f);
-    f.__adjust = labelAdjust(prefs);
+    f.__adjustFor = (die: string) => labelAdjust(prefs, die);
     for (const t of TYPES) {
       const die = f.get(t);
       if (!originals.has(t)) originals.set(t, [...die.labels]);
@@ -369,6 +444,10 @@ export async function prepareDice(b: DiceBoxLike, prefs: DicePrefs, rollerColor?
       if (die.shape === "d4") continue; // rótulos do d4 são outra estrutura: só a fonte muda
       let labels = base.map((l) => (prefs.numerais === "ascii" && typeof l === "string" ? asciiNumber(l) : l));
       if (prefs.simbolo) labels = [...labels.slice(0, -1), prefs.simbolo];
+      if (prefs.simboloMin) {
+        const first = labels.findIndex((l) => typeof l === "string" && l.trim() !== "");
+        if (first >= 0) labels = labels.map((l, i) => (i === first ? prefs.simboloMin : l));
+      }
       die.labels = labels;
     }
     f.materials_cache = {};

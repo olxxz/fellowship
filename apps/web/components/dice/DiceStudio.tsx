@@ -2,7 +2,22 @@
 
 import { Button, ColorPicker, cx, Icon } from "@fellowship/ui";
 import { useState } from "react";
-import { DEFAULT_DICE, DICE_FONTS, diceFont, DICE_MATERIALS, DICE_PRESETS, DICE_SYMBOLS, DICE_TEXTURES, type DiceAdjust, type DicePrefs, NO_ADJUST, parseDicePrefs } from "@/lib/dice3d";
+import { readableOn } from "@fellowship/ui";
+import {
+  DEFAULT_DICE,
+  DICE_FONTS,
+  diceFont,
+  DIE_TYPES,
+  type DieType,
+  DICE_MATERIALS,
+  DICE_PRESETS,
+  DICE_SYMBOLS,
+  DICE_TEXTURES,
+  type DiceAdjust,
+  type DicePrefs,
+  NO_ADJUST,
+  parseDicePrefs,
+} from "@/lib/dice3d";
 import { usePref } from "@/lib/prefs";
 import { DicePreview } from "./DicePreview";
 import { FacePreview } from "./FacePreview";
@@ -35,15 +50,18 @@ export function DiceStudio() {
   const prefs = parseDicePrefs(raw || null);
   const set = (patch: Partial<DicePrefs>) => setRaw(JSON.stringify({ ...prefs, ...patch }));
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("numeros");
-  const adj: DiceAdjust = { ...NO_ADJUST, ...prefs.ajustes[prefs.fonte] };
-  const setAdj = (patch: Partial<DiceAdjust>) => set({ ajustes: { ...prefs.ajustes, [prefs.fonte]: { ...adj, ...patch } } });
+  // Ajuste da fonte inteira ("todos") ou de um dado só (soma ao da fonte).
+  const [die, setDie] = useState<DieType | "todos">("todos");
+  const adjKey = die === "todos" ? prefs.fonte : `${prefs.fonte}:${die}`;
+  const adj: DiceAdjust = { ...NO_ADJUST, ...prefs.ajustes[adjKey] };
+  const setAdj = (patch: Partial<DiceAdjust>) => set({ ajustes: { ...prefs.ajustes, [adjKey]: { ...adj, ...patch } } });
   const bodyColor = prefs.cor ?? SAMPLE;
 
   return (
     <div className={styles.studio}>
       <div className={styles.studioPreview}>
         <DicePreview prefs={prefs} color={SAMPLE} big tests />
-        <FacePreview prefs={prefs} color={SAMPLE} />
+        <FacePreview prefs={prefs} color={SAMPLE} die={tab === "numeros" ? die : "todos"} />
         <p className={styles.help}>Em cima, os dados rolando como na Mesa. Embaixo, as faces de perto: a cruz marca o centro, para conferir se o número está no meio.</p>
       </div>
 
@@ -119,13 +137,35 @@ export function DiceStudio() {
                   Centralizar sozinho <span className={styles.help}>Mede o número em cada fonte e põe no meio da face, com a altura dos números da Arial.</span>
                 </span>
               </label>
-              <p className={styles.help}>Ajuste fino para a fonte {DICE_FONTS.find((f) => f.id === prefs.fonte)?.nome} (cada fonte guarda o seu):</p>
+              <label className={styles.switchRow}>
+                <input type="checkbox" role="switch" checked={prefs.dentro} onChange={(e) => set({ dentro: e.target.checked })} />
+                <span>
+                  Manter dentro da face <span className={styles.help}>Encolhe o número que passaria da borda (desligue se quiser números grandes, saindo da face).</span>
+                </span>
+              </label>
+              <p className={styles.help}>
+                Ajuste fino da fonte {DICE_FONTS.find((f) => f.id === prefs.fonte)?.nome}. Em “Todos” vale para todos os dados; escolha um dado para acertar só ele (soma ao de todos).
+              </p>
+              <div className={styles.chips} role="radiogroup" aria-label="Dado">
+                {(["todos", ...DIE_TYPES] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    role="radio"
+                    aria-checked={die === d}
+                    className={cx(styles.chip, die === d && styles.chipOn, d !== "todos" && prefs.ajustes[`${prefs.fonte}:${d}`] && styles.chipMark)}
+                    onClick={() => setDie(d)}
+                  >
+                    {d === "todos" ? "Todos" : d}
+                  </button>
+                ))}
+              </div>
               <Slider label="Para os lados" value={adj.x} min={-20} max={20} step={0.5} unit="%" onChange={(x) => setAdj({ x })} />
               <Slider label="Para cima e para baixo" value={adj.y} min={-20} max={20} step={0.5} unit="%" onChange={(y) => setAdj({ y })} />
               <Slider label="Tamanho" value={Math.round(adj.escala * 100)} min={50} max={160} step={1} unit="%" onChange={(v) => setAdj({ escala: v / 100 })} />
               <div>
                 <Button icon="close" onClick={() => setAdj(NO_ADJUST)}>
-                  Zerar ajuste desta fonte
+                  {die === "todos" ? "Zerar ajuste desta fonte" : `Zerar ajuste do ${die}`}
                 </Button>
               </div>
             </section>
@@ -141,7 +181,7 @@ export function DiceStudio() {
                   <Icon name="users" size={16} />
                 </button>
                 {SWATCHES.map((c) => (
-                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.cor === c && styles.tileOn)} style={{ background: c }} onClick={() => set({ cor: c })} aria-label={c} />
+                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.cor === c && styles.tileOn)} style={swatch(c)} onClick={() => set({ cor: c })} aria-label={c} />
                 ))}
               </div>
               <p className={styles.help}>{prefs.cor === null ? "Cada personagem rola na própria cor." : "Uma cor só, para todos os seus dados."}</p>
@@ -154,10 +194,36 @@ export function DiceStudio() {
                   A
                 </button>
                 {["#ffffff", "#fff1c9", "#f2e28b", "#7fd18b", "#e8e6e1", "#2a2a2e", "#4a3218", "#0d0f0c"].map((c) => (
-                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.numeros === c && styles.tileOn)} style={{ background: c }} onClick={() => set({ numeros: c })} aria-label={c} />
+                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.numeros === c && styles.tileOn)} style={swatch(c)} onClick={() => set({ numeros: c })} aria-label={c} />
                 ))}
               </div>
               {prefs.numeros !== null && <ColorPicker label="Outra cor" value={prefs.numeros} onChange={(numeros) => set({ numeros })} />}
+            </section>
+            <section className={styles.group}>
+              <h2 className={styles.h2}>Contorno dos números</h2>
+              <div className={styles.swatches}>
+                <button
+                  type="button"
+                  className={cx(styles.swatchBtn, styles.swatchNone, prefs.contorno === "nenhum" && styles.tileOn)}
+                  onClick={() => set({ contorno: "nenhum" })}
+                  title="Sem contorno"
+                >
+                  <Icon name="close" size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={cx(styles.swatchBtn, styles.swatchAuto, prefs.contorno === "auto" && styles.tileOn)}
+                  onClick={() => set({ contorno: "auto" })}
+                  title="Automático: contrasta com o número"
+                >
+                  A
+                </button>
+                {["#000000", "#ffffff", "#2a1a08", "#fff1c9", "#7a1e2b", "#1d3b52"].map((c) => (
+                  <button key={c} type="button" className={cx(styles.swatchBtn, prefs.contorno === c && styles.tileOn)} style={swatch(c)} onClick={() => set({ contorno: c })} aria-label={c} />
+                ))}
+              </div>
+              <p className={styles.help}>{prefs.contorno === "auto" ? "Escuro em número claro e claro em número escuro: ajuda a ler em dados com textura." : "Uma borda em volta de cada número."}</p>
+              {prefs.contorno !== "nenhum" && prefs.contorno !== "auto" && <ColorPicker label="Outra cor" value={prefs.contorno} onChange={(contorno) => set({ contorno })} />}
             </section>
             <section className={styles.group}>
               <h2 className={styles.h2}>Material</h2>
@@ -189,17 +255,9 @@ export function DiceStudio() {
 
         {tab === "extras" && (
           <>
-            <section className={styles.group}>
-              <h2 className={styles.h2}>Símbolo no maior número</h2>
-              <p className={styles.help}>O 20 do d20 (e o maior de cada dado) vira um símbolo seu.</p>
-              <div className={styles.symbols}>
-                {DICE_SYMBOLS.map((s) => (
-                  <button key={s || "nenhum"} type="button" className={cx(styles.symbolTile, prefs.simbolo === s && styles.tileOn)} onClick={() => set({ simbolo: s })}>
-                    {s || <span className={styles.symbolNone}>20</span>}
-                  </button>
-                ))}
-              </div>
-            </section>
+            <SymbolPicker title="No maior número" help="O 20 do d20 e o maior de cada dado: o símbolo bom." value={prefs.simbolo} none="20" onChange={(simbolo) => set({ simbolo })} />
+            <SymbolPicker title="No 1" help="O 1 de cada dado: o símbolo ruim." value={prefs.simboloMin} none="1" onChange={(simboloMin) => set({ simboloMin })} />
+            <p className={styles.help}>Emoji também vale: ele vira uma silhueta na cor dos números, para destacar no dado.</p>
             <section className={styles.group}>
               <h2 className={styles.h2}>Efeitos e som</h2>
               <label className={styles.switchRow}>
@@ -242,5 +300,34 @@ function Slider({ label, value, min, max, step, unit, onChange }: { label: strin
       </span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
     </label>
+  );
+}
+
+/** Amostra de cor com a borda contrastando (amostra escura em fundo escuro não some). */
+function swatch(c: string) {
+  return { background: c, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${readableOn(c)} 45%, transparent)` };
+}
+
+function SymbolPicker({ title, help, value, none, onChange }: { title: string; help: string; value: string; none: string; onChange: (v: string) => void }) {
+  const custom = value && !DICE_SYMBOLS.includes(value);
+  return (
+    <section className={styles.group}>
+      <h2 className={styles.h2}>{title}</h2>
+      <p className={styles.help}>{help}</p>
+      <div className={styles.symbols}>
+        {DICE_SYMBOLS.map((s) => (
+          <button key={s || "nenhum"} type="button" className={cx(styles.symbolTile, value === s && styles.tileOn)} onClick={() => onChange(s)}>
+            {s || <span className={styles.symbolNone}>{none}</span>}
+          </button>
+        ))}
+        <input
+          className={cx(styles.symbolTile, styles.symbolInput, custom && styles.tileOn)}
+          value={custom ? value : ""}
+          placeholder="🙂"
+          aria-label={`${title}: outro símbolo ou emoji`}
+          onChange={(e) => onChange([...e.target.value].slice(-2).join(""))}
+        />
+      </div>
+    </section>
   );
 }
