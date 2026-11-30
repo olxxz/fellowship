@@ -204,3 +204,27 @@ export async function saveTemplateAction(
   revalidatePath(`/c/${spaceId}`, "layout");
   return error ? { error: message(error, "O modelo foi salvo, mas não entrou na campanha.") } : { id };
 }
+
+/**
+ * Leva uma aventura para uma campanha nova: cria a campanha no Cenário, importa personagens, itens e lugares para
+ * o compêndio (com ou sem a arte em ASCII) e abre o roteiro do mestre.
+ */
+export async function mestrarAventuraAction(input: { adventureId: string; spaceId: string; name: string; arte: boolean }): Promise<Result> {
+  const { adventureById } = await import("@/lib/adventures");
+  const { adventureEntries } = await import("@/lib/adventures/campaign");
+  const a = adventureById(input.adventureId);
+  if (!a) return { error: "Aventura não encontrada." };
+  const { supabase } = await requireAccount();
+  const { data, error } = await supabase.rpc("create_campaign", {
+    p_space: input.spaceId,
+    p_name: input.name.trim() || a.titulo,
+    p_description: a.resumo,
+    p_color: a.cor.toLowerCase(),
+    p_system: "homebrew",
+  });
+  if (error || typeof data !== "string") return { error: message(error, "Não foi possível criar a campanha.") };
+  const imported = await supabase.rpc("import_adventure", { p_campaign: data, p_adventure: a.id, p_entries: adventureEntries(a, { arte: input.arte }) });
+  if (imported.error) return { error: message(imported.error, "A campanha foi criada, mas não deu para importar a aventura.") };
+  revalidatePath(`/c/${input.spaceId}`, "layout");
+  redirect(campaignAppHref(input.spaceId, data, "roteiro"));
+}

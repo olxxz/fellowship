@@ -28,7 +28,10 @@ export function CampaignSidebar({ spaceId, spaceName, campaign, voicePeople }: {
   // Na Mesa: quem está na voz e também quem está com a Mesa aberta fora da voz.
   const mesaPeople = useMesaPresence(campaign.myRole ? campaign.id : undefined);
   const inVoice = new Set(voicePeople.map((p) => p.userId));
-  const atMesa: VoicePerson[] = [...voicePeople, ...mesaPeople.filter((p) => !inVoice.has(p.userId)).map((p) => ({ userId: p.userId, name: p.name, avatarUrl: p.avatarUrl ?? "", color: p.color, muted: false, speaking: false }) as VoicePerson)];
+  const atMesa: VoicePerson[] = [
+    ...voicePeople,
+    ...mesaPeople.filter((p) => !inVoice.has(p.userId)).map((p) => ({ userId: p.userId, name: p.name, avatarUrl: p.avatarUrl ?? "", color: p.color, muted: false, speaking: false }) as VoicePerson),
+  ];
 
   const row = (href: string, icon: Parameters<typeof ChannelRow>[0]["icon"], name: string, meta?: string) => (
     <div key={href} data-ctx-href={href} data-ctx-name={name} className={styles.contextArea}>
@@ -94,9 +97,10 @@ export function CampaignSidebar({ spaceId, spaceName, campaign, voicePeople }: {
             </ChannelCategory>
           )}
           <ChannelCategory name="Ferramentas">
+            {master && campaign.adventure_id && row(campaignAppHref(spaceId, campaign.id, "roteiro"), "bookmark", "Roteiro")}
             {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "personagens"), "sheet", "Fichas")}
-          {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "compendio"), "book", "Compêndio")}
-          {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "handouts"), "eye", "Handouts")}
+            {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "compendio"), "book", "Compêndio")}
+            {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "handouts"), "eye", "Handouts")}
             {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "sessoes"), "book", "Sessões")}
             {row(campaignAppHref(spaceId, campaign.id, "membros"), "users", "Membros")}
             {master && row(campaignAppHref(spaceId, campaign.id, "ajustes"), "settings", "Ajustes")}

@@ -14,11 +14,7 @@ import styles from "./Compendium.module.sass";
 
 type Container = { spaceId: string; packId?: undefined; campaignId?: string } | { packId: string; spaceId?: undefined; campaignId?: undefined };
 
-const norm = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
  * Compêndio (de um Cenário ou de um pacote): lista com o nº de cada coisa, filtros por tipo, busca por nome,
@@ -138,7 +134,13 @@ export function CompendiumView({
         )}
       </div>
 
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)} title={open ? `nº${open.number} · ${open.name}` : ""} description={open ? kindInfo(open.kind).label : undefined} resizeKey="compendio">
+      <Sheet
+        open={!!open}
+        onOpenChange={(o) => !o && setOpenId(null)}
+        title={open ? `nº${open.number} · ${open.name}` : ""}
+        description={open ? kindInfo(open.kind).label : undefined}
+        resizeKey="compendio"
+      >
         {open && (
           <EntryDetail
             entry={open}
@@ -172,7 +174,15 @@ export function CompendiumView({
           }}
         />
       )}
-      {importing && container.spaceId && <ImportDialog spaceId={container.spaceId} packs={packs} imported={new Set(allEntries.map((e) => e.source_pack_id).filter(Boolean) as string[])} onClose={() => setImporting(false)} onDone={refresh} />}
+      {importing && container.spaceId && (
+        <ImportDialog
+          spaceId={container.spaceId}
+          packs={packs}
+          imported={new Set(allEntries.map((e) => e.source_pack_id).filter(Boolean) as string[])}
+          onClose={() => setImporting(false)}
+          onDone={refresh}
+        />
+      )}
       {adding && container.campaignId && (
         <Modal open onOpenChange={(o) => !o && setAdding(false)} title="Adicionar do Cenário" description="O compêndio da campanha é um recorte do Cenário: escolha o que entra nesta campanha.">
           <ul className={styles.packList}>
@@ -206,7 +216,18 @@ export function CompendiumView({
   );
 }
 
-export function EntryThumb({ entry, size = "md" }: { entry: Pick<CompendiumEntry, "image_url" | "icon" | "color" | "kind" | "name">; size?: "md" | "lg" }) {
+export function EntryThumb({ entry, size = "md" }: { entry: Pick<CompendiumEntry, "image_url" | "icon" | "color" | "kind" | "name"> & { data?: CompendiumEntry["data"] }; size?: "md" | "lg" }) {
+  const arte = typeof entry.data?.arte === "string" ? entry.data.arte : null;
+  if (!entry.image_url && arte) {
+    // Arte em ASCII (veio de uma aventura): a letra encolhe para caber. Some quando alguém põe uma imagem.
+    const lines = arte.split("\n");
+    const cols = Math.max(...lines.map((l) => l.length), 1);
+    return (
+      <span className={cx(styles.thumb, styles.thumbAscii, size === "lg" && styles.thumbLg)} style={{ ["--cols" as string]: cols, ["--rows" as string]: lines.length }} aria-hidden="true">
+        <pre>{arte}</pre>
+      </span>
+    );
+  }
   return entry.image_url ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img className={cx(styles.thumb, size === "lg" && styles.thumbLg)} src={entry.image_url} alt="" />
@@ -217,7 +238,23 @@ export function EntryThumb({ entry, size = "md" }: { entry: Pick<CompendiumEntry
   );
 }
 
-function EntryDetail({ entry, canEdit, inSpace, onEdit, onChanged, onDeleted, campaignId }: { entry: CompendiumEntry; canEdit: boolean; inSpace: boolean; onEdit: () => void; onChanged: () => void; onDeleted: () => void; campaignId?: string }) {
+function EntryDetail({
+  entry,
+  canEdit,
+  inSpace,
+  onEdit,
+  onChanged,
+  onDeleted,
+  campaignId,
+}: {
+  entry: CompendiumEntry;
+  canEdit: boolean;
+  inSpace: boolean;
+  onEdit: () => void;
+  onChanged: () => void;
+  onDeleted: () => void;
+  campaignId?: string;
+}) {
   const [pending, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
   const fields = KIND_FIELDS[entry.kind] ?? [];
@@ -390,7 +427,7 @@ function EntryEditor({
         </label>
 
         <div className={styles.imageRow}>
-          <EntryThumb entry={{ image_url: image, icon, color, kind, name }} />
+          <EntryThumb entry={{ image_url: image, icon, color, kind, name, data: entry?.data }} />
           <div className={styles.imageActions}>
             <input
               ref={file}

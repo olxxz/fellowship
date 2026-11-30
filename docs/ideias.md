@@ -168,3 +168,11 @@ Marcar momentos da sessão com um toque, como capítulos de vídeo, para organiz
   - clicar num marcador leva àquele ponto do áudio e do texto;
   - "cortar isto" esconde o trecho do resumo e da IA.
 - **Na linha do tempo da sessão:** marcadores, rolagens, trocas de cena e de mapa, todos no mesmo eixo.
+
+## Sagas e aventuras em campanha (feito)
+
+- Saga "O Sino de Vel": "O Santa Ifigênia" (prelúdio, cem anos antes) e "O Farol de Vel". A vitrine agrupa por saga.
+- Em aberto para uma terceira história: por que o mestre Valério usou bronze afogado, os sete navios (um nome riscado) e o "perdoe-me" da carta.
+- Motor: condições compostas e recursivas (`item`, `flag`, `conhece`, `vida`, `nao`, `todas`, `alguma`) em `se` nas escolhas, e destinos que bifurcam (`ir: { se, entao, senao }`, aninháveis). O editor visual vai montar essas árvores com blocos.
+- "Mestrar com o grupo": cria a campanha, importa personagens, itens e lugares para o compêndio (escondidos, com ou sem a arte em ASCII) e abre o Roteiro (verdade, dicas, lugares, cenas na ordem com texto para ler em voz alta, testes e destinos).
+- Próximos: cenas do mapa a partir dos lugares, dados com números em fonte de terminal, terceira história da saga.

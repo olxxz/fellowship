@@ -16,7 +16,15 @@ const mini: Adventure = {
   stats: [{ key: "forca", nome: "Força", valor: 2 }],
   itens: { chave: "Chave" },
   cenas: {
-    a: { titulo: "A", texto: "", efeitos: [{ item: "chave" }], escolhas: [{ texto: "Porta", ir: "b", precisa: { item: "chave" } }, { texto: "Pular", teste: { stat: "forca", cd: 10, sucesso: "fim", falha: "a", efeitosFalha: [{ vida: -2 }] } }] },
+    a: {
+      titulo: "A",
+      texto: "",
+      efeitos: [{ item: "chave" }],
+      escolhas: [
+        { texto: "Porta", ir: "b", precisa: { item: "chave" } },
+        { texto: "Pular", teste: { stat: "forca", cd: 10, sucesso: "fim", falha: "a", efeitosFalha: [{ vida: -2 }] } },
+      ],
+    },
     b: { titulo: "B", texto: "", escolhas: [{ texto: "Ir", ir: "fim" }] },
     fim: { titulo: "Fim", texto: "", fim: "vitoria" },
     morte: { titulo: "Morte", texto: "", fim: "derrota" },
@@ -29,7 +37,18 @@ describe("aventura", () => {
   it("acha link quebrado, cena inalcançável, beco sem saída e item que ninguém dá", () => {
     const bad: Adventure = {
       ...mini,
-      cenas: { ...mini.cenas, a: { titulo: "A", texto: "", escolhas: [{ texto: "x", ir: "nada" }, { texto: "y", ir: "b", precisa: { item: "joia" } }] }, solta: { titulo: "S", texto: "" } },
+      cenas: {
+        ...mini.cenas,
+        a: {
+          titulo: "A",
+          texto: "",
+          escolhas: [
+            { texto: "x", ir: "nada" },
+            { texto: "y", ir: "b", precisa: { item: "joia" } },
+          ],
+        },
+        solta: { titulo: "S", texto: "" },
+      },
     };
     const errors = validateAdventure(bad).join("\n");
     expect(errors).toMatch(/"nada" não existe/);
@@ -53,10 +72,24 @@ describe("aventura", () => {
   });
 
   it("dano rolado: tira a vida e devolve os dados para a tela", () => {
-    const comDano: Adventure = { ...mini, cenas: { ...mini.cenas, a: { ...mini.cenas.a!, escolhas: [{ texto: "Pular", teste: { stat: "forca", cd: 30, sucesso: "fim", falha: "b", efeitosFalha: [{ dano: "1d4+1" }] } }] } } };
+    const comDano: Adventure = {
+      ...mini,
+      cenas: { ...mini.cenas, a: { ...mini.cenas.a!, escolhas: [{ texto: "Pular", teste: { stat: "forca", cd: 30, sucesso: "fim", falha: "b", efeitosFalha: [{ dano: "1d4+1" }] } }] } },
+    };
     const r = choose(comDano, startAdventure(comDano), comDano.cenas.a!.escolhas![0]!, 1, () => ({ formula: "1d4 + 1", total: 4, modifier: 1, dice: [{ value: 3, sides: 4 }] }));
     expect(r.danos).toEqual([{ formula: "1d4 + 1", total: 4, dice: [{ value: 3, sides: 4 }] }]);
     expect(r.vida).toBe(-4);
     expect(r.state.cena).toBe("morte");
+  });
+});
+
+describe("condições compostas", () => {
+  const s = { itens: ["tocha"], flags: ["conhece:ilda"], vida: 4 };
+  it("avalia todas, alguma, não e vida, aninhadas", async () => {
+    const { checkCondition, resolveGoto } = await import("./adventure");
+    expect(checkCondition({ todas: [{ item: "tocha" }, { alguma: [{ flag: "medo" }, { conhece: "ilda" }] }] }, s)).toBe(true);
+    expect(checkCondition({ nao: { item: "tocha" } }, s)).toBe(false);
+    expect(checkCondition({ vida: { max: 5 } }, s)).toBe(true);
+    expect(resolveGoto({ se: { item: "badalo" }, entao: "torre", senao: { se: { item: "tocha" }, entao: "acender", senao: "escuro" } }, s)).toBe("acender");
   });
 });

@@ -141,6 +141,8 @@ export interface Campaign {
   map_scene_id: string | null;
   /** Próxima sessão marcada pelo mestre. */
   next_session_at: string | null;
+  /** Aventura de onde a campanha veio (o roteiro do mestre é lido dela). */
+  adventure_id: string | null;
   /** Quando o mestre chamou o grupo ("a sessão está começando"); vale por 3 horas ou até abrir a sessão. */
   calling_at: string | null;
 }

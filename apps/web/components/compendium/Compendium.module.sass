@@ -380,3 +380,17 @@
   text-decoration: none
   &:hover
     border-color: var(--border-strong)
+
+// Arte em ASCII: a letra encolhe para a arte caber inteira (largura e altura) na caixa.
+.thumbAscii
+  display: grid
+  place-items: center
+  overflow: hidden
+  container-type: size
+  color: var(--text-muted)
+  pre
+    margin: 0
+    font-family: ui-monospace, "SF Mono", Menlo, monospace
+    line-height: 1
+    font-size: min(calc(100cqw / var(--cols) / 0.6), calc(100cqh / var(--rows)))
+    white-space: pre

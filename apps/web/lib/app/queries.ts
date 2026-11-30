@@ -94,9 +94,7 @@ export const getFriendsView = cache(async (supabase: SupabaseClient, meId: strin
   const list = (rows ?? []) as { user_a: string; user_b: string; requested_by: string; status: "pendente" | "aceita" }[];
   const otherOf = (r: (typeof list)[number]) => (r.user_a === meId ? r.user_b : r.user_a);
   const ids = list.map(otherOf);
-  const { data: profiles } = ids.length
-    ? await supabase.from("profiles").select("id, display_name, username, avatar_url, banner_url, color, bio, onboarded").in("id", ids)
-    : { data: [] };
+  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, display_name, username, avatar_url, banner_url, color, bio, onboarded").in("id", ids) : { data: [] };
   const byId = new Map(((profiles ?? []) as FriendProfile[]).map((p) => [p.id, p]));
   const pick = (filter: (r: (typeof list)[number]) => boolean) =>
     list
@@ -116,13 +114,7 @@ export const dmPair = (a: string, b: string) => (a < b ? [a, b] : [b, a]) as [st
 
 export async function getDirectMessages(supabase: SupabaseClient, me: string, other: string, limit = 60) {
   const [a, b] = dmPair(me, other);
-  const { data } = await supabase
-    .from("direct_messages")
-    .select(DM_COLUMNS)
-    .eq("user_a", a)
-    .eq("user_b", b)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const { data } = await supabase.from("direct_messages").select(DM_COLUMNS).eq("user_a", a).eq("user_b", b).order("created_at", { ascending: false }).limit(limit);
   return ((data ?? []) as unknown as ChatMsg[]).map(toChatMsg).reverse();
 }
 
@@ -143,23 +135,24 @@ export async function getDirectUnread(supabase: SupabaseClient) {
 
 /** Galeria: as publicações mais novas (sem os comentários) e quantos comentários cada uma tem. */
 export async function getGallery(supabase: SupabaseClient, channelId: string, limit = 30) {
-  const { data } = await supabase
-    .from("messages")
-    .select(CHANNEL_COLUMNS)
-    .eq("channel_id", channelId)
-    .is("reply_to", null)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const { data } = await supabase.from("messages").select(CHANNEL_COLUMNS).eq("channel_id", channelId).is("reply_to", null).order("created_at", { ascending: false }).limit(limit);
   const posts = ((data ?? []) as unknown as ChatMsg[]).map(toChatMsg);
   const counts: Record<string, number> = {};
   if (posts.length) {
-    const { data: replies } = await supabase.from("messages").select("reply_to").in("reply_to", posts.map((p) => p.id));
+    const { data: replies } = await supabase
+      .from("messages")
+      .select("reply_to")
+      .in(
+        "reply_to",
+        posts.map((p) => p.id),
+      );
     for (const r of (replies ?? []) as { reply_to: string }[]) counts[r.reply_to] = (counts[r.reply_to] ?? 0) + 1;
   }
   return { posts, counts };
 }
 
-export const CAMPAIGN_COLUMNS = "id, space_id, name, description, color, banner_url, system, open_to_join, position, created_by, template_id, scene_name, scene_url, map_scene_id, next_session_at, calling_at";
+export const CAMPAIGN_COLUMNS =
+  "id, space_id, name, description, color, banner_url, system, open_to_join, position, created_by, template_id, scene_name, scene_url, map_scene_id, next_session_at, calling_at, adventure_id";
 export const CHARACTER_COLUMNS = "id, campaign_id, owner_id, kind, name, portrait_url, color, template, sheet, revealed, updated_at";
 
 /** Campanhas do Cenário, o papel da conta, os canais (só de quem joga) e a sessão aberta (para a barra). */

@@ -23,6 +23,7 @@ export const farol: Adventure = {
   genero: "Mistério",
   sigla: "FV",
   cor: "#3d5a73",
+  saga: { id: "sino-de-vel", nome: "O Sino de Vel", ordem: 2 },
   inicio: "cais",
   derrota: "nevoa",
   vida: 10,
@@ -63,10 +64,34 @@ export const farol: Adventure = {
     "    ,~~++adbppddpdhhbdhkka+.",
   ].join("\n"),
   personagem: {
-    descricao:
-      "Você chegou a Vel há três dias, de passagem, esperando um barco para o sul. Ninguém aqui te deve nada, e você não deve nada a ninguém. Até ouvir o sino.",
+    descricao: "Você chegou a Vel há três dias, de passagem, esperando um barco para o sul. Ninguém aqui te deve nada, e você não deve nada a ninguém. Até ouvir o sino.",
   },
   prologo: "Uma história curta de mistério à beira-mar. Leia devagar, escolha com calma: as escolhas são suas, e os dados decidem o resto.",
+  guia: {
+    verdade:
+      "Cem anos atrás, o Santa Ifigênia afundou na baía de Vel levando um sino fundido com bronze de naufrágios. Lá no fundo, ele toca sempre que o farol falha e chama as pessoas para a água. O sino do farol é irmão dele (mesmo vazamento): quando toca, o afundado responde e se cala. Há duas noites o badalo velho do farol se partiu e caiu nas pedras; a Ilda, faroleira, ouviu o chamado e está em transe no alto da torre, cantando para o mar. Os jogadores precisam acender a lâmpada e, de preferência, devolver a voz ao sino do farol com o badalo caído.",
+    dicas: [
+      'O texto das cenas está em "você": leia como "vocês". Cada jogador pode fazer um teste diferente na mesma cena.',
+      "Comece no cais, com o Bento. Deixe a névoa e o sino crescerem devagar; não explique nada cedo.",
+      "O badalo está nas pedras ao pé do farol. Se o grupo não for lá, deixe o Bento ou o diário da Ilda dar a pista.",
+      "A Ilda não é inimiga: quem a machuca perde o final bom. Quem a acorda ganha uma aliada.",
+      "Final completo: lâmpada acesa e o sino do farol respondendo. Só a lâmpada: final parcial (a névoa recua, o chamado continua).",
+    ],
+  },
+  locais: {
+    cais: { nome: "Cais de Vel", descricao: "Barcos amarrados, redes secando e o Bento olhando para o farol apagado. A névoa cobre metade da baía.", cenas: ["cais", "bento", "bento-sino"] },
+    trilha: { nome: "Trilha do penhasco", descricao: "Caminho estreito colado na rocha, com um trecho desmoronado sobre as ondas.", cenas: ["trilha", "queda"] },
+    pedras: { nome: "Pedras ao pé do farol", descricao: "Poças de maré, algas e uma escada de ferro presa na rocha. Entre as algas, o badalo partido.", cenas: ["pedras"] },
+    entrada: { nome: "Porta do farol", descricao: "Porta de carvalho trancada por dentro e uma janela batendo ao vento.", cenas: ["porta", "porta-falha", "porao-achado"] },
+    porao: { nome: "Porão do farol", descricao: "Barris de óleo vazios, cordas e o diário da Ilda numa prateleira.", cenas: ["porao", "porao-diario"] },
+    terreo: { nome: "Casa da faroleira", descricao: "Mesa virada, xícara quebrada, fogão frio e pegadas molhadas subindo a escada.", cenas: ["terreo", "terreo-folhas"] },
+    escada: { nome: "Escada em caracol", descricao: "Ferro úmido girando em volta da coluna até a sala da lâmpada.", cenas: ["escada", "escada-chamou"] },
+    topo: {
+      nome: "Sala da lâmpada",
+      descricao: "A lâmpada apagada, a lente grande e o sino do farol mudo, sem badalo. A Ilda canta na janela aberta.",
+      cenas: ["topo", "luta", "luta-ferido", "acorda", "acesa", "resposta"],
+    },
+  },
   personagens: {
     bento: {
       nome: "Bento",
@@ -196,7 +221,7 @@ export const farol: Adventure = {
       texto:
         "O sol afunda atrás das casas de Vel e leva o calor junto. O cais cheira a sal, a corda molhada e a peixe esquecido no sol. A névoa já engoliu metade da baía: os barcos ancorados lá fora são só sombras, e as gaivotas, que deviam estar gritando, estão quietas nos telhados.\n\nNo alto do penhasco, o farol está escuro pela segunda noite seguida. Parece um dente morto contra o céu.\n\n" +
         SINO_DISTANTE +
-        "\n\nAo seu lado, Bento, o pescador mais velho do cais, para de amarrar o barco. As mãos dele tremem. \"Você também ouviu\", ele diz, sem perguntar.",
+        '\n\nAo seu lado, Bento, o pescador mais velho do cais, para de amarrar o barco. As mãos dele tremem. "Você também ouviu", ele diz, sem perguntar.',
       escolhas: [
         { texto: "Perguntar a Bento o que está acontecendo", ir: "bento" },
         { texto: "Não perder tempo e subir a trilha do farol", ir: "trilha" },
@@ -235,7 +260,7 @@ export const farol: Adventure = {
         "             .-=ohdwWMdbwka=.",
       ].join("\n"),
       texto:
-        "Bento cospe no mar, como quem afasta azar. \"A Ilda cuida daquele farol há trinta anos. Nunca deixou apagar, nem com tempestade. Semana passada ela me contou que ouvia um sino tocando debaixo d'água. Eu ri. Ontem o barco do Tico bateu nas pedras, no escuro. Hoje ninguém ri.\"\n\nEle tira do fundo do barco uma lanterna de latão, já cheia de óleo, e a estende para você. \"O óleo do farol estava no fim, ela ia buscar mais comigo. Se você vai subir, leva isso. E cuidado: ela anda trancando a porta por dentro.\"",
+        'Bento cospe no mar, como quem afasta azar. "A Ilda cuida daquele farol há trinta anos. Nunca deixou apagar, nem com tempestade. Semana passada ela me contou que ouvia um sino tocando debaixo d\'água. Eu ri. Ontem o barco do Tico bateu nas pedras, no escuro. Hoje ninguém ri."\n\nEle tira do fundo do barco uma lanterna de latão, já cheia de óleo, e a estende para você. "O óleo do farol estava no fim, ela ia buscar mais comigo. Se você vai subir, leva isso. E cuidado: ela anda trancando a porta por dentro."',
       escolhas: [
         { texto: "Perguntar sobre o sino debaixo d'água", ir: "bento-sino" },
         { texto: "Aceitar a lanterna e subir a trilha", ir: "trilha", efeitos: [{ item: "lanterna" }] },
@@ -272,7 +297,7 @@ export const farol: Adventure = {
         "                            .",
       ].join("\n"),
       texto:
-        "Bento olha para a névoa por um tempo antes de responder. \"Meu avô contava do Santa Ifigênia. Um navio que afundou aqui na baía, faz uns cem anos, levando o sino de uma igreja nova lá do sul. Dizem que o sino nunca parou de tocar lá embaixo. Que só se cala quando o farol está aceso.\"\n\nEle ri, mas é um riso curto, sem vontade. \"Coisa de velho. Mas o farol apagou, e agora a gente escuta.\" A lanterna continua na mão estendida dele.",
+        'Bento olha para a névoa por um tempo antes de responder. "Meu avô contava do Santa Ifigênia. Um navio que afundou aqui na baía, faz uns cem anos, levando o sino de uma igreja nova lá do sul. Dizem que o sino nunca parou de tocar lá embaixo. Que só se cala quando o farol está aceso."\n\nEle ri, mas é um riso curto, sem vontade. "Coisa de velho. Mas o farol apagou, e agora a gente escuta." A lanterna continua na mão estendida dele.',
       escolhas: [
         { texto: "Aceitar a lanterna e subir a trilha", ir: "trilha", efeitos: [{ item: "lanterna" }] },
         { texto: "Recusar a lanterna e subir a trilha", ir: "trilha" },
@@ -517,7 +542,7 @@ export const farol: Adventure = {
         "           ....             ,:-~=+=~:,.",
       ].join("\n"),
       texto:
-        "A escada range a cada degrau. O porão é baixo, frio, e cheira a óleo rançoso e a pedra molhada. Barris vazios se empilham contra a parede, todos secos. Sua lanterna é a única luz.\n\nNuma prateleira, entre latas de pavio e cordas, há um caderno com capa de couro inchada de umidade. Na capa, a mão cuidadosa de alguém escreveu: \"Ilda\".\n\nLá em cima, a canção continua.",
+        'A escada range a cada degrau. O porão é baixo, frio, e cheira a óleo rançoso e a pedra molhada. Barris vazios se empilham contra a parede, todos secos. Sua lanterna é a única luz.\n\nNuma prateleira, entre latas de pavio e cordas, há um caderno com capa de couro inchada de umidade. Na capa, a mão cuidadosa de alguém escreveu: "Ilda".\n\nLá em cima, a canção continua.',
       escolhas: [
         { texto: "Abrir o diário", ir: "porao-diario" },
         { texto: "Deixar o diário e subir pela escada interna", ir: "escada" },
@@ -551,7 +576,7 @@ export const farol: Adventure = {
         "                   :awq:",
       ].join("\n"),
       texto:
-        "As primeiras páginas falam do tempo, do óleo, dos navios que passaram. As últimas, não. A letra vai ficando torta, apressada.\n\n\"Ele toca toda vez que a luz falha. O sino do Santa Ifigênia. Chama. Eu sinto a água subindo dentro de mim quando ele chama.\"\n\n\"O sino do farol tem que responder. Foi o que meu pai disse um dia e eu achei que era história.\"\n\n\"Tentei. O badalo velho se partiu na primeira badalada e caiu pela janela, nas pedras. Agora ele chama mais alto. Vou trancar a porta. Não quero descer até o mar.\"",
+        'As primeiras páginas falam do tempo, do óleo, dos navios que passaram. As últimas, não. A letra vai ficando torta, apressada.\n\n"Ele toca toda vez que a luz falha. O sino do Santa Ifigênia. Chama. Eu sinto a água subindo dentro de mim quando ele chama."\n\n"O sino do farol tem que responder. Foi o que meu pai disse um dia e eu achei que era história."\n\n"Tentei. O badalo velho se partiu na primeira badalada e caiu pela janela, nas pedras. Agora ele chama mais alto. Vou trancar a porta. Não quero descer até o mar."',
       efeitos: [{ flag: "diario" }],
       escolhas: [{ texto: "Fechar o diário e subir", ir: "escada" }],
     },
@@ -611,7 +636,7 @@ export const farol: Adventure = {
         "                           -+~    :=,",
       ].join("\n"),
       texto:
-        "São páginas de um diário, com a letra cada vez mais torta.\n\n\"Ele toca toda vez que a luz falha. O sino do Santa Ifigênia. Chama.\"\n\n\"O sino do farol tem que responder. Tentei. O badalo velho se partiu e caiu pela janela, nas pedras. Agora ele chama mais alto.\"\n\nA última folha só tem uma frase, escrita muitas vezes: \"não descer até o mar\".",
+        'São páginas de um diário, com a letra cada vez mais torta.\n\n"Ele toca toda vez que a luz falha. O sino do Santa Ifigênia. Chama."\n\n"O sino do farol tem que responder. Tentei. O badalo velho se partiu e caiu pela janela, nas pedras. Agora ele chama mais alto."\n\nA última folha só tem uma frase, escrita muitas vezes: "não descer até o mar".',
       efeitos: [{ flag: "diario" }],
       escolhas: [{ texto: "Subir a escada", ir: "escada" }],
     },
@@ -685,7 +710,7 @@ export const farol: Adventure = {
         "          .-+ahha+:",
       ].join("\n"),
       texto:
-        "\"Ilda!\" Sua voz sobe a escada e volta, pequena.\n\nA canção para. Por um instante, só existe o vento e o seu coração. Então ela recomeça, mais alta, mais perto da janela lá de cima, como se tivesse pressa.",
+        '"Ilda!" Sua voz sobe a escada e volta, pequena.\n\nA canção para. Por um instante, só existe o vento e o seu coração. Então ela recomeça, mais alta, mais perto da janela lá de cima, como se tivesse pressa.',
       efeitos: [{ flag: "chamou" }],
       escolhas: [{ texto: "Correr os últimos degraus", ir: "topo" }],
     },
@@ -831,7 +856,7 @@ export const farol: Adventure = {
         "      ::       .               ::.,-~+~",
       ].join("\n"),
       texto:
-        "Ilda pisca, como quem sobe de um mergulho fundo demais, e cai sentada no chão de ferro, tremendo. Ela olha para você como se você tivesse aparecido do nada.\n\n\"O sino do Santa Ifigênia\", ela sussurra. \"Ele chama quando a luz apaga. Eu tentei responder, mas o badalo se partiu e caiu nas pedras.\" Ela aponta o sino mudo na trave. Lá fora, a badalada continua.",
+        'Ilda pisca, como quem sobe de um mergulho fundo demais, e cai sentada no chão de ferro, tremendo. Ela olha para você como se você tivesse aparecido do nada.\n\n"O sino do Santa Ifigênia", ela sussurra. "Ele chama quando a luz apaga. Eu tentei responder, mas o badalo se partiu e caiu nas pedras." Ela aponta o sino mudo na trave. Lá fora, a badalada continua.',
       escolhas: [
         { texto: "Mostrar o badalo que você trouxe e tocar o sino", ir: "resposta", precisa: { item: "badalo" } },
         { texto: "Acender a lâmpada com o óleo da lanterna", ir: "acesa", precisa: { item: "lanterna" } },
@@ -943,7 +968,7 @@ export const farol: Adventure = {
         "         ,~*oahhao*=-.",
       ].join("\n"),
       texto:
-        "Ilda está a salvo, enrolada num cobertor no cais, com uma caneca de chá entre as mãos e Bento ao lado dela. Os pescadores agradecem, apertam sua mão, oferecem peixe e cachaça.\n\nMas, por baixo do barulho das ondas, o sino do Santa Ifigênia continua tocando. A névoa não foi embora.\n\n\"O sino do farol tem que responder\", Ilda repete, olhando para a torre. Alguém vai precisar voltar lá.",
+        'Ilda está a salvo, enrolada num cobertor no cais, com uma caneca de chá entre as mãos e Bento ao lado dela. Os pescadores agradecem, apertam sua mão, oferecem peixe e cachaça.\n\nMas, por baixo do barulho das ondas, o sino do Santa Ifigênia continua tocando. A névoa não foi embora.\n\n"O sino do farol tem que responder", Ilda repete, olhando para a torre. Alguém vai precisar voltar lá.',
       fim: "parcial",
     },
     desistencia: {

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Adventure } from "@fellowship/core";
+import { type Adventure, choiceTargets } from "@fellowship/core";
 import { cx, Icon } from "@fellowship/ui";
 import { useMemo, useSyncExternalStore } from "react";
 import { adventuresVersion, loadMap, loadSave, subscribeAdventures } from "@/lib/adventures/progress";
@@ -11,8 +11,7 @@ const H = 60;
 const GX = 28;
 const GY = 72;
 
-const targets = (a: Adventure, id: string) =>
-  (a.cenas[id]?.escolhas ?? []).flatMap((c) => [c.ir, c.teste?.sucesso, c.teste?.falha]).filter((t): t is string => !!t);
+const targets = (a: Adventure, id: string) => (a.cenas[id]?.escolhas ?? []).flatMap(choiceTargets);
 
 /**
  * Árvore de escolhas, como em Detroit: as cenas por onde você já passou (em qualquer partida) aparecem abertas,
@@ -110,9 +109,7 @@ export function AdventureTree({ adventure: a }: { adventure: Adventure }) {
               const [x1, y1, x2, y2] = [p.x + W / 2, p.y + H, q.x + W / 2, q.y];
               // Pula linhas na mesma coluna: arqueia para o lado, para não passar por trás das cenas do meio.
               const bow = y2 - y1 > GY + 1 && Math.abs(x1 - x2) < W ? W / 2 + 24 : 0;
-              d = bow
-                ? `M${x1},${y1} C${x1 + bow},${y1 + GY / 2} ${x2 + bow},${y2 - GY / 2} ${x2},${y2}`
-                : `M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}`;
+              d = bow ? `M${x1},${y1} C${x1 + bow},${y1 + GY / 2} ${x2 + bow},${y2 - GY / 2} ${x2},${y2}` : `M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}`;
             } else if (q.y === p.y) {
               // Mesma linha: de lado a lado, num arco por baixo.
               const right = q.x > p.x;

@@ -1,0 +1,158 @@
+.roteiro
+  display: flex
+  flex-direction: column
+  gap: 20px
+  max-width: 760px
+
+.head
+  display: flex
+  flex-direction: column
+  gap: 4px
+
+.kicker
+  margin: 0
+  font-size: 12px
+  text-transform: uppercase
+  letter-spacing: .06em
+  color: var(--text-muted)
+
+.title
+  margin: 0
+  font-size: 22px
+
+.lead, .help
+  margin: 0
+  color: var(--text-muted)
+  font-size: 13px
+
+.block, .secret
+  display: flex
+  flex-direction: column
+  gap: 8px
+  h3
+    margin: 0
+    font-size: 14px
+  p, ul
+    margin: 0
+  ul
+    padding-left: 18px
+    display: flex
+    flex-direction: column
+    gap: 4px
+
+.secret
+  padding: 14px 16px
+  border-radius: var(--radius-md, 10px)
+  background: color-mix(in srgb, var(--accent, #d4a24c) 10%, var(--bg-raised))
+  border: 1px solid color-mix(in srgb, var(--accent, #d4a24c) 35%, transparent)
+
+.places
+  list-style: none
+  padding: 0 !important
+  li
+    display: flex
+    flex-direction: column
+    gap: 2px
+
+.placeScenes
+  font-size: 12px
+
+.jump
+  color: var(--accent, #d4a24c)
+  text-decoration: none
+  &:hover
+    text-decoration: underline
+
+.scene
+  display: flex
+  flex-direction: column
+  gap: 10px
+  padding-top: 16px
+  border-top: 1px solid var(--border)
+  scroll-margin-top: 16px
+
+.sceneTitle
+  margin: 0
+  font-size: 16px
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 8px
+
+.sceneNum
+  font-variant-numeric: tabular-nums
+  color: var(--text-muted)
+
+.tag
+  font-size: 11px
+  font-weight: 500
+  padding: 2px 8px
+  border-radius: 999px
+  background: var(--bg-raised)
+  color: var(--text-muted)
+  &[data-fim="vitoria"]
+    color: var(--success, #5b8a72)
+  &[data-fim="derrota"]
+    color: var(--danger, #c0504d)
+
+.note
+  margin: 0
+  font-size: 13px
+  padding: 8px 12px
+  border-radius: 8px
+  background: color-mix(in srgb, var(--accent, #d4a24c) 8%, transparent)
+
+.read
+  display: flex
+  flex-direction: column
+  gap: 8px
+  padding-left: 14px
+  border-left: 2px solid var(--border)
+  font-family: var(--font-serif, Georgia, serif)
+  font-size: 15px
+  line-height: 1.6
+  p
+    margin: 0
+
+.readLabel, .optionsLabel
+  font-family: var(--font-sans, inherit)
+  font-size: 11px
+  text-transform: uppercase
+  letter-spacing: .06em
+  color: var(--text-muted)
+  margin: 0
+
+.art
+  summary
+    cursor: pointer
+    font-size: 12px
+    color: var(--text-muted)
+  pre
+    font-size: 7px
+    line-height: 1.1
+    overflow-x: auto
+    color: var(--text-muted)
+
+.choices
+  margin: 0
+  padding-left: 18px
+  display: flex
+  flex-direction: column
+  gap: 8px
+  li
+    display: flex
+    flex-direction: column
+    gap: 2px
+
+.choiceText
+  font-weight: 500
+
+.cond, .effects, .test
+  font-size: 13px
+  color: var(--text-muted)
+
+.cond
+  font-style: italic
+
+.fork
+  font-style: italic

@@ -26,13 +26,83 @@ interface Ctx {
 }
 const newCtx = (rolar: Roller = (f) => rollDice(f)): Ctx => ({ rolar, danos: [] });
 
+/**
+ * Condição composta (recursiva): as peças pequenas se juntam com "todas", "alguma" e "não". O editor visual monta
+ * esta árvore; o motor e o validador só percorrem. Ex.: tem a tocha E (conhece a Ilda OU não marcou "medo").
+ */
+export type AdventureCondition =
+  | { item: string }
+  | { flag: string }
+  | { conhece: string }
+  | { vida: { min?: number; max?: number } }
+  | { nao: AdventureCondition }
+  | { todas: AdventureCondition[] }
+  | { alguma: AdventureCondition[] };
+
+/** Para onde ir: uma cena, ou uma bifurcação que decide pela condição (também recursiva: o "senão" pode ser outra). */
+export type AdventureGoto = string | { se: AdventureCondition; entao: AdventureGoto; senao: AdventureGoto };
+
+/** Avalia uma condição contra o estado do jogador. */
+export function checkCondition(c: AdventureCondition, s: Pick<AdventureState, "itens" | "flags" | "vida">): boolean {
+  if ("item" in c) return s.itens.includes(c.item);
+  if ("flag" in c) return s.flags.includes(c.flag);
+  if ("conhece" in c) return s.flags.includes(`conhece:${c.conhece}`);
+  if ("vida" in c) return (c.vida.min === undefined || s.vida >= c.vida.min) && (c.vida.max === undefined || s.vida <= c.vida.max);
+  if ("nao" in c) return !checkCondition(c.nao, s);
+  if ("todas" in c) return c.todas.every((x) => checkCondition(x, s));
+  return c.alguma.some((x) => checkCondition(x, s));
+}
+
+/** Resolve o destino até chegar numa cena. */
+export function resolveGoto(g: AdventureGoto, s: Pick<AdventureState, "itens" | "flags" | "vida">): string {
+  return typeof g === "string" ? g : resolveGoto(checkCondition(g.se, s) ? g.entao : g.senao, s);
+}
+
+/** Todas as cenas a que um destino pode levar (para o mapa, a árvore e o validador). */
+export function gotoTargets(g: AdventureGoto | undefined): string[] {
+  if (g === undefined) return [];
+  return typeof g === "string" ? [g] : [...gotoTargets(g.entao), ...gotoTargets(g.senao)];
+}
+
+/** Destinos possíveis de uma escolha (ir, sucesso e falha, com as bifurcações abertas). */
+export function choiceTargets(c: AdventureChoice): string[] {
+  return [...gotoTargets(c.ir), ...gotoTargets(c.teste?.sucesso), ...gotoTargets(c.teste?.falha)];
+}
+
+/** O formato curto antigo ("precisa") vira condição. */
+export function choiceCondition(c: AdventureChoice): AdventureCondition | null {
+  const parts: AdventureCondition[] = [];
+  const p = c.precisa;
+  if (p?.item) parts.push({ item: p.item });
+  if (p?.semItem) parts.push({ nao: { item: p.semItem } });
+  if (p?.flag) parts.push({ flag: p.flag });
+  if (p?.semFlag) parts.push({ nao: { flag: p.semFlag } });
+  if (c.se) parts.push(c.se);
+  return parts.length === 0 ? null : parts.length === 1 ? parts[0]! : { todas: parts };
+}
+
+/** Itens, flags e personagens que uma condição consulta (para o validador avisar dos que ninguém dá). */
+function conditionRefs(c: AdventureCondition, out: { item: string[]; flag: string[]; conhece: string[] } = { item: [], flag: [], conhece: [] }) {
+  if ("item" in c) out.item.push(c.item);
+  else if ("flag" in c) out.flag.push(c.flag);
+  else if ("conhece" in c) out.conhece.push(c.conhece);
+  else if ("nao" in c) conditionRefs(c.nao, out);
+  else if ("todas" in c) c.todas.forEach((x) => conditionRefs(x, out));
+  else if ("alguma" in c) c.alguma.forEach((x) => conditionRefs(x, out));
+  return out;
+}
+
+function gotoConditions(g: AdventureGoto | undefined): AdventureCondition[] {
+  return g === undefined || typeof g === "string" ? [] : [g.se, ...gotoConditions(g.entao), ...gotoConditions(g.senao)];
+}
+
 export interface AdventureCheck {
   /** Chave do atributo (em `stats`). */
   stat: string;
   /** Dificuldade: passa com 1d20 + atributo ≥ cd. */
   cd: number;
-  sucesso: string;
-  falha: string;
+  sucesso: AdventureGoto;
+  falha: AdventureGoto;
   /** Efeitos extras da falha (ex.: { vida: -3 }). */
   efeitosFalha?: AdventureEffect[];
 }
@@ -40,10 +110,12 @@ export interface AdventureCheck {
 export interface AdventureChoice {
   texto: string;
   /** Vai direto para a cena. Uma escolha tem `ir` ou `teste`. */
-  ir?: string;
+  ir?: AdventureGoto;
   teste?: AdventureCheck;
-  /** Só aparece com estas condições. */
+  /** Só aparece com estas condições (formato curto; o "se" faz o mesmo e mais). */
   precisa?: { item?: string; flag?: string; semFlag?: string; semItem?: string };
+  /** Só aparece se a condição (composta) bater. */
+  se?: AdventureCondition;
   efeitos?: AdventureEffect[];
 }
 
@@ -62,6 +134,26 @@ export interface AdventureScene {
   escolhas?: AdventureChoice[];
   /** Cena final (sem escolhas). */
   fim?: "vitoria" | "parcial" | "derrota";
+  /** Nota só para quem mestra (aparece no roteiro, nunca para os jogadores). */
+  mestre?: string;
+}
+
+/** Lugar da história: vira entrada do compêndio quando a aventura é levada para uma campanha. */
+export interface AdventurePlace {
+  nome: string;
+  descricao: string;
+  /** Cenas que acontecem aqui (a primeira empresta a arte, se o lugar não tiver a sua). */
+  cenas?: string[];
+  arte?: string;
+  imagem?: string;
+}
+
+/** O que só o mestre sabe: a verdade por trás da história e como conduzir a mesa. */
+export interface AdventureGuide {
+  /** A história em poucas linhas, com o segredo. */
+  verdade: string;
+  /** Dicas para conduzir (ritmo, tom, como adaptar para um grupo). */
+  dicas?: string[];
 }
 
 export interface AdventureItem {
@@ -117,7 +209,21 @@ export interface Adventure {
   /** Personagens da história (chave → ficha). */
   personagens?: Record<string, AdventureNpc>;
   prologo?: string;
+  /** Lugares (para jogar em campanha). */
+  locais?: Record<string, AdventurePlace>;
+  /** Roteiro do mestre (para jogar em campanha). */
+  guia?: AdventureGuide;
+  /** Histórias ligadas: mesma saga, lidas em ordem (prelúdio, principal...). */
+  saga?: AdventureSaga;
   cenas: Record<string, AdventureScene>;
+}
+
+export interface AdventureSaga {
+  id: string;
+  nome: string;
+  ordem: number;
+  /** Como esta história aparece na saga ("Prelúdio", "Parte 1"...). */
+  rotulo?: string;
 }
 
 export interface AdventureState {
@@ -161,13 +267,8 @@ function enter(a: Adventure, s: AdventureState, cena: string, ctx: Ctx): Adventu
 /** Escolhas visíveis agora (as condições batem). */
 export function visibleChoices(a: Adventure, s: AdventureState): AdventureChoice[] {
   return (a.cenas[s.cena]?.escolhas ?? []).filter((c) => {
-    const p = c.precisa;
-    if (!p) return true;
-    if (p.item && !s.itens.includes(p.item)) return false;
-    if (p.semItem && s.itens.includes(p.semItem)) return false;
-    if (p.flag && !s.flags.includes(p.flag)) return false;
-    if (p.semFlag && s.flags.includes(p.semFlag)) return false;
-    return true;
+    const cond = choiceCondition(c);
+    return !cond || checkCondition(cond, s);
   });
 }
 
@@ -179,7 +280,7 @@ export function choose(a: Adventure, s: AdventureState, choice: AdventureChoice,
   const ctx = newCtx(rolar);
   let next = apply(a, s, choice.efeitos, ctx);
   let check: { roll: number; bonus: number; total: number; cd: number; ok: boolean; stat: string } | null = null;
-  let target = choice.ir!;
+  let target: AdventureGoto = choice.ir!;
   if (choice.teste) {
     const t = choice.teste;
     const bonus = a.stats.find((x) => x.key === t.stat)?.valor ?? 0;
@@ -190,7 +291,7 @@ export function choose(a: Adventure, s: AdventureState, choice: AdventureChoice,
     check = { roll, bonus, total, cd: t.cd, ok, stat: t.stat };
     target = ok ? t.sucesso : t.falha;
   }
-  const state = enter(a, next, target, ctx);
+  const state = enter(a, next, resolveGoto(target, next), ctx);
   return { state, check, danos: ctx.danos, vida: state.vida - s.vida };
 }
 
@@ -222,10 +323,15 @@ export function validateAdventure(a: Adventure): string[] {
     choices.forEach((c, i) => {
       const where = `"${id}", escolha ${i + 1} ("${c.texto}")`;
       if (!c.ir === !c.teste) errors.push(`${where}: precisa de "ir" ou de "teste" (só um).`);
-      for (const target of [c.ir, c.teste?.sucesso, c.teste?.falha]) if (target && !ids.has(target)) errors.push(`${where}: a cena "${target}" não existe.`);
+      for (const target of choiceTargets(c)) if (!ids.has(target)) errors.push(`${where}: a cena "${target}" não existe.`);
       if (c.teste && !stats.has(c.teste.stat)) errors.push(`${where}: o atributo "${c.teste.stat}" não existe.`);
-      if (c.precisa?.item && !given.item.has(c.precisa.item)) errors.push(`${where}: pede o item "${c.precisa.item}", que nenhuma cena dá.`);
-      if (c.precisa?.flag && !given.flag.has(c.precisa.flag)) errors.push(`${where}: pede "${c.precisa.flag}", que nenhuma cena marca.`);
+      const conds = [choiceCondition(c), ...gotoConditions(c.ir), ...gotoConditions(c.teste?.sucesso), ...gotoConditions(c.teste?.falha)].filter((x): x is AdventureCondition => !!x);
+      for (const cond of conds) {
+        const refs = conditionRefs(cond);
+        for (const it of refs.item) if (!given.item.has(it)) errors.push(`${where}: pergunta pelo item "${it}", que nenhuma cena dá.`);
+        for (const f of refs.flag) if (!given.flag.has(f)) errors.push(`${where}: pergunta por "${f}", que nenhuma cena marca.`);
+        for (const p of refs.conhece) if (!a.personagens?.[p]) errors.push(`${where}: o personagem "${p}" não existe em "personagens".`);
+      }
     });
     for (const e of [...(scene.efeitos ?? []), ...choices.flatMap((c) => [...(c.efeitos ?? []), ...(c.teste?.efeitosFalha ?? [])])]) {
       if ("item" in e && !(e.item in a.itens)) errors.push(`"${id}": o item "${e.item}" não tem nome em "itens".`);
@@ -239,7 +345,7 @@ export function validateAdventure(a: Adventure): string[] {
       }
     }
     // Cena sem saída depois dos filtros: todas as escolhas com condição.
-    if (choices.length && choices.every((c) => c.precisa)) errors.push(`"${id}": todas as escolhas têm condição; pode virar beco sem saída.`);
+    if (choices.length && choices.every((c) => choiceCondition(c))) errors.push(`"${id}": todas as escolhas têm condição; pode virar beco sem saída.`);
   }
 
   // Alcance a partir do início (as condições não contam: é o mapa da história).
@@ -249,9 +355,10 @@ export function validateAdventure(a: Adventure): string[] {
     const id = queue.pop()!;
     if (seen.has(id) && id !== a.derrota) continue;
     seen.add(id);
-    for (const c of a.cenas[id]?.escolhas ?? []) for (const t of [c.ir, c.teste?.sucesso, c.teste?.falha]) if (t && !seen.has(t)) queue.push(t);
+    for (const c of a.cenas[id]?.escolhas ?? []) for (const t of choiceTargets(c)) if (!seen.has(t)) queue.push(t);
   }
   for (const id of ids) if (!seen.has(id)) errors.push(`"${id}" não é alcançável a partir do início.`);
+  for (const [k, l] of Object.entries(a.locais ?? {})) for (const c of l.cenas ?? []) if (!ids.has(c)) errors.push(`Lugar "${k}": a cena "${c}" não existe.`);
   if (![...Object.values(a.cenas)].some((s) => s.fim === "vitoria")) errors.push("A aventura não tem nenhum final de vitória.");
   return errors;
 }
@@ -264,5 +371,9 @@ export function itemInfo(a: Adventure, key: string): AdventureItem {
 
 /** Personagens que o jogador já conheceu, na ordem em que apareceram. */
 export function knownNpcs(a: Adventure, s: AdventureState): Array<AdventureNpc & { id: string }> {
-  return s.flags.filter((f) => f.startsWith("conhece:")).map((f) => f.slice(8)).filter((id) => a.personagens?.[id]).map((id) => ({ id, ...a.personagens![id]! }));
+  return s.flags
+    .filter((f) => f.startsWith("conhece:"))
+    .map((f) => f.slice(8))
+    .filter((id) => a.personagens?.[id])
+    .map((id) => ({ id, ...a.personagens![id]! }));
 }
