@@ -32,6 +32,7 @@ import { useMapData, type MapApi, type MapData } from "./map/useMapData";
 import { useShell } from "@/components/shell/ShellContext";
 import { useMesaPresence } from "@/lib/useMesaPresence";
 import { setCurrentMesa } from "@/lib/currentMesa";
+import { createNpc } from "@/lib/npc";
 import { useHotkey } from "@/lib/hotkeys";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
@@ -622,6 +623,21 @@ export function MesaRoom(props: {
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
                 zoomHost={zoomHost}
                 editTiles={isMaster && editTiles}
+                onCreateSheet={
+                  isMaster
+                    ? async (t) => {
+                        try {
+                          const note = map.data.notes[t.id];
+                          const id = await createNpc(campaign.id, model, { name: t.label, color: t.color, portrait: t.image_url, notes: note?.notes, hp: note?.hp_max ?? null });
+                          await map.rpc("link_token_character", { p_token: t.id, p_character: id });
+                          toast.success(`Ficha de ${t.label} criada`, "Está em Fichas, escondida dos jogadores. Duplo clique no token abre.");
+                          router.refresh();
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Não foi possível criar a ficha.");
+                        }
+                      }
+                    : undefined
+                }
                 activeTokenId={currentCombatant?.token_id ?? null}
                 onAddToCombat={
                   isMaster && activeCombat
@@ -675,6 +691,8 @@ export function MesaRoom(props: {
                   onCombat={() => void combat.reload()}
                   onEditTiles={(open) => open && setEditTiles(true)}
                   onHandout={() => setHandoutOpen(true)}
+                  characters={characters}
+                  model={model}
                   api={map}
                   campaign={campaign}
                   scene={scene}
@@ -960,9 +978,13 @@ function MapToolbar({
   onCombat,
   onEditTiles,
   onHandout,
+  characters,
+  model,
 }: {
   onEditTiles: (open: boolean) => void;
   onHandout: () => void;
+  characters: Character[];
+  model: SheetModel;
   zoomRef: (el: HTMLElement | null) => void;
   onCombat: () => void;
   api: MapApi;
@@ -992,7 +1014,7 @@ function MapToolbar({
       <Popover.Root>
         <Popover.Trigger render={<IconButton icon="users" label="Fichas e biblioteca" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Fichas">
-          <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} />
+          <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} campaignId={campaign.id} characters={characters} model={model} />
         </Popover.Popup>
       </Popover.Root>
       <IconButton icon="eye" label="Mostrar handout (imagem ou texto para quem escolher)" tooltipSide="right" onClick={onHandout} />

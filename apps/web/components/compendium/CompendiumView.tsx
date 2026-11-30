@@ -12,7 +12,7 @@ import { EffectsEditor, EffectsList, type Effect } from "./effects";
 import { ImageSearch } from "./ImageSearch";
 import styles from "./Compendium.module.sass";
 
-type Container = { spaceId: string; packId?: undefined } | { packId: string; spaceId?: undefined };
+type Container = { spaceId: string; packId?: undefined; campaignId?: string } | { packId: string; spaceId?: undefined; campaignId?: undefined };
 
 const norm = (s: string) =>
   s
@@ -27,7 +27,7 @@ const norm = (s: string) =>
  */
 export function CompendiumView({
   container,
-  entries,
+  entries: entriesProp,
   canEdit,
   uploadFolder,
   uploadBucket = "cenarios",
@@ -50,10 +50,13 @@ export function CompendiumView({
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<CompendiumEntry | "nova" | null>(null);
   const [importing, setImporting] = useState(false);
+  // Na campanha: só o que está nela (o resto do Cenário entra por "Adicionar do Cenário").
+  const allEntries = entriesProp;
+  const entries = container.campaignId ? entriesProp.filter((e) => e.campaign_ids?.includes(container.campaignId!)) : entriesProp;
   const initialNumber = Number(search.get("n")) || null;
   const [openId, setOpenId] = useState<string | null>(() => entries.find((e) => e.number === initialNumber)?.id ?? null);
   const open = entries.find((e) => e.id === openId) ?? null;
-
+  const [adding, setAdding] = useState(false);
   const counts = useMemo(() => Object.fromEntries(KINDS.map((k) => [k.id, entries.filter((e) => e.kind === k.id).length])), [entries]);
   const visible = useMemo(() => {
     const q = norm(query.trim().replace(/^[&#]/, ""));
@@ -80,7 +83,12 @@ export function CompendiumView({
           </div>
           {canEdit && (
             <div className={styles.headActions}>
-              {container.spaceId && packs.length > 0 && (
+              {container.campaignId && (
+                <Button icon="book" onClick={() => setAdding(true)}>
+                  Adicionar do Cenário
+                </Button>
+              )}
+              {container.spaceId && !container.campaignId && packs.length > 0 && (
                 <Button icon="box" onClick={() => setImporting(true)}>
                   Importar de um pacote
                 </Button>
@@ -137,6 +145,7 @@ export function CompendiumView({
             canEdit={canEdit}
             inSpace={!!container.spaceId}
             onEdit={() => setEditing(open)}
+            campaignId={container.campaignId}
             onChanged={refresh}
             onDeleted={() => {
               setOpenId(null);
@@ -154,14 +163,45 @@ export function CompendiumView({
           uploadFolder={uploadFolder}
           uploadBucket={uploadBucket}
           onClose={() => setEditing(null)}
-          onSaved={(id) => {
+          onSaved={async (id) => {
             setEditing(null);
             setOpenId(id);
+            // Criada dentro da campanha: já entra no compêndio dela.
+            if (container.campaignId && editing === "nova") await getBrowserClient().rpc("set_entry_campaign", { p_entry: id, p_campaign: container.campaignId, p_in: true });
             refresh();
           }}
         />
       )}
-      {importing && container.spaceId && <ImportDialog spaceId={container.spaceId} packs={packs} onClose={() => setImporting(false)} onDone={refresh} />}
+      {importing && container.spaceId && <ImportDialog spaceId={container.spaceId} packs={packs} imported={new Set(allEntries.map((e) => e.source_pack_id).filter(Boolean) as string[])} onClose={() => setImporting(false)} onDone={refresh} />}
+      {adding && container.campaignId && (
+        <Modal open onOpenChange={(o) => !o && setAdding(false)} title="Adicionar do Cenário" description="O compêndio da campanha é um recorte do Cenário: escolha o que entra nesta campanha.">
+          <ul className={styles.packList}>
+            {allEntries
+              .filter((e) => !e.campaign_ids?.includes(container.campaignId!))
+              .sort((a, b) => a.number - b.number)
+              .map((e) => (
+                <li key={e.id}>
+                  <EntryThumb entry={e} />
+                  <span className={styles.packText}>
+                    <strong>
+                      nº{e.number} {e.name}
+                    </strong>
+                    <span>{kindInfo(e.kind).label}</span>
+                  </span>
+                  <Button
+                    onClick={async () => {
+                      const { error } = await getBrowserClient().rpc("set_entry_campaign", { p_entry: e.id, p_campaign: container.campaignId, p_in: true });
+                      if (error) return void toast.error(error.message);
+                      refresh();
+                    }}
+                  >
+                    Adicionar
+                  </Button>
+                </li>
+              ))}
+          </ul>
+        </Modal>
+      )}
     </main>
   );
 }
@@ -177,7 +217,7 @@ export function EntryThumb({ entry, size = "md" }: { entry: Pick<CompendiumEntry
   );
 }
 
-function EntryDetail({ entry, canEdit, inSpace, onEdit, onChanged, onDeleted }: { entry: CompendiumEntry; canEdit: boolean; inSpace: boolean; onEdit: () => void; onChanged: () => void; onDeleted: () => void }) {
+function EntryDetail({ entry, canEdit, inSpace, onEdit, onChanged, onDeleted, campaignId }: { entry: CompendiumEntry; canEdit: boolean; inSpace: boolean; onEdit: () => void; onChanged: () => void; onDeleted: () => void; campaignId?: string }) {
   const [pending, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
   const fields = KIND_FIELDS[entry.kind] ?? [];
@@ -230,6 +270,18 @@ function EntryDetail({ entry, canEdit, inSpace, onEdit, onChanged, onDeleted }: 
               }
             >
               {entry.revealed ? "Esconder" : "Revelar aos jogadores"}
+            </Button>
+          )}
+          {campaignId && (
+            <Button
+              icon="close"
+              onClick={async () => {
+                const { error } = await getBrowserClient().rpc("set_entry_campaign", { p_entry: entry.id, p_campaign: campaignId, p_in: false });
+                if (error) return void toast.error(error.message);
+                onDeleted();
+              }}
+            >
+              Tirar da campanha
             </Button>
           )}
           <Button
@@ -422,8 +474,9 @@ function EntryEditor({
   );
 }
 
-function ImportDialog({ spaceId, packs, onClose, onDone }: { spaceId: string; packs: Pack[]; onClose: () => void; onDone: () => void }) {
+function ImportDialog({ spaceId, packs, imported, onClose, onDone }: { spaceId: string; packs: Pack[]; imported: Set<string>; onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
   return (
     <Modal open onOpenChange={(o) => !o && onClose()} title="Importar de um pacote" description="As entradas chegam escondidas, com números novos deste Cenário. Revele quando quiser.">
       <ul className={styles.packList}>
@@ -434,12 +487,18 @@ function ImportDialog({ spaceId, packs, onClose, onDone }: { spaceId: string; pa
             </span>
             <span className={styles.packText}>
               <strong>{p.name}</strong>
-              <span>{p.owner_id ? "Seu pacote" : "Oficial"}</span>
+              <span>
+                {p.owner_id ? "Seu pacote" : "Oficial"}
+                {imported.has(p.id) && " · já importado"}
+              </span>
             </span>
             <Button
               loading={busy === p.id}
               disabled={!!busy}
+              variant={confirm === p.id ? "danger" : "secondary"}
               onClick={async () => {
+                // Já importado: pergunta antes (não impede; às vezes a pessoa quer uma segunda cópia).
+                if (imported.has(p.id) && confirm !== p.id) return setConfirm(p.id);
                 setBusy(p.id);
                 const { data, error } = await getBrowserClient().rpc("import_pack", { p_pack: p.id, p_space: spaceId, p_entries: null });
                 setBusy(null);
@@ -449,7 +508,7 @@ function ImportDialog({ spaceId, packs, onClose, onDone }: { spaceId: string; pa
                 onClose();
               }}
             >
-              Importar tudo
+              {confirm === p.id ? "Importar de novo?" : "Importar tudo"}
             </Button>
           </li>
         ))}

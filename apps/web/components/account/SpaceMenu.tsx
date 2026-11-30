@@ -71,6 +71,7 @@ export function SpaceMenu({
       ? { icon: "userPlus", label: "Convidar", onSelect: then(onInvite) }
       : { icon: "userPlus", label: "Convidar", disabled: true },
     { icon: "check", label: "Marcar lido", onSelect: () => void markAllRead() },
+    { icon: "map", label: "Buscar", onSelect: then(() => router.push(`/c/${space.id}/busca`)) },
     { icon: "settings", label: "Configurações", onSelect: settings() },
   ];
 

@@ -57,6 +57,7 @@ export function MapBoard({
   activeTokenId,
   onAddToCombat,
   editTiles = false,
+  onCreateSheet,
 }: {
   api: MapApi;
   scene: MapScene;
@@ -83,6 +84,8 @@ export function MapBoard({
   onAddToCombat?: (t: MapToken) => void;
   /** Mestre ajustando as imagens do mapa: dá para arrastar as peças de mapa (fora disso elas não pegam o clique). */
   editTiles?: boolean;
+  /** Mestre: criar uma ficha de NPC para um token avulso (ex.: o lobo). */
+  onCreateSheet?: (t: MapToken) => void;
 }) {
   const { data, pings, rpc, ping, dragRef, moveLocal } = api;
   const viewport = useRef<HTMLDivElement>(null);
@@ -720,6 +723,11 @@ export function MapBoard({
                   <Menu.Item icon="book" onClick={() => onNotes(ctxToken)}>
                     {ctxToken.character_id ? "Notas…" : "Notas e vida…"}
                   </Menu.Item>
+                  {!ctxToken.character_id && ctxToken.kind === "ficha" && onCreateSheet && (
+                    <Menu.Item icon="sheet" onClick={() => onCreateSheet(ctxToken)}>
+                      Criar ficha para {ctxToken.label}
+                    </Menu.Item>
+                  )}
                   <Menu.Item
                     icon={ctxToken.hidden ? "eye" : "eyeOff"}
                     onClick={() =>
@@ -818,8 +826,20 @@ export function MapBoard({
                       }).then((r) => r.data === 0 && toast.info("Todos os personagens já estão nesta cena."))
                     }
                   >
-                    Pôr os personagens aqui
+                    Pôr todos os personagens aqui
                   </Menu.Item>
+                  {characters.filter((c) => !sceneTokens.some((t) => t.character_id === c.id)).length > 0 && (
+                    <Menu.Group label="Pôr só um personagem aqui">
+                      {characters
+                        .filter((c) => !sceneTokens.some((t) => t.character_id === c.id))
+                        .slice(0, 10)
+                        .map((c) => (
+                          <Menu.Item key={c.id} icon={c.kind === "npc" ? "skull" : "person"} onClick={() => void rpc("add_character_token", { p_scene: scene.id, p_character: c.id, p_x: ctx.x, p_y: ctx.y })}>
+                            {c.name}
+                          </Menu.Item>
+                        ))}
+                    </Menu.Group>
+                  )}
                   {data.presets.length > 0 && (
                     <Menu.Group label="Da biblioteca">
                       {data.presets.slice(0, 6).map((p) => (

@@ -70,6 +70,7 @@ export function PackToolbar({ pack, mine, spaces }: { pack: Pack; mine: boolean;
   const [space, setSpace] = useState(spaces[0]?.id ?? "");
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [again, setAgain] = useState(false);
   const rpc = async (key: string, fn: string, args: Record<string, unknown>) => {
     setBusy(key);
     const r = await getBrowserClient().rpc(fn, args);
@@ -128,11 +129,20 @@ export function PackToolbar({ pack, mine, spaces }: { pack: Pack; mine: boolean;
               icon="box"
               loading={busy === "imp"}
               onClick={async () => {
+                // Já importado neste Cenário? Pergunta antes (dá para importar de novo, se quiser).
+                if (!again) {
+                  const { count } = await getBrowserClient().from("compendium_entries").select("id", { count: "exact", head: true }).eq("space_id", space).eq("source_pack_id", pack.id);
+                  if (count) {
+                    setAgain(true);
+                    return void toast.info("Este pacote já foi importado neste Cenário.", "Clique de novo para importar outra vez.");
+                  }
+                }
+                setAgain(false);
                 const r = await rpc("imp", "import_pack", { p_pack: pack.id, p_space: space, p_entries: null });
                 if (!r.error) toast.success(`${r.data} entradas no compêndio`, "Chegaram escondidas. Revele quando quiser.");
               }}
             >
-              Importar para o Cenário
+              {again ? "Importar de novo?" : "Importar para o Cenário"}
             </Button>
           </span>
         )}

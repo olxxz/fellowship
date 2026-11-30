@@ -49,6 +49,8 @@ export function CommandPalette() {
 
   useHotkey("mod+k", () => setOpen((o) => !o));
   useHotkey("mod+/", () => setHelp((h) => !h));
+  // Ctrl/⌘ Shift F: buscar no Cenário aberto (mensagens e compêndio).
+  useHotkey("mod+shift+f", () => params.space && go(`/c/${params.space}/busca`));
   // M: mutar/ativar o microfone na voz.
   useHotkey("m", () => {
     if (!voice?.current) return;
@@ -246,6 +248,7 @@ export function CommandPalette() {
             ["Alt + clique", "No mapa: chamar atenção num ponto"],
             ["Roda · pinça", "No mapa: zoom (arraste o fundo para mover)"],
             ["1 – 9", "Nas aventuras: escolher a opção"],
+            [`${modLabel()} Shift F`, "Buscar no Cenário (mensagens e compêndio)"],
             [`${modLabel()} /`, "Esta lista"],
           ].map(([k, v]) => (
             <div key={k} className={styles.shortcut}>

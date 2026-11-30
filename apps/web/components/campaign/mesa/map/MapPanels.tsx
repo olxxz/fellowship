@@ -1,7 +1,11 @@
 "use client";
 
 import { detectGrid } from "@fellowship/core";
-import type { MapFloor, MapScene, MapToken, TokenPreset } from "@fellowship/db";
+import type { Character, CompendiumEntry, MapFloor, MapScene, MapToken, TokenPreset } from "@fellowship/db";
+import { useRouter } from "next/navigation";
+import { createNpc } from "@/lib/npc";
+import type { SheetModel } from "@/lib/sheets/template";
+import { getBrowserClient } from "@/lib/supabase/client";
 import { Button, ColorPicker, Icon, IconButton, Modal, Popover, cx, toast, type IconName } from "@fellowship/ui";
 import { TOKEN_SYMBOL_GROUPS } from "@/lib/symbols";
 import { TokenFace } from "./TokenFace";
@@ -316,8 +320,57 @@ function TileRow({ api, tile, index }: { api: MapApi; tile: MapToken; index: num
 
 // Fichas: pôr, biblioteca e lista -----------------------------------------------------------------------------
 
-export function TokensPanel({ api, scene, onAdd, onEdit }: { api: MapApi; scene: MapScene; onAdd: () => void; onEdit: (t: MapToken) => void }) {
+export function TokensPanel({
+  api,
+  scene,
+  onAdd,
+  onEdit,
+  campaignId,
+  characters,
+  model,
+}: {
+  api: MapApi;
+  scene: MapScene;
+  onAdd: () => void;
+  onEdit: (t: MapToken) => void;
+  campaignId: string;
+  characters: Character[];
+  model: SheetModel;
+}) {
   const { data, rpc } = api;
+  const router = useRouter();
+  const onScene = new Set(data.tokens.filter((t) => t.scene_id === scene.id && t.character_id).map((t) => t.character_id));
+  const offScene = characters.filter((c) => !onScene.has(c.id));
+  // Compêndio da campanha: criaturas, personagens e itens para pôr no mapa (ou virar ficha).
+  const [entries, setEntries] = useState<CompendiumEntry[]>([]);
+  useEffect(() => {
+    void getBrowserClient()
+      .from("compendium_entries")
+      .select("id, number, kind, name, summary, body, image_url, icon, color, data")
+      .contains("campaign_ids", [campaignId])
+      .in("kind", ["personagem", "criatura", "item", "arma", "armadura", "local"])
+      .order("number")
+      .then(({ data: rows }) => setEntries((rows ?? []) as unknown as CompendiumEntry[]));
+  }, [campaignId]);
+  const center = () => mapCenter();
+  async function placeEntry(e: CompendiumEntry, withSheet: boolean) {
+    const c = center();
+    const hp = Number((e.data as { vida?: string }).vida) || null;
+    if (withSheet) {
+      try {
+        const id = await createNpc(campaignId, model, { name: e.name, color: e.color, portrait: e.image_url, notes: [e.summary, e.body].filter(Boolean).join("\n\n"), hp });
+        await rpc("add_character_token", { p_scene: scene.id, p_character: id, p_x: c.x, p_y: c.y });
+        toast.success(`Ficha de ${e.name} criada`, "Está em Fichas, escondida dos jogadores.");
+        router.refresh();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Não foi possível criar a ficha.");
+      }
+      return;
+    }
+    const object = e.kind === "item" || e.kind === "arma" || e.kind === "armadura" || e.kind === "local";
+    const r = await rpc<string>("add_map_token", { p_scene: scene.id, p_label: e.name.slice(0, 40), p_color: e.color, p_image: e.image_url, p_kind: object ? "objeto" : "ficha", p_size: 1, p_x: c.x, p_y: c.y, p_hidden: !object, p_icon: e.icon });
+    if ("data" in r && r.data && hp) await rpc("set_token_notes", { p_token: r.data, p_notes: e.summary, p_hp: hp, p_hp_max: hp });
+  }
   const tokens = data.tokens.filter((t) => t.scene_id === scene.id && t.kind !== "mapa");
   return (
     <div className={styles.panel}>
@@ -339,6 +392,44 @@ export function TokensPanel({ api, scene, onAdd, onEdit }: { api: MapApi; scene:
         </Button>
       </div>
       <p className={styles.help}>Dica: arraste uma imagem do computador para o mapa para criar uma ficha, ou sobre uma ficha para trocar a imagem.</p>
+      {offScene.length > 0 && (
+        <>
+          <p className={styles.title}>Personagens fora da cena</p>
+          <ul className={styles.list}>
+            {offScene.map((c) => (
+              <li key={c.id} className={styles.tokenRow}>
+                <span className={styles.miniFace}>
+                  <TokenFace look={{ kind: "ficha", label: c.name, color: c.color, image_url: null, icon: null, fill: null, icon_color: null, icon_fill: false }} portrait={c.portrait_url} px={28} />
+                </span>
+                <span className={styles.tokenName}>
+                  {c.name}
+                  {c.kind === "npc" && <span className={styles.muted}> · NPC</span>}
+                </span>
+                <IconButton icon="plus" variant="ghost" label={`Pôr ${c.name} no centro da vista`} onClick={() => void rpc("add_character_token", { p_scene: scene.id, p_character: c.id, p_x: center().x, p_y: center().y })} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {entries.length > 0 && (
+        <>
+          <p className={styles.title}>Do compêndio da campanha</p>
+          <ul className={styles.list}>
+            {entries.map((e) => (
+              <li key={e.id} className={styles.tokenRow}>
+                <span className={styles.miniFace}>
+                  <TokenFace look={{ kind: e.kind === "personagem" || e.kind === "criatura" ? "ficha" : "objeto", label: e.name, color: e.color, image_url: e.image_url, icon: e.icon, fill: null, icon_color: null, icon_fill: false }} px={28} />
+                </span>
+                <span className={styles.tokenName}>
+                  {e.name} <span className={styles.muted}>nº{e.number}</span>
+                </span>
+                <IconButton icon="plus" variant="ghost" label={`Pôr ${e.name} no mapa (token)`} onClick={() => void placeEntry(e, false)} />
+                {(e.kind === "personagem" || e.kind === "criatura") && <IconButton icon="sheet" variant="ghost" label={`Criar a ficha de ${e.name} e pôr no mapa`} onClick={() => void placeEntry(e, true)} />}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {data.presets.length > 0 && (
         <>
           <p className={styles.title}>Biblioteca</p>

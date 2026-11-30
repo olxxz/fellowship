@@ -10,7 +10,7 @@ import { useMesaPresence } from "@/lib/useMesaPresence";
 import { useShell } from "@/components/shell/ShellContext";
 import styles from "@/components/shell/Sidebar.module.sass";
 import type { SpaceCampaign } from "@/lib/app/queries";
-import { appSpaceHref, campaignAppHref, compendiumHref } from "@/lib/routes";
+import { appSpaceHref, campaignAppHref } from "@/lib/routes";
 
 /**
  * Barra da campanha (como no protótipo): entra no lugar da barra do Cenário, com botão de voltar.
@@ -95,7 +95,7 @@ export function CampaignSidebar({ spaceId, spaceName, campaign, voicePeople }: {
           )}
           <ChannelCategory name="Ferramentas">
             {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "personagens"), "sheet", "Fichas")}
-          {row(compendiumHref(spaceId), "book", "Compêndio")}
+          {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "compendio"), "book", "Compêndio")}
           {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "handouts"), "eye", "Handouts")}
             {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "sessoes"), "book", "Sessões")}
             {row(campaignAppHref(spaceId, campaign.id, "membros"), "users", "Membros")}

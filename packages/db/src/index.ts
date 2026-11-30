@@ -359,6 +359,10 @@ export interface CompendiumEntry {
   data: Record<string, unknown>;
   tags: string[];
   revealed: boolean;
+  /** Campanhas que usam esta entrada (o compêndio da campanha é um recorte do Cenário). */
+  campaign_ids?: string[];
+  /** Pacote de onde veio (importado). */
+  source_pack_id?: string | null;
   created_at: string;
   updated_at: string;
 }

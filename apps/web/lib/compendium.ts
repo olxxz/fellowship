@@ -1,7 +1,7 @@
 import type { CompendiumKind } from "@fellowship/db";
 import type { IconName } from "@fellowship/ui";
 
-export const ENTRY_COLUMNS = "id, space_id, pack_id, number, kind, name, summary, body, image_url, image_credit, icon, color, data, tags, revealed, created_at, updated_at";
+export const ENTRY_COLUMNS = "id, space_id, pack_id, number, kind, name, summary, body, image_url, image_credit, icon, color, data, tags, revealed, campaign_ids, source_pack_id, created_at, updated_at";
 export const PACK_COLUMNS = "id, owner_id, name, description, cover_url, icon, color, is_public";
 
 export const KINDS: Array<{ id: CompendiumKind; label: string; plural: string; icon: IconName }> = [
