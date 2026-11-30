@@ -1,3 +1,4 @@
+import type { InventoryItem } from "./inventory";
 // Ficha de D&D 5e (regras de 2024): atributos, perícias, salvaguardas, combate, ataques, magias e equipamento.
 
 export const ABILITIES = [
@@ -46,6 +47,8 @@ export interface DndSpell {
 }
 
 export interface DndSheet {
+  /** Inventário ligado ao compêndio (efeitos e dano). */
+  inventario?: InventoryItem[];
   classe: string;
   subclasse: string;
   especie: string;

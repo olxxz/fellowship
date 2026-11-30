@@ -4,12 +4,15 @@ import { IconButton } from "@fellowship/ui";
 import { fillFormula, type HbAbility, type HomebrewSheet } from "@/lib/sheets/homebrew";
 import { defaultHbConfig, type HbConfig } from "@/lib/sheets/template";
 import { NumberField, Resource, RollButton, Section, StringList, TextArea, TextField } from "./fields";
+import { describeSources, itemBonuses } from "@/lib/sheets/inventory";
 import styles from "./Sheet.module.sass";
 
 type Roll = (formula: string, label: string) => void;
 
 /** Ficha do homebrew do grupo. `roll` manda a rolagem para a mesa da campanha. */
 export function HomebrewSheetView({ sheet, set, readOnly, roll, config = defaultHbConfig() }: { sheet: HomebrewSheet; set: (s: HomebrewSheet) => void; readOnly: boolean; roll?: Roll; config?: HbConfig }) {
+  // Bônus dos itens do inventário (equipados ou "sempre"), por atributo.
+  const bonuses = itemBonuses(sheet.inventario);
   const on = config.sections;
   const patch = (p: Partial<HomebrewSheet>) => set({ ...sheet, ...p });
   const ro = readOnly;
@@ -31,21 +34,22 @@ export function HomebrewSheetView({ sheet, set, readOnly, roll, config = default
 
       <Section title="Atributos">
         <TextField label="Fórmula dos testes" value={sheet.formulaTeste} onChange={(formulaTeste) => patch({ formulaTeste })} readOnly={ro} placeholder="1d20 + {total}" />
-        <p className={styles.hint}>{"{total}"} = valor + bônus · {"{nivel}"} = nível do atributo. Toque no dado para rolar na mesa.</p>
+        <p className={styles.hint}>{"{total}"} = atual + bônus + itens · {"{nivel}"} = inicial. Toque no dado para rolar na mesa.</p>
         <div className={styles.attrGroups}>
           {sheet.atributos.map((g, gi) => (
             <div key={gi} className={styles.attrGroup}>
               <h4 className={styles.groupTitle}>{g.titulo}</h4>
               <div className={styles.attrHead} aria-hidden="true">
                 <span>Atributo</span>
-                <span>Nível</span>
-                <span>Valor</span>
-                <span>Bônus</span>
+                <span title="Valor da distribuição no nível 1">Inicial</span>
+                <span title="Valor de agora (com os pontos ganhos ao subir de nível)">Atual</span>
+                <span title="Bônus escrito à mão; os dos itens equipados somam sozinhos">Bônus</span>
                 <span>Total</span>
                 <span />
               </div>
               {g.itens.map((a, ai) => {
-                const total = a.valor + a.bonus;
+                const fromItems = bonuses.get(a.nome);
+                const total = a.valor + a.bonus + fromItems.total;
                 const upd = (p: Partial<typeof a>) =>
                   patch({ atributos: sheet.atributos.map((gg, x) => (x === gi ? { ...gg, itens: gg.itens.map((aa, y) => (y === ai ? { ...aa, ...p } : aa)) } : gg)) });
                 return (
@@ -54,7 +58,10 @@ export function HomebrewSheetView({ sheet, set, readOnly, roll, config = default
                     <input className={`${styles.input} ${styles.number}`} type="number" value={a.nivel} readOnly={ro} aria-label={`Nível de ${a.nome}`} onChange={(e) => upd({ nivel: Number(e.target.value) })} />
                     <input className={`${styles.input} ${styles.number}`} type="number" value={a.valor} readOnly={ro} aria-label={`Valor de ${a.nome}`} onChange={(e) => upd({ valor: Number(e.target.value) })} />
                     <input className={`${styles.input} ${styles.number}`} type="number" value={a.bonus} readOnly={ro} aria-label={`Bônus de ${a.nome}`} onChange={(e) => upd({ bonus: Number(e.target.value) })} />
-                    <strong className={styles.total}>{total}</strong>
+                    <strong className={styles.total} title={fromItems.sources.length ? `Inclui ${describeSources(fromItems.sources)}` : undefined}>
+                      {total}
+                      {fromItems.total !== 0 && <span className={styles.itemBonus}> ({fromItems.total > 0 ? "+" : ""}{fromItems.total})</span>}
+                    </strong>
                     <RollButton label={a.nome} onRoll={roll && (() => roll(fillFormula(sheet.formulaTeste, { total, nivel: a.nivel }), a.nome))} />
                   </div>
                 );

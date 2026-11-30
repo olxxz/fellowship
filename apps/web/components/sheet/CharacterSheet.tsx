@@ -13,6 +13,7 @@ import { sheetModel, type SheetModel } from "@/lib/sheets/template";
 import { DndSheetView } from "./DndSheetView";
 import { HomebrewSheetView } from "./HomebrewSheetView";
 import styles from "./CharacterSheet.module.sass";
+import { Inventory } from "./Inventory";
 
 type Save = "salvo" | "salvando" | "erro";
 
@@ -76,13 +77,20 @@ export function CharacterSheet({
     return () => clearTimeout(t);
   }, [name, color, portrait, sheet, revealed, canEdit, isMaster, character.id, model.system]);
 
-  async function roll(formula: string, label: string) {
-    if (!mesaChannelId) return toast.error("Esta campanha não tem um canal de mesa para rolar.");
+  async function roll(formula: string, label: string): Promise<number | null> {
+    if (!mesaChannelId) {
+      toast.error("Esta campanha não tem um canal de mesa para rolar.");
+      return null;
+    }
     const res = await fetch("/api/rolar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channelId: mesaChannelId, formula, label, characterId: character.id }) });
     const data = (await res.json().catch(() => ({}))) as { message?: { content: string }; error?: string };
-    if (!res.ok || !data.message) return toast.error(data.error ?? "Não foi possível rolar.");
+    if (!res.ok || !data.message) {
+      toast.error(data.error ?? "Não foi possível rolar.");
+      return null;
+    }
     const total = (JSON.parse(data.message.content) as { total: number }).total;
     toast.success(`${label}: ${total}`, "Rolado na mesa");
+    return total;
   }
 
   async function importMd(file: File | undefined) {
@@ -166,9 +174,15 @@ export function CharacterSheet({
         </details>
       )}
       {model.system === "dnd2024" ? (
+        <>
         <DndSheetView sheet={sheet as DndSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
+        <Inventory items={(sheet as DndSheet).inventario ?? []} onChange={(inventario) => setSheet({ ...(sheet as DndSheet), inventario })} readOnly={!canEdit} spaceId={spaceId} roll={canRoll ? roll : undefined} />
+        </>
       ) : (
+        <>
         <HomebrewSheetView sheet={sheet as HomebrewSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
+        <Inventory items={(sheet as HomebrewSheet).inventario ?? []} onChange={(inventario) => setSheet({ ...(sheet as HomebrewSheet), inventario })} readOnly={!canEdit} spaceId={spaceId} roll={canRoll ? roll : undefined} />
+        </>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { describeSources, itemBonuses } from "@/lib/sheets/inventory";
 import { IconButton } from "@fellowship/ui";
 import { formulaFor, modifier, proficiency, saveBonus, score, signed, skillBonus, type DndSheet } from "@/lib/sheets/dnd";
 import { defaultDndConfig, type DndConfig } from "@/lib/sheets/template";
@@ -10,13 +11,22 @@ type Roll = (formula: string, label: string) => void;
 
 /** Ficha de D&D 5e (2024): modificadores, proficiência e perícias calculados a partir dos atributos e do nível. */
 export function DndSheetView({ sheet, set, readOnly, roll, config = defaultDndConfig() }: { sheet: DndSheet; set: (s: DndSheet) => void; readOnly: boolean; roll?: Roll; config?: DndConfig }) {
+  // Bônus dos itens equipados somam no valor do atributo (por nome ou sigla).
+  const bonuses = itemBonuses(sheet.inventario);
   const { abilities, skills, sections: on } = config;
+  const itemBonus = (k: string) => {
+    const a = abilities.find((x) => x.key === k);
+    const byName = a ? bonuses.get(a.nome) : { total: 0, sources: [] };
+    const byKey = bonuses.get(k);
+    return { total: byName.total + byKey.total, sources: [...byName.sources, ...byKey.sources] };
+  };
+  const eff = (k: string) => score(sheet, k) + itemBonus(k).total;
   const dexKey = abilities.find((a) => a.key === "des")?.key ?? abilities[1]?.key ?? abilities[0]?.key ?? "des";
   const perception = skills.find((sk) => sk.key === "percepcao");
   const patch = (p: Partial<DndSheet>) => set({ ...sheet, ...p });
   const ro = readOnly;
   const prof = proficiency(sheet.nivel);
-  const init = modifier(score(sheet, dexKey));
+  const init = modifier(eff(dexKey));
   const passive = perception ? 10 + skillBonus(sheet, perception) : null;
 
   return (
@@ -82,7 +92,7 @@ export function DndSheetView({ sheet, set, readOnly, roll, config = defaultDndCo
       <Section title={on.salvaguardas ? "Atributos e salvaguardas" : "Atributos"}>
         <div className={styles.abilities}>
           {abilities.map((a) => {
-            const mod = modifier(score(sheet, a.key));
+            const mod = modifier(eff(a.key));
             const save = saveBonus(sheet, a.key);
             const proficient = sheet.salvaguardas.includes(a.key);
             return (
@@ -90,6 +100,12 @@ export function DndSheetView({ sheet, set, readOnly, roll, config = defaultDndCo
                 <span className={styles.label}>{a.nome}</span>
                 <strong className={styles.abilityMod}>{signed(mod)}</strong>
                 <input className={styles.abilityScore} type="number" value={score(sheet, a.key)} readOnly={ro} aria-label={`${a.nome} (valor)`} onChange={(e) => patch({ atributos: { ...sheet.atributos, [a.key]: Number(e.target.value) } })} />
+                {itemBonus(a.key).total !== 0 && (
+                  <span className={styles.itemBonus} title={`Dos itens: ${describeSources(itemBonus(a.key).sources)}`}>
+                    {itemBonus(a.key).total > 0 ? "+" : ""}
+                    {itemBonus(a.key).total} itens
+                  </span>
+                )}
                 <div className={styles.abilityActions}>
                   <RollButton label={`Teste de ${a.nome}`} onRoll={roll && (() => roll(formulaFor(mod), `Teste de ${a.nome}`))} />
                   {on.salvaguardas && (<>
@@ -142,7 +158,7 @@ export function DndSheetView({ sheet, set, readOnly, roll, config = defaultDndCo
       {on.ataques && (
       <Section
         title="Ataques"
-        actions={!ro && <IconButton icon="plus" label="Novo ataque" variant="ghost" onClick={() => patch({ ataques: [...sheet.ataques, { nome: "Novo ataque", bonus: prof + modifier(score(sheet, abilities[0]?.key ?? "for")), dano: "1d8+" + modifier(score(sheet, abilities[0]?.key ?? "for")), tipo: "cortante" }] })} />}
+        actions={!ro && <IconButton icon="plus" label="Novo ataque" variant="ghost" onClick={() => patch({ ataques: [...sheet.ataques, { nome: "Novo ataque", bonus: prof + modifier(eff(abilities[0]?.key ?? "for")), dano: "1d8+" + modifier(eff(abilities[0]?.key ?? "for")), tipo: "cortante" }] })} />}
       >
         {sheet.ataques.length === 0 && <p className={styles.empty}>Nenhum ataque.</p>}
         {sheet.ataques.map((a, i) => {
@@ -177,12 +193,12 @@ export function DndSheetView({ sheet, set, readOnly, roll, config = defaultDndCo
           </label>
           <div className={styles.stat}>
             <span className={styles.label}>CD de magia</span>
-            <strong className={styles.statValue}>{8 + prof + modifier(score(sheet, sheet.magias.atributo))}</strong>
+            <strong className={styles.statValue}>{8 + prof + modifier(eff(sheet.magias.atributo))}</strong>
           </div>
           <div className={styles.stat}>
             <span className={styles.label}>Ataque mágico</span>
-            <strong className={styles.statValue}>{signed(prof + modifier(score(sheet, sheet.magias.atributo)))}</strong>
-            <RollButton label="Ataque mágico" onRoll={roll && (() => roll(formulaFor(prof + modifier(score(sheet, sheet.magias.atributo))), "Ataque mágico"))} />
+            <strong className={styles.statValue}>{signed(prof + modifier(eff(sheet.magias.atributo)))}</strong>
+            <RollButton label="Ataque mágico" onRoll={roll && (() => roll(formulaFor(prof + modifier(eff(sheet.magias.atributo))), "Ataque mágico"))} />
           </div>
         </div>
         <div className={styles.slotsRow}>
