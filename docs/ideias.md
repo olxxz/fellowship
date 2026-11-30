@@ -147,3 +147,24 @@ Anotações para não esquecer. Nada aqui está decidido.
 - **Iniciativa:**
   - **por cena:** só quem está naquela briga;
   - **conjunta:** duas brigas ao mesmo tempo, numa ordem só.
+
+## Marcadores na sessão (conversa de 30/11)
+
+Marcar momentos da sessão com um toque, como capítulos de vídeo, para organizar gravação, transcrição e resumo.
+
+- **Um toque, sem escrever:** atalho na Mesa (ex.: Ctrl/⌘ B) ou botão. O texto é opcional e pode ser posto depois.
+- **"Começou de verdade"** é o primeiro marcador. Tudo antes vira o "antes da sessão": dá para excluir de uma vez, ou guardar de lembrança. O resumo ignora esse trecho por padrão.
+- **Tipos rápidos:**
+  - início;
+  - pausa / volta;
+  - combate;
+  - momento épico;
+  - piada interna;
+  - "cortar isto";
+  - fim.
+- **Os jogadores também marcam** ("isso foi incrível"). Os marcadores deles viram destaques sugeridos ao mestre.
+- **Na transcrição:**
+  - os marcadores dividem o texto em capítulos;
+  - clicar num marcador leva àquele ponto do áudio e do texto;
+  - "cortar isto" esconde o trecho do resumo e da IA.
+- **Na linha do tempo da sessão:** marcadores, rolagens, trocas de cena e de mapa, todos no mesmo eixo.
