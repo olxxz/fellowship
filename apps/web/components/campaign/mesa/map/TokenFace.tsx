@@ -4,7 +4,7 @@ import { Icon, cx, type IconName } from "@fellowship/ui";
 import styles from "./MapBoard.module.sass";
 
 export interface FaceLook {
-  kind: "ficha" | "objeto";
+  kind: "ficha" | "objeto" | "mapa";
   label: string;
   color: string;
   image_url: string | null;

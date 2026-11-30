@@ -25,12 +25,52 @@
 .dropTarget
   box-shadow: inset 0 0 0 3px var(--accent)
 
+// Camadas do tabuleiro (origem no ponto 0,0 do mapa; o conteúdo se espalha sem limite).
 .board
   position: absolute
   top: 0
   left: 0
+  width: 0
+  height: 0
+  overflow: visible
   transform-origin: 0 0
-  box-shadow: 0 10px 40px rgb(0 0 0 / 0.45)
+  pointer-events: none
+  > *
+    pointer-events: auto
+
+.boardTop
+  z-index: 2
+
+// Imagem de mapa (peça): não pega o clique, a não ser quando o mestre está ajustando as imagens.
+.tile
+  position: absolute
+  max-width: none
+  user-select: none
+  pointer-events: none !important
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.35)
+
+.tileEditable
+  pointer-events: auto !important
+  cursor: move
+  outline: calc(3px / var(--z)) dashed var(--accent)
+  outline-offset: calc(2px / var(--z))
+
+// Chão desenhado: cobre uma área grande em volta da origem.
+.floorInfinite
+  position: absolute
+  left: -20000px
+  top: -20000px
+  width: 40000px !important
+  height: 40000px !important
+  pointer-events: none !important
+
+// Grade infinita, por cima das imagens e abaixo das fichas.
+.gridOverlay
+  position: absolute
+  inset: 0
+  z-index: 1
+  pointer-events: none
+  background-image: linear-gradient(to right, rgb(0 0 0 / 0.35) 1px, transparent 1px), linear-gradient(to bottom, rgb(0 0 0 / 0.35) 1px, transparent 1px)
 
 .image
   display: block

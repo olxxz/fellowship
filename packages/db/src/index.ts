@@ -160,6 +160,8 @@ export interface MapScene {
   position: number;
   /** Chão desenhado quando a cena não tem imagem. */
   floor: MapFloor | null;
+  /** Cena antiga ainda não convertida (posições 0–1): a largura dela em quadrados. */
+  legacy_cols?: number | null;
 }
 
 export type MapFloor = "grama" | "terra" | "pedra" | "madeira" | "lajota" | "areia" | "neve" | "agua" | "masmorra";
@@ -199,8 +201,11 @@ export interface MapToken {
   character_id: string | null;
   label: string;
   color: string;
-  /** ficha: redonda, com borda; objeto: imagem sem borda, abaixo das fichas. */
-  kind: "ficha" | "objeto";
+  /** ficha: redonda, com borda; objeto: imagem sem borda, abaixo das fichas; mapa: imagem de fundo (peça do mapa). */
+  kind: "ficha" | "objeto" | "mapa";
+  /** Imagem de mapa: largura e altura em quadrados (altura null = pela proporção da imagem). x/y = canto superior esquerdo. */
+  w?: number | null;
+  h?: number | null;
   image_url: string | null;
   /** Em quadrados (1 = 1×1). */
   size: number;

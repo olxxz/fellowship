@@ -24,10 +24,13 @@ interface View {
 
 type CtxTarget = { kind: "token"; token: MapToken; x: number; y: number } | { kind: "map"; x: number; y: number } | null;
 
-const DEFAULT_SIZE = { w: 1600, h: 1000 };
-const MIN_Z = 0.1;
+/** Pixels do tabuleiro por quadrado (1 unidade = 1 quadrado). As posições são em quadrados, sem limite. */
+export const CELL = 100;
+const MIN_Z = 0.05;
 const MAX_Z = 6;
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+// Centro da vista (em quadrados), para pôr coisas novas onde o mestre está olhando.
+let lastCenter = { x: 10, y: 6 };
+export const mapCenter = () => ({ ...lastCenter });
 
 /**
  * Tabuleiro do mapa: ocupa o palco inteiro. Roda do mouse ou pinça dão zoom, arrastar o fundo move a vista.
@@ -53,6 +56,7 @@ export function MapBoard({
   zoomHost,
   activeTokenId,
   onAddToCombat,
+  editTiles = false,
 }: {
   api: MapApi;
   scene: MapScene;
@@ -77,11 +81,14 @@ export function MapBoard({
   activeTokenId?: string | null;
   /** Mestre com combate aberto: pôr esta ficha no combate. */
   onAddToCombat?: (t: MapToken) => void;
+  /** Mestre ajustando as imagens do mapa: dá para arrastar as peças de mapa (fora disso elas não pegam o clique). */
+  editTiles?: boolean;
 }) {
   const { data, pings, rpc, ping, dragRef, moveLocal } = api;
   const viewport = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState(DEFAULT_SIZE);
+  // Proporção (altura/largura) de cada imagem de mapa, lida ao carregar.
+  const [aspects, setAspects] = useState<Record<string, number>>({});
   const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
   const viewRef = useRef(view);
   useEffect(() => {
@@ -101,32 +108,73 @@ export function MapBoard({
   const fitted = useRef<string | null>(null);
 
   const byChar = new Map(characters.map((c) => [c.id, c]));
-  const tokens = data.tokens.filter((t) => t.scene_id === scene.id);
+  const sceneTokens = data.tokens.filter((t) => t.scene_id === scene.id);
+  const tiles = sceneTokens.filter((t) => t.kind === "mapa");
+  // Cena antiga (posições 0–1) ainda não convertida: mostra convertido usando a proporção da primeira imagem.
+  const legacyAspect = scene.legacy_cols && tiles[0] ? aspects[tiles[0].id] : undefined;
+  const tokens = sceneTokens
+    .filter((t) => t.kind !== "mapa")
+    .map((t) => (scene.legacy_cols && legacyAspect ? { ...t, x: t.x * scene.legacy_cols, y: t.y * scene.legacy_cols * legacyAspect } : t));
   const objects = tokens.filter((t) => t.kind === "objeto");
-  const fichas = tokens.filter((t) => t.kind !== "objeto");
+  const fichas = tokens.filter((t) => t.kind === "ficha");
+  const tileH = (t: MapToken) => t.h ?? (t.w ?? 20) * (aspects[t.id] ?? 0.625);
 
-  const cellPx = grid.cell ? grid.cell * size.w : null;
-  const tokenPx = (t: MapToken) => (cellPx ?? size.w / 24) * t.size;
+  const cellPx = grid.cell ? CELL : null;
+  const tokenPx = (t: MapToken) => CELL * t.size;
 
-  // Encaixa o mapa na tela (ao abrir a cena e no botão).
+  // O mestre termina a conversão da cena antiga assim que sabe a proporção da imagem.
+  const converting = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isMaster || !scene.legacy_cols || !legacyAspect || converting.current === scene.id) return;
+    converting.current = scene.id;
+    void rpc("convert_legacy_scene", { p_scene: scene.id, p_aspect: legacyAspect });
+  }, [isMaster, scene.id, scene.legacy_cols, legacyAspect, rpc]);
+
+  // Encaixa o que existe na cena (imagens e fichas) na tela: ao abrir a cena e no botão.
   const fit = useCallback(() => {
     const vp = viewport.current;
     if (!vp) return;
     const r = vp.getBoundingClientRect();
-    const z = Math.min(MAX_Z, Math.max(MIN_Z, Math.min(r.width / size.w, r.height / size.h) * 0.96));
-    setView({
-      z,
-      x: (r.width - size.w * z) / 2,
-      y: (r.height - size.h * z) / 2,
-    });
-  }, [size]);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const t of tiles) {
+      minX = Math.min(minX, t.x);
+      minY = Math.min(minY, t.y);
+      maxX = Math.max(maxX, t.x + (t.w ?? 20));
+      maxY = Math.max(maxY, t.y + tileH(t));
+    }
+    for (const t of tokens) {
+      minX = Math.min(minX, t.x - t.size);
+      minY = Math.min(minY, t.y - t.size);
+      maxX = Math.max(maxX, t.x + t.size);
+      maxY = Math.max(maxY, t.y + t.size);
+    }
+    if (!Number.isFinite(minX)) [minX, minY, maxX, maxY] = [0, 0, 20, 12];
+    const w = (maxX - minX) * CELL;
+    const h = (maxY - minY) * CELL;
+    const z = Math.min(MAX_Z, Math.max(MIN_Z, Math.min(r.width / w, r.height / h) * 0.92));
+    setView({ z, x: (r.width - w * z) / 2 - minX * CELL * z, y: (r.height - h * z) / 2 - minY * CELL * z });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tiles.length, tokens.length, aspects, scene.id]);
 
+  // Encaixa ao abrir a cena e de novo quando as imagens carregam (antes disso a altura delas é desconhecida).
+  const ready = tiles.every((t) => t.h || aspects[t.id]);
   useLayoutEffect(() => {
-    const key = `${scene.id}:${size.w}x${size.h}`;
+    const key = `${scene.id}:${ready}`;
     if (fitted.current === key) return;
     fitted.current = key;
     fit();
-  }, [scene.id, size, fit]);
+  }, [scene.id, ready, fit]);
+
+  // Guarda o centro da vista (para pôr coisas novas ali).
+  useEffect(() => {
+    const vp = viewport.current;
+    if (!vp) return;
+    const r = vp.getBoundingClientRect();
+    lastCenter = { x: (r.width / 2 - view.x) / (CELL * view.z), y: (r.height / 2 - view.y) / (CELL * view.z) };
+  }, [view]);
 
   // Reencaixa se o palco mudar muito de tamanho (chat aberto/fechado, modo imersivo) e o mapa estiver encaixado.
   useEffect(() => {
@@ -169,21 +217,19 @@ export function MapBoard({
     return () => vp.removeEventListener("wheel", onWheel);
   }, []);
 
-  /** Ponto da tela → posição relativa no mapa (0 a 1). */
+  /** Ponto da tela → posição no mapa, em quadrados. */
   function toMap(clientX: number, clientY: number) {
-    const r = board.current!.getBoundingClientRect();
-    return {
-      x: clamp01((clientX - r.left) / r.width),
-      y: clamp01((clientY - r.top) / r.height),
-    };
+    const r = viewport.current!.getBoundingClientRect();
+    const v = viewRef.current;
+    return { x: (clientX - r.left - v.x) / (CELL * v.z), y: (clientY - r.top - v.y) / (CELL * v.z) };
   }
 
   function snap(t: MapToken, p: { x: number; y: number }, free: boolean) {
     if (!grid.cell || free) return p;
-    const cw = grid.cell;
-    const ch = (grid.cell * size.w) / size.h;
-    const ox = grid.x * cw;
-    const oy = grid.y * ch;
+    const cw = 1;
+    const ch = 1;
+    const ox = 0;
+    const oy = 0;
     const even = Math.round(t.size) % 2 === 0;
     // Miúda (menor que 1 quadrado): encaixa nos cantos, no meio das bordas ou no centro do quadrado.
     const small = t.size < 1;
@@ -198,7 +244,7 @@ export function MapBoard({
       }
       return even ? o + Math.round((v - o) / c) * c : o + (Math.floor((v - o) / c) + 0.5) * c;
     };
-    return { x: clamp01(f(p.x, ox, cw)), y: clamp01(f(p.y, oy, ch)) };
+    return { x: f(p.x, ox, cw), y: f(p.y, oy, ch) };
   }
 
   // Fichas novas (postas pelo mestre: personagens, biblioteca, nova ficha, imagem solta) já entram encaixadas na grade.
@@ -207,9 +253,9 @@ export function MapBoard({
     const ids = new Set(data.tokens.map((t) => t.id));
     const before = known.current;
     known.current = ids;
-    if (!before || !isMaster || !grid.cell) return;
+    if (!before || !isMaster || !grid.cell || scene.legacy_cols) return;
     for (const t of data.tokens) {
-      if (before.has(t.id) || t.scene_id !== scene.id) continue;
+      if (before.has(t.id) || t.scene_id !== scene.id || t.kind === "mapa") continue;
       const p = snap(t, { x: t.x, y: t.y }, false);
       if (Math.abs(p.x - t.x) > 1e-4 || Math.abs(p.y - t.y) > 1e-4) {
         moveLocal(t.id, p.x, p.y);
@@ -219,7 +265,7 @@ export function MapBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.tokens]);
 
-  const canMove = (t: MapToken) => isMaster || (t.kind !== "objeto" && !!t.character_id && byChar.get(t.character_id)?.owner_id === meId);
+  const canMove = (t: MapToken) => !scene.legacy_cols && (isMaster || (t.kind === "ficha" && !!t.character_id && byChar.get(t.character_id)?.owner_id === meId));
 
   async function drop(id: string, x: number, y: number) {
     const { getBrowserClient } = await import("@/lib/supabase/client");
@@ -329,12 +375,50 @@ export function MapBoard({
     }
   }
 
+  /** Arrastar uma imagem de mapa (mestre, ajustando a cena): encaixa mantendo o alinhamento da grade dela. */
+  function tileDrag(t: MapToken) {
+    let start: { px: number; py: number; x: number; y: number } | null = null;
+    return {
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const p = toMap(e.clientX, e.clientY);
+        start = { px: p.x, py: p.y, x: t.x, y: t.y };
+        dragRef.current = t.id;
+        setDragging(t.id);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (!start || dragRef.current !== t.id) return;
+        const p = toMap(e.clientX, e.clientY);
+        moveLocal(t.id, start.x + p.x - start.px, start.y + p.y - start.py);
+      },
+      onPointerUp: (e: React.PointerEvent) => {
+        if (!start || dragRef.current !== t.id) return;
+        const p = toMap(e.clientX, e.clientY);
+        let x = start.x + p.x - start.px;
+        let y = start.y + p.y - start.py;
+        if (!e.altKey) {
+          const fx = start.x - Math.floor(start.x);
+          const fy = start.y - Math.floor(start.y);
+          x = Math.round(x - fx) + fx;
+          y = Math.round(y - fy) + fy;
+        }
+        start = null;
+        moveLocal(t.id, x, y);
+        dragRef.current = null;
+        setDragging(null);
+        void rpc("set_map_tile", { p_token: t.id, p_x: x, p_y: y, p_w: t.w ?? 20, p_h: t.h ?? null });
+      },
+    };
+  }
+
   function tokenProps(t: MapToken) {
     const movable = canMove(t);
     const px = tokenPx(t);
     return {
       "data-token-id": t.id,
-      style: { left: t.x * size.w, top: t.y * size.h, width: px, height: px, ["--rot" as string]: `${t.kind === "objeto" ? t.rotation : 0}deg` },
+      style: { left: t.x * CELL, top: t.y * CELL, width: px, height: px, ["--rot" as string]: `${t.kind === "objeto" ? t.rotation : 0}deg` },
       onPointerDown: (e: React.PointerEvent) => {
         e.stopPropagation();
         if (e.button !== 0) return;
@@ -368,8 +452,8 @@ export function MapBoard({
           return void rpc("remove_map_token", { p_token: t.id });
         }
         if (!movable) return;
-        const cw = grid.cell ?? 0.02;
-        const ch = grid.cell ? (grid.cell * size.w) / size.h : 0.02;
+        const cw = grid.cell ? 1 : 0.25;
+        const ch = cw;
         const d = {
           ArrowLeft: [-cw, 0],
           ArrowRight: [cw, 0],
@@ -378,8 +462,8 @@ export function MapBoard({
         }[e.key];
         if (!d) return;
         e.preventDefault();
-        const x = clamp01(t.x + d[0]!);
-        const y = clamp01(t.y + d[1]!);
+        const x = t.x + d[0]!;
+        const y = t.y + d[1]!;
         moveLocal(t.id, x, y);
         void drop(t.id, x, y);
       },
@@ -415,9 +499,9 @@ export function MapBoard({
           className={cx(styles.viewport, panning && styles.panning, dropTarget && styles.dropTarget)}
           style={{
             ["--z" as string]: view.z,
-            // Pontilhado atrás do mapa, seguindo a grade (ou 40 px sem grade).
-            backgroundSize: `${(cellPx ?? 40) * view.z}px ${(cellPx ?? 40) * view.z}px`,
-            backgroundPosition: `${view.x + (cellPx ? grid.x * cellPx * view.z : 0)}px ${view.y + (cellPx ? grid.y * cellPx * view.z : 0)}px`,
+            // Pontilhado atrás de tudo, seguindo a grade (tela infinita).
+            backgroundSize: `${CELL * view.z}px ${CELL * view.z}px`,
+            backgroundPosition: `${view.x}px ${view.y}px`,
           }}
           onPointerDown={onBackgroundDown}
           onPointerMove={onBackgroundMove}
@@ -436,43 +520,40 @@ export function MapBoard({
           onDrop={(e: React.DragEvent) => void onDropFile(e)}
           aria-label={`Mapa: ${scene.name}. Roda do mouse para zoom, arraste o fundo para mover.`}
         >
-          <div
-            ref={board}
-            className={styles.board}
-            style={{
-              width: size.w,
-              height: size.h,
-              transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`,
-            }}
-          >
-            {scene.url ? (
+          {/* Camada 1: chão e imagens do mapa (peças). */}
+          <div className={styles.board} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
+            {(scene.floor || tiles.length === 0) && <div className={cx(styles.blank, styles.floorInfinite)} data-floor={scene.floor ?? "lajota"} />}
+            {tiles.map((t) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                className={styles.image}
-                src={scene.url}
+                key={t.id}
+                data-token-id={t.id}
+                className={cx(styles.tile, editTiles && styles.tileEditable, dragging === t.id && styles.dragging)}
+                src={t.image_url ?? undefined}
                 alt=""
                 draggable={false}
+                style={{ left: t.x * CELL, top: t.y * CELL, width: (t.w ?? 20) * CELL, height: t.h ? t.h * CELL : undefined }}
                 onLoad={(e) => {
                   const img = e.currentTarget;
-                  if (img.naturalWidth && (img.naturalWidth !== size.w || img.naturalHeight !== size.h)) setSize({ w: img.naturalWidth, h: img.naturalHeight });
+                  if (img.naturalWidth) {
+                    const a = img.naturalHeight / img.naturalWidth;
+                    setAspects((cur) => (cur[t.id] === a ? cur : { ...cur, [t.id]: a }));
+                  }
                 }}
+                {...(editTiles && isMaster ? tileDrag(t) : {})}
               />
-            ) : (
-              <div className={styles.blank} data-floor={scene.floor ?? "lajota"} />
-            )}
-            {cellPx && grid.show && (
-              <div
-                className={styles.grid}
-                aria-hidden="true"
-                style={{
-                  backgroundSize: `${cellPx}px ${cellPx}px`,
-                  // A linha fica centrada na borda do quadrado (antes começava nela e invadia o quadrado seguinte).
-                  backgroundPosition: `${grid.x * cellPx - Math.max(1, 1 / view.z) / 2}px ${grid.y * cellPx - Math.max(1, 1 / view.z) / 2}px`,
-                  ["--line" as string]: `${Math.max(1, 1 / view.z)}px`,
-                }}
-              />
-            )}
-
+            ))}
+          </div>
+          {/* Camada 2: grade infinita (linhas centradas na borda dos quadrados). */}
+          {cellPx && grid.show && CELL * view.z >= 8 && (
+            <div
+              className={styles.gridOverlay}
+              aria-hidden="true"
+              style={{ backgroundSize: `${CELL * view.z}px ${CELL * view.z}px`, backgroundPosition: `${view.x - 0.5}px ${view.y - 0.5}px` }}
+            />
+          )}
+          {/* Camada 3: objetos, fichas e avisos. */}
+          <div ref={board} className={cx(styles.board, styles.boardTop)} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
             {objects.map((t) => (
               <button
                 key={t.id}
@@ -519,8 +600,8 @@ export function MapBoard({
                   key={p.id}
                   className={styles.ping}
                   style={{
-                    left: p.x * size.w,
-                    top: p.y * size.h,
+                    left: p.x * CELL,
+                    top: p.y * CELL,
                     ["--ping" as string]: p.color,
                   }}
                   aria-hidden="true"
@@ -605,7 +686,7 @@ export function MapBoard({
                           p_image: ctxToken.image_url,
                           p_kind: ctxToken.kind,
                           p_size: ctxToken.size,
-                          p_x: clamp01(ctxToken.x + (grid.cell ?? 0.03)),
+                          p_x: ctxToken.x + 1,
                           p_y: ctxToken.y,
                           p_hidden: ctxToken.hidden,
                           p_icon: ctxToken.icon,

@@ -8,7 +8,7 @@ import { TokenFace } from "./TokenFace";
 import { useEffect, useRef, useState } from "react";
 import { prepareImage, prepareMapImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
 import type { GridSpec } from "./MapBoard";
-import { addPreset } from "./MapBoard";
+import { addPreset, mapCenter } from "./MapBoard";
 import type { MapApi } from "./useMapData";
 import boardStyles from "./MapBoard.module.sass";
 import styles from "./MapPanels.module.sass";
@@ -53,6 +53,7 @@ export function ScenesPanel({ api, campaignId, viewId, setViewId, folder }: { ap
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const firstTile = (sceneId: string) => data.tokens.find((t) => t.scene_id === sceneId && t.kind === "mapa")?.image_url ?? null;
 
   async function create(url: string | null) {
     setBusy(true);
@@ -79,9 +80,9 @@ export function ScenesPanel({ api, campaignId, viewId, setViewId, folder }: { ap
           return (
             <li key={s.id} className={cx(styles.scene, viewing && styles.viewing)}>
               <button type="button" className={styles.sceneMain} onClick={() => setViewId(s.id)} aria-pressed={viewing}>
-                {s.url ? (
+                {firstTile(s.id) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.url} alt="" className={styles.thumb} />
+                  <img src={firstTile(s.id)!} alt="" className={styles.thumb} />
                 ) : (
                   <span className={styles.thumb} />
                 )}
@@ -150,150 +151,84 @@ const FLOORS: Array<[MapFloor, string]> = [
   ["agua", "Água"],
 ];
 
-// Ajustar a cena (nome, imagem e grade) -----------------------------------------------------------------------
+// Ajustar a cena: nome, chão, grade e as imagens do mapa (peças) ---------------------------------------------
 
+/**
+ * A cena é uma tela sem limite: tem quantas imagens de mapa quiser (lado a lado, uma cidade inteira), cada uma
+ * com largura em quadrados. "Achar a grade" lê a grade desenhada na imagem e ajusta a largura e a posição para os
+ * quadrados dela caírem nos quadrados da Mesa. Com este painel aberto, dá para arrastar as imagens no mapa.
+ */
 export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: MapApi; scene: MapScene; folder: string; onPreview: (g: GridSpec | null) => void }) {
   const [name, setName] = useState(scene.name);
-  const [url, setUrl] = useState(scene.url);
-  const [g, setG] = useState<GridSpec>({
-    cell: scene.grid_cell,
-    x: scene.grid_x,
-    y: scene.grid_y,
-    show: scene.grid_show,
-  });
-  const [imgW, setImgW] = useState(1600);
-  const [detecting, setDetecting] = useState(false);
+  const [g, setG] = useState<GridSpec>({ cell: scene.grid_cell, x: 0, y: 0, show: scene.grid_show });
   const [saving, setSaving] = useState(false);
+  const tiles = api.data.tokens.filter((t) => t.scene_id === scene.id && t.kind === "mapa");
 
-  // Prévia ao vivo no mapa enquanto o painel está aberto.
   useEffect(() => {
     onPreview(g);
   }, [g, onPreview]);
   useEffect(() => () => onPreview(null), [onPreview]);
 
-  useEffect(() => {
-    if (!url) return;
-    const img = new Image();
-    img.onload = () => setImgW(img.naturalWidth || 1600);
-    img.src = url;
-  }, [url]);
-
-  const cellPx = g.cell ? g.cell * imgW : 0;
-  const columns = g.cell ? 1 / g.cell : 0;
-
-  async function detect() {
-    if (!url) return;
-    setDetecting(true);
-    try {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      await new Promise((ok, fail) => {
-        img.onload = ok;
-        img.onerror = fail;
-        img.src = url;
-      });
-      const scale = Math.min(1, 1400 / img.naturalWidth);
-      const w = Math.round(img.naturalWidth * scale);
-      const h = Math.round(img.naturalHeight * scale);
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-      ctx.drawImage(img, 0, 0, w, h);
-      const px = ctx.getImageData(0, 0, w, h).data;
-      const gray = new Float32Array(w * h);
-      for (let i = 0; i < w * h; i++) gray[i] = 0.299 * px[i * 4]! + 0.587 * px[i * 4 + 1]! + 0.114 * px[i * 4 + 2]!;
-      const r = detectGrid(gray, w, h);
-      if (!r || r.confidence < 0.15) return void toast.info("Não achei uma grade nesta imagem.", "Ajuste o tamanho do quadrado à mão.");
-      setG({ cell: r.cell / w, x: r.offsetX, y: r.offsetY, show: g.show });
-      toast.success("Grade encontrada", `${Math.round(w / r.cell)} quadrados de largura. Confira e ajuste se precisar.`);
-    } catch {
-      toast.error("Não foi possível ler a imagem para achar a grade.");
-    } finally {
-      setDetecting(false);
-    }
-  }
-
   async function save() {
     setSaving(true);
-    await api.rpc("update_map_scene", {
-      p_scene: scene.id,
-      p_name: name,
-      p_url: url,
-      p_grid_cell: g.cell,
-      p_grid_x: g.x,
-      p_grid_y: g.y,
-      p_grid_show: g.show,
-    });
+    await api.rpc("update_map_scene", { p_scene: scene.id, p_name: name, p_url: null, p_grid_cell: g.cell ? 1 : null, p_grid_x: 0, p_grid_y: 0, p_grid_show: g.show });
     setSaving(false);
     toast.success("Cena salva");
+  }
+
+  async function addImage(url: string) {
+    // Nova imagem ao lado direito da última (ou no centro da vista, se não há nenhuma).
+    const last = tiles[tiles.length - 1];
+    const c = mapCenter();
+    await api.rpc("add_map_token", { p_scene: scene.id, p_label: "Mapa", p_color: "#9b9ba5", p_image: url, p_kind: "mapa", p_size: 1, p_x: last ? last.x + (last.w ?? 20) : Math.round(c.x - 10), p_y: last ? last.y : Math.round(c.y - 6), p_hidden: false, p_icon: null, p_w: 20 });
   }
 
   return (
     <div className={styles.panel}>
       <input className={styles.input} value={name} maxLength={60} aria-label="Nome da cena" onChange={(e) => setName(e.target.value)} />
-      <div className={styles.row}>
-        <ImagePick label={url ? "Trocar imagem" : "Pôr imagem"} folder={folder} kind="map" onDone={setUrl} />
-        {url && <IconButton icon="trash" variant="danger" label="Tirar a imagem" onClick={() => setUrl(null)} />}
+      <div className={styles.field}>
+        <span>Imagens do mapa ({tiles.length})</span>
+        <p className={styles.help}>Com este painel aberto, arraste as imagens no mapa para montar a cena (Alt solta livre).</p>
+        <ul className={styles.list}>
+          {tiles.map((t, i) => (
+            <TileRow key={t.id} api={api} tile={t} index={i} />
+          ))}
+        </ul>
+        <ImagePick label={tiles.length ? "Adicionar outra imagem" : "Pôr imagem de mapa"} folder={folder} kind="map" onDone={(url) => void addImage(url)} />
       </div>
-      {!url && (
-        <div className={styles.field}>
-          <span>Chão (para improvisar sem imagem)</span>
-          <div className={styles.floors} role="radiogroup" aria-label="Chão">
-            {FLOORS.map(([f, name]) => (
-              <button
-                key={f}
-                type="button"
-                role="radio"
-                aria-checked={(scene.floor ?? "lajota") === f}
-                className={styles.floor}
-                title={name}
-                onClick={() => void api.rpc("set_scene_floor", { p_scene: scene.id, p_floor: f })}
-              >
-                <span className={boardStyles.blank} data-floor={f} />
-                {name}
-              </button>
-            ))}
-          </div>
+      <div className={styles.field}>
+        <span>Chão {tiles.length ? "(atrás das imagens)" : "(para improvisar sem imagem)"}</span>
+        <div className={styles.floors} role="radiogroup" aria-label="Chão">
+          {tiles.length > 0 && (
+            <button type="button" role="radio" aria-checked={!scene.floor} className={styles.floor} title="Sem chão" onClick={() => void api.rpc("set_scene_floor", { p_scene: scene.id, p_floor: null })}>
+              <span className={boardStyles.blank} style={{ background: "transparent", border: "1px dashed var(--border)" }} />
+              Nenhum
+            </button>
+          )}
+          {FLOORS.map(([f, label]) => (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={(scene.floor ?? (tiles.length ? null : "lajota")) === f}
+              className={styles.floor}
+              title={label}
+              onClick={() => void api.rpc("set_scene_floor", { p_scene: scene.id, p_floor: f })}
+            >
+              <span className={boardStyles.blank} data-floor={f} />
+              {label}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
       <div className={styles.sep} />
       <label className={styles.check}>
-        <input type="checkbox" role="switch" checked={!!g.cell} onChange={(e) => setG({ ...g, cell: e.target.checked ? 1 / 20 : null })} /> Usar grade (as fichas encaixam nos quadrados)
+        <input type="checkbox" role="switch" checked={!!g.cell} onChange={(e) => setG({ ...g, cell: e.target.checked ? 1 : null })} /> Usar grade (as fichas encaixam nos quadrados)
       </label>
       {g.cell && (
-        <>
-          <Button icon="grid" loading={detecting} loadingLabel="Procurando…" disabled={!url} onClick={() => void detect()}>
-            Achar a grade na imagem
-          </Button>
-          <label className={styles.field}>
-            <span>Quadrados de largura</span>
-            <input
-              className={styles.input}
-              type="number"
-              min={2}
-              max={250}
-              step={0.1}
-              value={Number(columns.toFixed(2))}
-              onChange={(e) => Number(e.target.value) >= 2 && setG({ ...g, cell: 1 / Number(e.target.value) })}
-            />
-          </label>
-          <label className={styles.field}>
-            <span>Tamanho do quadrado: {cellPx.toFixed(1)} px</span>
-            <input type="range" min={Math.max(4, imgW * 0.004)} max={Math.min(400, imgW * 0.5)} step={0.25} value={cellPx} onChange={(e) => setG({ ...g, cell: Number(e.target.value) / imgW })} />
-          </label>
-          <label className={styles.field}>
-            <span>Mover na horizontal</span>
-            <input type="range" min={0} max={1} step={0.005} value={g.x} onChange={(e) => setG({ ...g, x: Number(e.target.value) })} />
-          </label>
-          <label className={styles.field}>
-            <span>Mover na vertical</span>
-            <input type="range" min={0} max={1} step={0.005} value={g.y} onChange={(e) => setG({ ...g, y: Number(e.target.value) })} />
-          </label>
-          <label className={styles.check}>
-            <input type="checkbox" role="switch" checked={g.show} onChange={(e) => setG({ ...g, show: e.target.checked })} /> Desenhar as linhas (desligue se o mapa já tem grade)
-          </label>
-        </>
+        <label className={styles.check}>
+          <input type="checkbox" role="switch" checked={g.show} onChange={(e) => setG({ ...g, show: e.target.checked })} /> Desenhar as linhas (desligue se o mapa já tem grade)
+        </label>
       )}
       <Button variant="primary" loading={saving} loadingLabel="Salvando…" onClick={() => void save()}>
         Salvar cena
@@ -302,11 +237,82 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
   );
 }
 
+/** Uma imagem do mapa: largura em quadrados, achar a grade dela, tirar. */
+function TileRow({ api, tile, index }: { api: MapApi; tile: MapToken; index: number }) {
+  const [w, setW] = useState(String(Number((tile.w ?? 20).toFixed(2))));
+  const [detecting, setDetecting] = useState(false);
+  const save = (patch: { x?: number; y?: number; w?: number }) =>
+    api.rpc("set_map_tile", { p_token: tile.id, p_x: patch.x ?? tile.x, p_y: patch.y ?? tile.y, p_w: patch.w ?? tile.w ?? 20, p_h: tile.h ?? null });
+
+  async function detect() {
+    if (!tile.image_url) return;
+    setDetecting(true);
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      await new Promise((ok, fail) => {
+        img.onload = ok;
+        img.onerror = fail;
+        img.src = tile.image_url!;
+      });
+      const scale = Math.min(1, 1400 / img.naturalWidth);
+      const cw = Math.round(img.naturalWidth * scale);
+      const ch = Math.round(img.naturalHeight * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      ctx.drawImage(img, 0, 0, cw, ch);
+      const px = ctx.getImageData(0, 0, cw, ch).data;
+      const gray = new Float32Array(cw * ch);
+      for (let i = 0; i < cw * ch; i++) gray[i] = 0.299 * px[i * 4]! + 0.587 * px[i * 4 + 1]! + 0.114 * px[i * 4 + 2]!;
+      const r = detectGrid(gray, cw, ch);
+      if (!r || r.confidence < 0.15) return void toast.info("Não achei uma grade nesta imagem.", "Ajuste a largura em quadrados à mão.");
+      const cols = cw / r.cell;
+      // Os quadrados da imagem caem nos da Mesa: largura = colunas; canto = inteiro menos o deslocamento da grade dela.
+      const x = Math.round(tile.x) - r.offsetX;
+      const y = Math.round(tile.y) - r.offsetY;
+      setW(String(Number(cols.toFixed(2))));
+      await save({ x, y, w: cols });
+      toast.success("Grade encontrada", `${Math.round(cols)} quadrados de largura. Confira e ajuste se precisar.`);
+    } catch {
+      toast.error("Não foi possível ler a imagem para achar a grade.");
+    } finally {
+      setDetecting(false);
+    }
+  }
+
+  return (
+    <li className={styles.tileRow}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {tile.image_url && <img src={tile.image_url} alt="" className={styles.thumb} />}
+      <label className={styles.tileWidth}>
+        <span>Imagem {index + 1}: largura</span>
+        <input
+          className={styles.input}
+          type="number"
+          min={1}
+          max={2000}
+          step={0.1}
+          value={w}
+          onChange={(e) => setW(e.target.value)}
+          onBlur={() => Number(w) >= 1 && void save({ w: Number(w) })}
+          onKeyDown={(e) => e.key === "Enter" && Number(w) >= 1 && void save({ w: Number(w) })}
+          aria-label={`Largura da imagem ${index + 1} em quadrados`}
+        />
+        <span>quadrados</span>
+      </label>
+      <IconButton icon="grid" label="Achar a grade desta imagem" loading={detecting} onClick={() => void detect()} />
+      <IconButton icon="trash" variant="danger" label="Tirar esta imagem do mapa" onClick={() => void api.rpc("remove_map_token", { p_token: tile.id })} />
+    </li>
+  );
+}
+
 // Fichas: pôr, biblioteca e lista -----------------------------------------------------------------------------
 
 export function TokensPanel({ api, scene, onAdd, onEdit }: { api: MapApi; scene: MapScene; onAdd: () => void; onEdit: (t: MapToken) => void }) {
   const { data, rpc } = api;
-  const tokens = data.tokens.filter((t) => t.scene_id === scene.id);
+  const tokens = data.tokens.filter((t) => t.scene_id === scene.id && t.kind !== "mapa");
   return (
     <div className={styles.panel}>
       <div className={styles.row}>
@@ -318,8 +324,8 @@ export function TokensPanel({ api, scene, onAdd, onEdit }: { api: MapApi; scene:
           onClick={() =>
             void rpc<number>("add_character_tokens", {
               p_scene: scene.id,
-              p_x: 0.5,
-              p_y: 0.5,
+              p_x: mapCenter().x,
+              p_y: mapCenter().y,
             }).then((r) => r.data === 0 && toast.info("Todos os personagens já estão nesta cena."))
           }
         >
@@ -332,7 +338,7 @@ export function TokensPanel({ api, scene, onAdd, onEdit }: { api: MapApi; scene:
           <p className={styles.title}>Biblioteca</p>
           <ul className={styles.presets}>
             {data.presets.map((p) => (
-              <PresetChip key={p.id} preset={p} onAdd={() => void addPreset(rpc, scene.id, p, 0.5, 0.5)} onDelete={() => void rpc("delete_token_preset", { p_preset: p.id })} />
+              <PresetChip key={p.id} preset={p} onAdd={() => void addPreset(rpc, scene.id, p, mapCenter().x, mapCenter().y)} onDelete={() => void rpc("delete_token_preset", { p_preset: p.id })} />
             ))}
           </ul>
         </>
@@ -488,7 +494,7 @@ export function TokenModal({
       setColor(token?.color ?? "#8a1a1a");
       setImage(token?.image_url ?? null);
       setSize(token?.size ?? 1);
-      setKind(token?.kind ?? "ficha");
+      setKind(token?.kind === "objeto" ? "objeto" : "ficha");
       setHidden(token?.hidden ?? false);
       setIcon(token?.icon ?? null);
       setFillMode(token?.fill === "none" ? "nenhum" : token?.fill ? "cor" : "auto");
@@ -511,7 +517,7 @@ export function TokenModal({
     if (token) {
       await api.rpc("update_map_token", { p_token: token.id, p_label: label, p_color: color, p_image: image, p_size: size, p_hidden: hidden, p_icon: icon });
     } else {
-      const r = await api.rpc<string>("add_map_token", { p_scene: scene.id, p_label: label, p_color: color, p_image: image, p_kind: kind, p_size: size, p_x: at?.x ?? 0.5, p_y: at?.y ?? 0.5, p_hidden: hidden, p_icon: icon });
+      const r = await api.rpc<string>("add_map_token", { p_scene: scene.id, p_label: label, p_color: color, p_image: image, p_kind: kind, p_size: size, p_x: at?.x ?? mapCenter().x, p_y: at?.y ?? mapCenter().y, p_hidden: hidden, p_icon: icon });
       id = "data" in r && r.data ? r.data : null;
       if (id && Number(hpMax) > 0) await api.rpc("set_token_notes", { p_token: id, p_notes: "", p_hp: Number(hpMax), p_hp_max: Number(hpMax) });
     }

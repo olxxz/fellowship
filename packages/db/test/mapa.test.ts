@@ -47,8 +47,10 @@ describe("mapa da Mesa", () => {
     await expect(as(db, bruno, () => db.query("select public.add_map_token($1, 'Lobo', '#aa0000', null, 'ficha', 1, 0.5, 0.5, false)", [scene]))).rejects.toThrow(/Só o mestre/);
     const lobo = await as(db, ana, async () => (await one<{ id: string }>(db, "select public.add_map_token($1, 'Lobo', '#aa0000', null, 'ficha', 2, 0.5, 0.5, true) as id", [scene])).id);
     await as(db, ana, () => db.query("select public.add_map_token($1, 'Baú', '#000000', null, 'objeto', 1, 0.2, 0.2, false)", [prep]));
-    expect(await as(db, bruno, () => all(db, "select label from public.map_tokens order by label"))).toEqual([{ label: "Bjørn" }, { label: "Lia" }]);
-    expect(await as(db, ana, () => all(db, "select label from public.map_tokens"))).toHaveLength(4);
+    expect(await as(db, bruno, () => all(db, "select label from public.map_tokens where kind <> 'mapa' order by label"))).toEqual([{ label: "Bjørn" }, { label: "Lia" }]);
+    // A imagem da cena virou uma peça de mapa.
+    expect(await as(db, bruno, () => all(db, "select kind, w from public.map_tokens where kind = 'mapa'"))).toEqual([{ kind: "mapa", w: 20 }]);
+    expect(await as(db, ana, () => all(db, "select label from public.map_tokens where kind <> 'mapa'"))).toHaveLength(4);
     // Notas e vida: só o mestre.
     await as(db, ana, () => db.query("select public.set_token_notes($1, 'Fere com mordida', 7, 11)", [lobo]));
     expect(await as(db, bruno, () => all(db, "select * from public.map_token_notes"))).toHaveLength(0);
@@ -67,7 +69,7 @@ describe("mapa da Mesa", () => {
     await expect(as(db, bruno, () => db.query("select public.rotate_map_token($1, 0)", [lobo]))).rejects.toThrow(/Só o mestre/);
     await as(db, ana, () => db.query("select public.set_scene_floor($1, 'grama')", [scene]));
     expect(await one(db, "select floor from public.map_scenes where id = $1", [scene])).toEqual({ floor: "grama" });
-    expect(await as(db, bruno, () => all(db, "select label from public.map_tokens"))).toHaveLength(3);
+    expect(await as(db, bruno, () => all(db, "select label from public.map_tokens where kind <> 'mapa'"))).toHaveLength(3);
   });
 
   it("jogador move só a ficha dele; o mestre move qualquer uma", async () => {
@@ -77,7 +79,8 @@ describe("mapa da Mesa", () => {
     expect(await one(db, "select x, y from public.map_tokens where id = $1", [bjorn])).toMatchObject({ x: expect.closeTo(0.3, 3), y: expect.closeTo(0.4, 3) });
     await expect(as(db, bruno, () => db.query("select public.move_map_token($1, 0.1, 0.1)", [lia]))).rejects.toThrow(/só move as fichas dos seus/);
     await as(db, ana, () => db.query("select public.move_map_token($1, 2, -1)", [lia]));
-    expect(await one(db, "select x, y from public.map_tokens where id = $1", [lia])).toEqual({ x: 1, y: 0 });
+    // Sem limite: posições em quadrados.
+    expect(await one(db, "select x, y from public.map_tokens where id = $1", [lia])).toEqual({ x: 2, y: -1 });
     // Ninguém escreve direto na tabela.
     await expect(as(db, bruno, () => db.query("update public.map_tokens set x = 0 where id = $1", [lia]))).rejects.toThrow(/permission denied/);
     // Cena trocada: a ficha dele na cena antiga não se move mais.

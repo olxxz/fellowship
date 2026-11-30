@@ -108,12 +108,9 @@ export function MesaRoom(props: {
   const combat = useCombats(campaign.id);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
   const currentCombatant = activeCombat ? ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null : null;
-  const grid: GridSpec = gridPreview ?? {
-    cell: scene?.grid_cell ?? null,
-    x: scene?.grid_x ?? 0,
-    y: scene?.grid_y ?? 0,
-    show: scene?.grid_show ?? true,
-  };
+  const grid: GridSpec = gridPreview ?? { cell: scene?.grid_cell ?? null, x: 0, y: 0, show: scene?.grid_show ?? true };
+  // Mestre com o painel "Ajustar cena" aberto: as imagens do mapa podem ser arrastadas.
+  const [editTiles, setEditTiles] = useState(false);
   const [tokenModal, setTokenModal] = useState<{
     token: MapToken | null;
     at: { x: number; y: number } | null;
@@ -596,6 +593,7 @@ export function MesaRoom(props: {
                 onNotes={setNotesFor}
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
                 zoomHost={zoomHost}
+                editTiles={isMaster && editTiles}
                 activeTokenId={currentCombatant?.token_id ?? null}
                 onAddToCombat={
                   isMaster && activeCombat
@@ -637,6 +635,7 @@ export function MesaRoom(props: {
                 <MapToolbar
                   zoomRef={setZoomHost}
                   onCombat={() => void combat.reload()}
+                  onEditTiles={setEditTiles}
                   api={map}
                   campaign={campaign}
                   scene={scene}
@@ -870,7 +869,9 @@ function MapToolbar({
   onEditToken,
   zoomRef,
   onCombat,
+  onEditTiles,
 }: {
+  onEditTiles: (open: boolean) => void;
   zoomRef: (el: HTMLElement | null) => void;
   onCombat: () => void;
   api: MapApi;
@@ -891,8 +892,8 @@ function MapToolbar({
           <ScenesPanel api={api} campaignId={campaign.id} viewId={viewId} setViewId={setViewId} folder={folder} />
         </Popover.Popup>
       </Popover.Root>
-      <Popover.Root>
-        <Popover.Trigger render={<IconButton icon="grid" label="Ajustar cena e grade" tooltipSide="right" />} />
+      <Popover.Root onOpenChange={onEditTiles}>
+        <Popover.Trigger render={<IconButton icon="grid" label="Ajustar cena: imagens do mapa, chão e grade" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Ajustar cena">
           <SceneSettingsPanel key={scene.id} api={api} scene={scene} folder={folder} onPreview={onPreview} />
         </Popover.Popup>
