@@ -53,6 +53,12 @@ describe("campanhas, personagens e rolagens ocultas", () => {
     expect(await as(db, ana, () => all(db, "select name from public.characters"))).toHaveLength(2);
     await as(db, bruno, () => db.query("update public.characters set sheet = '{\"classe\":\"Bárbaro\",\"nivel\":8}' where id = $1", [pc]));
     await expect(as(db, bruno, () => db.query("update public.characters set owner_id = $2 where id = $1", [pc, carla]))).rejects.toThrow(/Só o mestre/);
+    // Ficha de outro jogador: não se vê; o rosto (nome, cor, retrato) vem pelos cards, sem a ficha.
+    const npc = await as(db, ana, async () => (await one<{ id: string }>(db, "insert into public.characters (campaign_id, kind, name, revealed) values ($1, 'npc', 'Tomé', true) returning id", [campaign])).id);
+    expect((await as(db, bruno, () => all<{ name: string }>(db, "select name from public.characters order by name"))).map((r) => r.name)).toEqual(["Bjørn"]);
+    expect((await as(db, bruno, () => all<{ name: string }>(db, "select name from public.campaign_character_cards($1)", [campaign]))).map((r) => r.name)).toEqual(["Bjørn", "Tomé"]);
+    expect(await as(db, ana, () => all(db, "select name from public.campaign_character_cards($1)", [campaign]))).toHaveLength(3);
+    await as(db, ana, () => db.query("delete from public.characters where id = $1", [npc]));
     // Quem não é da campanha não vê.
     await as(db, carla, () => db.query("select public.leave_campaign($1)", [campaign]));
     expect(await as(db, carla, () => all(db, "select 1 from public.characters"))).toHaveLength(0);

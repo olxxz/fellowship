@@ -413,3 +413,52 @@
   margin-left: 6px
   font-size: 11px
   color: var(--text-muted)
+
+// Editor maior: tipo (select) e nome na mesma linha.
+.nameRow
+  display: grid
+  grid-template-columns: minmax(150px, 200px) minmax(0, 1fr)
+  gap: var(--space-3)
+  @media (max-width: 560px)
+    grid-template-columns: 1fr
+
+.selectWrap
+  position: relative
+  display: flex
+  align-items: center
+  svg
+    position: absolute
+    left: 12px
+    color: var(--text-muted)
+    pointer-events: none
+  select
+    padding-left: 36px
+
+.letter
+  font-family: Georgia, "Times New Roman", serif
+  font-size: 16px
+  line-height: 1.6
+
+// Documento aberto: papel claro, letra de carta, imagem grande.
+.document
+  display: flex
+  flex-direction: column
+  gap: var(--space-4)
+
+.documentImage
+  display: block
+  max-width: 100%
+  max-height: 70vh
+  margin: 0 auto
+  border-radius: var(--radius-md)
+  object-fit: contain
+
+.documentText
+  padding: var(--space-6)
+  border-radius: var(--radius-md)
+  background: #f3ead6
+  color: #2b2216
+  font-family: Georgia, "Times New Roman", serif
+  font-size: 17px
+  line-height: 1.7
+  white-space: pre-wrap

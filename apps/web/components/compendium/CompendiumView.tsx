@@ -294,7 +294,11 @@ function EntryDetail({
         </dl>
       )}
       {effects.length > 0 && <EffectsList effects={effects} />}
-      {entry.body && <div className={styles.body}>{entry.body}</div>}
+      {entry.kind === "documento" ? (
+        <DocumentActions entry={entry} campaignId={campaignId} canShare={canEdit} />
+      ) : (
+        entry.body && <div className={styles.body}>{entry.body}</div>
+      )}
       {base && (
         <p className={styles.help}>
           Versão específica de{" "}
@@ -450,20 +454,27 @@ function EntryEditor({
   }
 
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={entry?.id ? `Editar nº${entry.number}` : entry ? `Versão específica de nº${entry.number}` : "Nova entrada"}>
+    <Modal size="lg" open onOpenChange={(o) => !o && onClose()} title={entry?.id ? `Editar nº${entry.number}` : entry ? `Versão específica de nº${entry.number}` : "Nova entrada"}>
       <form className={styles.form} onSubmit={save}>
-        <div className={styles.kindPicker} role="radiogroup" aria-label="Tipo">
-          {KINDS.map((k) => (
-            <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} onClick={() => setKind(k.id)} title={k.label}>
-              <Icon name={k.icon} size={16} />
-              {k.label}
-            </button>
-          ))}
+        <div className={styles.nameRow}>
+          <label className={styles.field}>
+            <span>Tipo</span>
+            <span className={styles.selectWrap}>
+              <Icon name={kindInfo(kind).icon} size={16} />
+              <select className={styles.input} value={kind} onChange={(e) => setKind(e.target.value as CompendiumKind)}>
+                {KINDS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </label>
+          <label className={styles.field}>
+            <span>Nome</span>
+            <input className={styles.input} autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={kind === "documento" ? "Carta do barqueiro, Mapa do tesouro…" : "Lobo cinzento, Espada longa…"} />
+          </label>
         </div>
-        <label className={styles.field}>
-          <span>Nome</span>
-          <input className={styles.input} autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Lobo cinzento, Espada longa…" />
-        </label>
         <label className={styles.field}>
           <span>Resumo (uma linha)</span>
           <input className={styles.input} value={summary} maxLength={300} onChange={(e) => setSummary(e.target.value)} />
@@ -529,8 +540,8 @@ function EntryEditor({
         )}
         {canHaveEffects && <EffectsEditor value={(data.efeitos as Effect[] | undefined) ?? []} onChange={(efeitos) => setData({ ...data, efeitos })} />}
         <label className={styles.field}>
-          <span>Descrição</span>
-          <textarea className={cx(styles.input, styles.textarea)} value={body} maxLength={20000} rows={6} onChange={(e) => setBody(e.target.value)} />
+          <span>{kind === "documento" ? "Texto do documento (aparece na versão grande, para ler)" : "Descrição"}</span>
+          <textarea className={cx(styles.input, styles.textarea, kind === "documento" && styles.letter)} value={body} maxLength={20000} rows={kind === "documento" ? 12 : 6} onChange={(e) => setBody(e.target.value)} />
         </label>
         <label className={styles.field}>
           <span>Etiquetas (separadas por vírgula)</span>
@@ -601,5 +612,47 @@ function ImportDialog({ spaceId, packs, imported, onClose, onDone }: { spaceId: 
         ))}
       </ul>
     </Modal>
+  );
+}
+
+/** Documento (carta, mapa, pergaminho): abre grande para ler; o mestre manda como handout para a campanha. */
+function DocumentActions({ entry, campaignId, canShare }: { entry: CompendiumEntry; campaignId?: string; canShare: boolean }) {
+  const [reading, setReading] = useState(false);
+  const [sending, setSending] = useState(false);
+  return (
+    <>
+      <div className={styles.detailActions}>
+        <Button icon="eye" variant="primary" onClick={() => setReading(true)}>
+          Abrir o documento
+        </Button>
+        {canShare && campaignId && (
+          <Button
+            icon="send"
+            loading={sending}
+            loadingLabel="Mandando…"
+            onClick={async () => {
+              setSending(true);
+              const { error } = await getBrowserClient().rpc("share_handout", { p_campaign: campaignId, p_title: entry.name, p_body: entry.body, p_image: entry.image_url, p_recipients: null });
+              setSending(false);
+              if (error) return void toast.error(error.message);
+              toast.success("Handout mandado", "Aparece para todos da campanha.");
+            }}
+          >
+            Mandar como handout
+          </Button>
+        )}
+      </div>
+      {reading && (
+        <Modal size="lg" open onOpenChange={(o) => !o && setReading(false)} title={entry.name} description={entry.summary || undefined}>
+          <article className={styles.document}>
+            {entry.image_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={entry.image_url} alt="" className={styles.documentImage} />
+            )}
+            {entry.body && <div className={styles.documentText}>{entry.body}</div>}
+          </article>
+        </Modal>
+      )}
+    </>
   );
 }

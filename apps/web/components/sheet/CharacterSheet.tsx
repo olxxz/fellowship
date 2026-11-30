@@ -172,6 +172,18 @@ export function CharacterSheet({
                   {revealed ? "Esconder dos jogadores" : "Mostrar aos jogadores"}
                 </Menu.Item>
               )}
+              {mesaChannelId && (
+                <Menu.Item
+                  icon="map"
+                  onClick={async () => {
+                    const { error } = await getBrowserClient().rpc("place_my_token", { p_character: character.id });
+                    if (error) toast.error(error.message);
+                    else toast.success("Token na cena", "Está no mapa, perto dos outros. Se já estava, continua onde estava.");
+                  }}
+                >
+                  Pôr o token na cena
+                </Menu.Item>
+              )}
               <Menu.Item icon="sparkle" onClick={() => setColorOpen(true)}>
                 Cor do personagem
               </Menu.Item>

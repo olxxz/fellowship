@@ -17,6 +17,7 @@ export default async function CharactersPage({ params }: { params: Promise<{ spa
       canCreate={c.myRole === "mestre" || c.myRole === "jogador"}
       meId={c.profile.id}
       model={c.model}
+      players={c.members.filter((m) => m.role === "jogador").map((m) => ({ id: m.user_id, name: c.profiles[m.user_id]?.display_name ?? "Jogador" }))}
     />
     </>
   );

@@ -270,6 +270,8 @@ export interface Character {
   sheet: Record<string, unknown>;
   revealed: boolean;
   updated_at: string;
+  /** Personagem de outro jogador: só o rosto (a ficha não vem do servidor). */
+  sheetHidden?: boolean;
   /** Nº único no Cenário (como na Pokédex), o mesmo espaço de números do compêndio. */
   number?: number | null;
 }
@@ -344,7 +346,7 @@ export interface InvitePreview {
 }
 
 /** Tipos de entrada do compêndio. */
-export type CompendiumKind = "personagem" | "criatura" | "item" | "arma" | "armadura" | "magia" | "local" | "faccao" | "nota";
+export type CompendiumKind = "personagem" | "criatura" | "item" | "arma" | "armadura" | "magia" | "local" | "faccao" | "nota" | "documento";
 
 /** Entrada do compêndio (num Cenário ou num pacote). `number` é o nº único no Cenário (ou no pacote). */
 export interface CompendiumEntry {

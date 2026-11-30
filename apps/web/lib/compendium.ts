@@ -14,6 +14,7 @@ export const KINDS: Array<{ id: CompendiumKind; label: string; plural: string; i
   { id: "local", label: "Local", plural: "Locais", icon: "map" },
   { id: "faccao", label: "Facção", plural: "Facções", icon: "flag" },
   { id: "nota", label: "Nota", plural: "Notas", icon: "book" },
+  { id: "documento", label: "Documento", plural: "Documentos", icon: "sheet" },
 ];
 export const kindInfo = (k: CompendiumKind) => KINDS.find((x) => x.id === k)!;
 

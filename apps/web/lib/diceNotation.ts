@@ -13,6 +13,15 @@ export function diceNotation(dice: Array<{ value: number; sides: number }>): { n
   const relabel: Relabel = {};
   const hostOf = new Map<number, number>();
   for (const d of dice.slice(0, 12)) {
+    // d100 (percentual): dois dados, como na mesa de verdade. O das dezenas (00, 10…90) e o das unidades (0…9).
+    // 83 = 80 + 3; 100 = 00 + 0. A biblioteca guarda as dezenas como 10…100 (100 = "00") e o 0 do d10 como 10.
+    if (d.sides === 100) {
+      const units = d.value % 10;
+      const tens = d.value - units;
+      groups.set(100, [...(groups.get(100) ?? []), tens === 0 ? 100 : tens]);
+      if (!hostOf.has(10)) groups.set(10, [...(groups.get(10) ?? []), units === 0 ? 10 : units]);
+      continue;
+    }
     let sides = d.sides;
     let value = d.value;
     if (!NATIVE.has(d.sides)) {

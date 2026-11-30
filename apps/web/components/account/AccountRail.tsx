@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useParams, usePathname } from "next/navigation";
 import { adventureById } from "@/lib/adventures";
 import { asset } from "@/lib/adventures/asset";
-import { startedIds, subscribeAdventures } from "@/lib/adventures/progress";
+import { loadSave, startedIds, subscribeAdventures } from "@/lib/adventures/progress";
 import { Rail, type RailSpace } from "@/components/shell/Rail";
 import { getBrowserClient } from "@/lib/supabase/client";
 
@@ -20,7 +20,9 @@ export function AccountRail({ spaces, initial, ...rest }: { spaces: RailSpace[];
   const list = started
     .split(",")
     .map((id) => adventureById(id))
-    .filter((a) => !!a);
+    .filter((a) => !!a)
+    // Terminada (parou num final): sai da barra e fica em Aventuras, na parte "Jogadas".
+    .filter((a) => !a.cenas[loadSave(a.id)?.state.cena ?? ""]?.fim);
   const adventures: RailSpace[] = list.map((a) => ({ id: a.id, name: a.titulo, short: a.sigla, color: a.cor, href: `/a/${a.id}`, iconUrl: a.icone ? asset(a.icone) : null }));
   const sagaGroups: Record<string, { name: string; items: string[] }> = {};
   for (const a of list) {

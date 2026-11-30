@@ -112,13 +112,13 @@ export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHr
                     href={a.href}
                     className={styles.icon}
                     draggable={false}
-                    style={playerColorStyle(a.color)}
+                    style={playerColorStyle(a.color, a.iconUrl ? { backgroundImage: `url("${a.iconUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined)}
                     aria-label={a.name}
                     aria-current={active ? "page" : undefined}
                     title={a.name}
                     onClick={keepDrawerOpen}
                   >
-                    {a.short}
+                    {!a.iconUrl && a.short}
                   </PendingIconLink>
                 </div>
               );

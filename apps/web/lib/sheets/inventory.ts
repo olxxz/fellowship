@@ -63,11 +63,24 @@ export const describeSources = (sources: BonusSource[]) => sources.map((s) => `$
  * (a chance em d100; se passar, a rolagem e a duração). Tudo vai para a mesa, com os dados 3D.
  */
 export async function rollAttack(item: InventoryItem, all: InventoryItem[], roll: (formula: string, label: string) => Promise<number | null> | void) {
+  // Arma com faixas no d20: rola o ataque primeiro; a faixa em que cair soma dano ou vira crítico.
+  const bands = item.efeitos.filter((e): e is Extract<Effect, { tipo: "faixa" }> => e.tipo === "faixa");
+  let bandExtra: string[] = [];
+  let crit = false;
+  if (bands.length) {
+    const d20 = await roll("1d20", `Ataque: ${item.nome}`);
+    if (typeof d20 === "number") {
+      const hit = bands.filter((b) => d20 >= Math.min(b.de, b.ate) && d20 <= Math.max(b.de, b.ate));
+      crit = hit.some((b) => b.resultado === "critico");
+      bandExtra = hit.filter((b) => b.resultado === "dano" && b.formula).map((b) => b.formula!);
+    }
+  }
   const extras = all
     .filter((x) => x.equipado || x.id === item.id)
     .flatMap((x) => x.efeitos.filter((e): e is Extract<Effect, { tipo: "dano" }> => e.tipo === "dano").map((e) => ({ e, from: x })));
-  const formula = [item.dano || "1d4", ...extras.map((x) => x.e.formula)].join(" + ");
-  await roll(formula, `Dano: ${item.nome}${extras.length ? ` (${extras.map((x) => x.e.tipoDano ?? x.from.nome).join(", ")})` : ""}`);
+  const base = [item.dano || "1d4", ...extras.map((x) => x.e.formula), ...bandExtra].join(" + ");
+  const formula = crit ? doubleDice(base) : base;
+  await roll(formula, `${crit ? "Crítico! " : ""}Dano: ${item.nome}${extras.length ? ` (${extras.map((x) => x.e.tipoDano ?? x.from.nome).join(", ")})` : ""}${bandExtra.length ? ` +${bandExtra.join(" +")} pela faixa` : ""}`);
   const triggers = all
     .filter((x) => x.equipado || x.id === item.id)
     .flatMap((x) => x.efeitos.filter((e): e is Extract<Effect, { tipo: "gatilho" }> => e.tipo === "gatilho" && e.quando === "acerto").map((e) => ({ e, from: x })));
@@ -80,4 +93,9 @@ export async function rollAttack(item: InventoryItem, all: InventoryItem[], roll
     if (e.formula) await roll(e.formula.replace(/[^0-9dkhl+\-*/() ]/gi, "").trim() || "1d4", `${e.nome || from.nome}${e.formula ? ` (${e.formula})` : ""}`);
     if (e.duracao && /\d+d\d+/i.test(e.duracao)) await roll(e.duracao.match(/\d+d\d+([+-]\d+)?/i)![0], `${e.nome || from.nome}: duração (${e.duracao})`);
   }
+}
+
+/** Crítico: dobra a quantidade de dados ("3d4 + 2" vira "6d4 + 2"). */
+export function doubleDice(formula: string) {
+  return formula.replace(/(\d*)d(\d+)/gi, (_, n: string, sides: string) => `${(Number(n) || 1) * 2}d${sides}`);
 }

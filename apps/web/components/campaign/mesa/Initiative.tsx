@@ -124,46 +124,62 @@ export function InitiativeBar({
     onChange();
   }
 
+  // Antes de todos terem iniciativa: cada um mostra o valor (ou o dado para rolar). Depois, só a ordem dos rostos.
+  const rolling = list.some((c) => c.initiative == null);
+  // A vez de agora sempre em primeiro: quem já jogou vai para o fim da fila.
+  const turn = Math.min(combat.turn, Math.max(0, list.length - 1));
+  const shown = rolling ? list : [...list.slice(turn), ...list.slice(0, turn)];
+  const duplicate = async (c: Combatant) => {
+    const n = list.filter((x) => (c.token_id ? x.token_id === c.token_id : x.label.replace(/ \(\d+\)$/, "") === c.label.replace(/ \(\d+\)$/, ""))).length + 1;
+    await rpc("add_combatant", { p_combat: combat.id, p_label: `${c.label.replace(/ \(\d+\)$/, "")} (${n})`, p_color: c.color, p_token: c.token_id, p_character: c.character_id, p_hidden: c.hidden });
+    onChange();
+  };
+
   return (
-    <div className={styles.initiative} role="region" aria-label={`Combate, rodada ${combat.round}`}>
+    <div className={cx(styles.initiative, !rolling && styles.initSettled)} role="region" aria-label={`Combate, rodada ${combat.round}${current ? `, vez de ${current.label}` : ""}`}>
       <span className={styles.initRound} title="Rodada">
         <Icon name="sword" size={14} /> {combat.round}
       </span>
       <ol className={styles.initList}>
-        {list.map((c) => {
+        {shown.map((c) => {
           const mine = !!c.character_id && myCharacterIds.has(c.character_id);
           const canSet = isMaster || mine;
+          const isCurrent = !rolling && current?.id === c.id;
           return (
-            <li key={c.id} className={cx(styles.initItem, current?.id === c.id && styles.initCurrent, c.hidden && styles.initHidden)} style={{ ["--init" as string]: c.color }}>
-              <span className={styles.initFace} title={c.label}>
+            <li
+              key={c.id}
+              className={cx(styles.initItem, isCurrent && styles.initCurrent, c.hidden && styles.initHidden)}
+              style={{ ["--init" as string]: c.color }}
+              title={`${c.label}${c.initiative != null ? ` · iniciativa ${c.initiative}` : ""}`}
+            >
+              <span className={styles.initFace}>
                 <TokenFace
                   look={tokenOf(c) ?? { kind: "ficha", label: c.label, color: c.color, image_url: null, icon: null, fill: null, icon_color: null, icon_fill: false }}
                   portrait={c.character_id ? characters.find((x) => x.id === c.character_id)?.portrait_url : null}
                   px={30}
                 />
               </span>
-              {canSet ? (
-                <span className={styles.initValue}>
-                  <input
-                    type="number"
-                    value={c.initiative ?? ""}
-                    placeholder="–"
-                    aria-label={`Iniciativa de ${c.label}`}
-                    onChange={(e) => void rpc("set_initiative", { p_combatant: c.id, p_value: e.target.value === "" ? null : Number(e.target.value) }).then(onChange)}
-                  />
-                  {c.initiative == null && <IconButton icon="dice" variant="ghost" label={`Rolar iniciativa de ${c.label}`} tooltipSide="bottom" onClick={() => void rollInit(c)} />}
-                </span>
-              ) : (
-                <strong className={styles.initValue}>{c.initiative ?? "–"}</strong>
-              )}
+              {isCurrent && <span className={styles.initName}>{c.label}</span>}
+              {rolling &&
+                (canSet ? (
+                  <span className={styles.initValue}>
+                    <input
+                      type="number"
+                      value={c.initiative ?? ""}
+                      placeholder="–"
+                      aria-label={`Iniciativa de ${c.label}`}
+                      onChange={(e) => void rpc("set_initiative", { p_combatant: c.id, p_value: e.target.value === "" ? null : Number(e.target.value) }).then(onChange)}
+                    />
+                    {c.initiative == null && <IconButton icon="dice" variant="ghost" label={`Rolar iniciativa de ${c.label}`} tooltipSide="bottom" onClick={() => void rollInit(c)} />}
+                  </span>
+                ) : (
+                  <strong className={styles.initValue}>{c.initiative ?? "–"}</strong>
+                ))}
               {isMaster && (
-                <IconButton
-                  icon="close"
-                  variant="ghost"
-                  label={`Tirar ${c.label} do combate`}
-                  tooltipSide="bottom"
-                  onClick={() => void rpc("remove_combatant", { p_combatant: c.id }).then(onChange)}
-                />
+                <span className={styles.initItemTools}>
+                  <IconButton icon="copy" variant="ghost" label={`${c.label} age mais uma vez na rodada (entra de novo na ordem)`} tooltipSide="bottom" onClick={() => void duplicate(c)} />
+                  <IconButton icon="close" variant="ghost" label={`Tirar ${c.label} do combate`} tooltipSide="bottom" onClick={() => void rpc("remove_combatant", { p_combatant: c.id }).then(onChange)} />
+                </span>
               )}
             </li>
           );
@@ -172,7 +188,7 @@ export function InitiativeBar({
       {isMaster && (
         <span className={styles.initControls}>
           {onAddScene && <IconButton icon="users" label="Pôr no combate quem está na cena" tooltipSide="bottom" onClick={onAddScene} />}
-          {list.some((c) => c.initiative == null) && (
+          {rolling && (
             <Button
               icon="dice"
               onClick={() => void Promise.all(list.filter((x) => x.initiative == null).map((c) => rollInit(c)))}

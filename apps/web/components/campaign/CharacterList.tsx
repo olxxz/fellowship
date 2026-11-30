@@ -23,6 +23,7 @@ export function CharacterList({
   canCreate,
   meId,
   model,
+  players = [],
 }: {
   spaceId: string;
   campaign: Campaign;
@@ -33,6 +34,8 @@ export function CharacterList({
   meId: string;
   /** Ficha da campanha, escolhida pelo mestre em Ajustes. */
   model: SheetModel;
+  /** Jogadores da campanha (o mestre pode criar o personagem de um deles). */
+  players?: Array<{ id: string; name: string }>;
 }) {
   const [open, setOpen] = useState(false);
   const pcs = characters.filter((c) => c.kind === "pc");
@@ -40,7 +43,14 @@ export function CharacterList({
 
   const card = (c: Character) => (
     <li key={c.id}>
-      <Link href={characterHref(spaceId, campaign.id, c.id)} className={styles.card} style={playerColorStyle(c.color)}>
+      <Link
+        href={c.sheetHidden ? "#" : characterHref(spaceId, campaign.id, c.id)}
+        className={styles.card}
+        style={playerColorStyle(c.color)}
+        aria-disabled={c.sheetHidden || undefined}
+        title={c.sheetHidden ? "A ficha é de quem joga (só o dono e o mestre abrem)" : undefined}
+        onClick={c.sheetHidden ? (e) => e.preventDefault() : undefined}
+      >
         <span className={styles.portrait} style={c.portrait_url ? { backgroundImage: `url("${c.portrait_url}")` } : undefined}>
           {!c.portrait_url && c.name.charAt(0).toUpperCase()}
         </span>
@@ -48,7 +58,7 @@ export function CharacterList({
           <span className={styles.cardName}>{c.name}</span>
           <span className={styles.cardSub}>
             {c.kind === "npc" ? "NPC" : c.owner_id === meId ? "Seu personagem" : (owners[c.owner_id ?? ""] ?? "Jogador")}
-            {sheetSummary(c)}
+            {!c.sheetHidden && sheetSummary(c)}
           </span>
           {c.kind === "npc" && !c.revealed && <span className={styles.badge}>Escondido dos jogadores</span>}
         </span>
@@ -75,7 +85,7 @@ export function CharacterList({
           </>
         )}
       </div>
-      {open && <NewCharacter spaceId={spaceId} campaign={campaign} isMaster={isMaster} model={model} onClose={() => setOpen(false)} />}
+      {open && <NewCharacter spaceId={spaceId} campaign={campaign} isMaster={isMaster} model={model} players={players} onClose={() => setOpen(false)} />}
     </main>
   );
 }
@@ -86,9 +96,11 @@ function sheetSummary(c: Character) {
   return parts.length ? ` · ${parts.join(", ")}` : "";
 }
 
-function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId: string; campaign: Campaign; isMaster: boolean; model: SheetModel; onClose: () => void }) {
+function NewCharacter({ spaceId, campaign, isMaster, model, players, onClose }: { spaceId: string; campaign: Campaign; isMaster: boolean; model: SheetModel; players: Array<{ id: string; name: string }>; onClose: () => void }) {
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<"pc" | "npc">("pc");
+  // O mestre não tem personagem na própria campanha: cria NPC ou o personagem de um jogador.
+  const [owner, setOwner] = useState<string>("npc");
+  const kind: "pc" | "npc" = isMaster ? (owner === "npc" ? "npc" : "pc") : "pc";
   const [revealed, setRevealed] = useState(false);
   const [token, setToken] = useState(true);
   const [imported, setImported] = useState<{ name: string; sheet: Record<string, unknown> } | null>(null);
@@ -104,7 +116,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId
           if (!finalName) return toast.error("Dê um nome ao personagem.");
           const sheet = imported?.sheet ?? (model.system === "dnd2024" ? emptyDnd(model.config.abilities) : emptyHomebrew(model.config));
           start(async () => {
-            const r = await createCharacterAction(spaceId, campaign.id, { name: finalName, template: model.system, kind, revealed, sheet: sheet as unknown as Record<string, unknown>, token: isMaster && token });
+            const r = await createCharacterAction(spaceId, campaign.id, { name: finalName, template: model.system, kind, revealed, sheet: sheet as unknown as Record<string, unknown>, token: isMaster && token, ownerId: isMaster && owner !== "npc" ? owner : undefined });
             if (r?.error) toast.error(r.error);
           });
         }}
@@ -134,12 +146,17 @@ function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId
         )}
         {isMaster && (
           <>
-            <label className={settings.switchRow}>
-              <input type="checkbox" role="switch" checked={kind === "npc"} onChange={(e) => setKind(e.target.checked ? "npc" : "pc")} />
-              <span className={settings.field}>
-                <span className={settings.label}>É um NPC</span>
-                <span className={settings.help}>Do mestre, sem jogador.</span>
-              </span>
+            <label className={settings.field}>
+              <span className={settings.label}>De quem é</span>
+              <select className={settings.input} value={owner} onChange={(e) => setOwner(e.target.value)}>
+                <option value="npc">NPC (seu, sem jogador)</option>
+                {players.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Personagem de {p.name}
+                  </option>
+                ))}
+              </select>
+              <span className={settings.help}>Como mestre, você não tem personagem nesta campanha. Em outra, onde for jogador, tem.</span>
             </label>
             <label className={settings.switchRow}>
               <input type="checkbox" role="switch" checked={token} onChange={(e) => setToken(e.target.checked)} />

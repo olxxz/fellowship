@@ -59,6 +59,30 @@ export function storeSave(id: string, save: AdventureSave) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+const PLAYED = (id: string) => `fellowship:aventura-jogada:${id}`;
+export type PlayedEnding = "vitoria" | "parcial" | "derrota";
+
+/** Chegou a um final: a história entra em "Jogadas" (fica guardado o melhor final alcançado). */
+export function markPlayed(id: string, fim: PlayedEnding) {
+  const rank = { derrota: 0, parcial: 1, vitoria: 2 };
+  const prev = read<{ fim: PlayedEnding }>(PLAYED(id));
+  if (prev && rank[prev.fim] >= rank[fim]) return;
+  write(PLAYED(id), { fim, em: new Date().toISOString() });
+}
+
+/** "id:final" das histórias já terminadas, separados por vírgula (estável, para useSyncExternalStore). */
+export function playedIds(): string {
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith("fellowship:aventura-jogada:"))
+      .map((k) => `${k.slice("fellowship:aventura-jogada:".length)}:${read<{ fim: string }>(k)?.fim ?? "parcial"}`)
+      .sort()
+      .join(",");
+  } catch {
+    return "";
+  }
+}
+
 /** Ids das aventuras começadas (para a barra de Cenários). */
 export function startedIds(): string {
   try {

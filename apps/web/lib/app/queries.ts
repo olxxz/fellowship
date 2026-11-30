@@ -189,10 +189,16 @@ export const getCampaignView = cache(async (supabase: SupabaseClient, campaignId
     supabase.from("characters").select(CHARACTER_COLUMNS).eq("campaign_id", campaignId).order("created_at"),
   ]);
   if (!campaign.data) notFound();
+  // A ficha só vem para o dono e o mestre; dos outros personagens, o rosto (nome, cor, retrato), sem a ficha.
+  const full = (characters.data ?? []) as Character[];
+  const { data: cards } = await supabase.rpc("campaign_character_cards", { p_campaign: campaignId });
+  const seen = new Set(full.map((c) => c.id));
+  const faces = ((cards ?? []) as Array<Omit<Character, "sheet">>).filter((c) => !seen.has(c.id)).map((c) => ({ ...c, sheet: {}, sheetHidden: true }) as Character);
+  const order = new Map(((cards ?? []) as Array<{ id: string }>).map((c, i) => [c.id, i]));
   return {
     campaign: campaign.data,
     members: (members.data ?? []) as CampaignMember[],
     channels: (channels.data ?? []) as Channel[],
-    characters: (characters.data ?? []) as Character[],
+    characters: [...full, ...faces].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)),
   };
 });

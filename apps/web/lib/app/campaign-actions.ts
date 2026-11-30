@@ -81,14 +81,15 @@ export async function leaveCampaignAction(spaceId: string, campaignId: string): 
 export async function createCharacterAction(
   spaceId: string,
   campaignId: string,
-  input: { name: string; template: SheetTemplate; kind: "pc" | "npc"; revealed: boolean; sheet: Record<string, unknown>; token?: boolean },
+  input: { name: string; template: SheetTemplate; kind: "pc" | "npc"; revealed: boolean; sheet: Record<string, unknown>; token?: boolean; ownerId?: string },
 ): Promise<Result> {
   const { supabase, user } = await requireAccount();
   const { data, error } = await supabase
     .from("characters")
     .insert({
       campaign_id: campaignId,
-      owner_id: input.kind === "pc" ? user.id : null,
+      // O mestre pode criar o personagem de um jogador (ownerId); o jogador, só o próprio.
+      owner_id: input.kind === "pc" ? (input.ownerId ?? user.id) : null,
       kind: input.kind,
       name: input.name.trim(),
       template: input.template,

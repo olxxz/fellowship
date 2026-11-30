@@ -394,7 +394,7 @@ export function MesaRoom(props: {
   const sheet = sheetCharacter ? (
     <>
       <SheetTabs
-        characters={isMaster ? characters : characters.filter((c) => c.owner_id === me.id || c.kind !== "npc" || c.revealed)}
+        characters={characters.filter((c) => !c.sheetHidden)}
         open={sheetTabs}
         active={sheetId}
         onSelect={setSheetId}

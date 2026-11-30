@@ -5,7 +5,7 @@ import { Button, Icon, Popover } from "@fellowship/ui";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/DiceStage";
-import { adventuresVersion, loadSave, storeSave, subscribeAdventures, type AdventureSave } from "@/lib/adventures/progress";
+import { adventuresVersion, loadSave, storeSave, subscribeAdventures, type AdventureSave, markPlayed } from "@/lib/adventures/progress";
 import { asset } from "@/lib/adventures/asset";
 import { carriedItemNames, carryFor } from "@/lib/adventures/chapters";
 import styles from "./Adventure.module.sass";
@@ -62,6 +62,8 @@ export function AdventurePlayer({ adventure: a, embedded, treeHref }: { adventur
 
   function go(next: AdventureSave) {
     storeSave(a.id, next);
+    const end = a.cenas[next.state.cena]?.fim;
+    if (end) markPlayed(a.id, end);
     if (embedded) top.current?.scrollTo({ top: 0 });
     else top.current?.scrollIntoView({ block: "start" });
   }

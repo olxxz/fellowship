@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SLOTS, TWO_HANDS, applyEquip, planEquip, resolveSlot, suggestedSlot } from "./equipment";
-import type { InventoryItem } from "./inventory";
+import { doubleDice, type InventoryItem } from "./inventory";
 
 const item = (id: string, p: Partial<InventoryItem> = {}): InventoryItem => ({ id, nome: id, kind: "item", equipado: false, qtd: 1, efeitos: [], ...p });
 
@@ -33,5 +33,12 @@ describe("encaixes", () => {
       inv = applyEquip(inv, "montante", TWO_HANDS, { swap: plan.conflicts });
       expect(inv.filter((x) => x.equipado).map((x) => x.id)).toEqual(["montante"]);
     }
+  });
+});
+
+describe("crítico", () => {
+  it("dobra os dados e mantém o bônus fixo", () => {
+    expect(doubleDice("3d4 + 2")).toBe("6d4 + 2");
+    expect(doubleDice("d8 + 1d6")).toBe("2d8 + 2d6");
   });
 });
