@@ -2,6 +2,7 @@
 // parte de um deles e muda atributos, perícias e seções. O mestre escolhe um por campanha.
 import type { CampaignSystem } from "@fellowship/db";
 import { ABILITIES, SKILLS } from "./dnd";
+import { DEFAULT_SLOTS, normalizeSlots, type BodySlot } from "./equipment";
 
 export interface DndAbilityDef {
   key: string;
@@ -30,7 +31,6 @@ export const HB_SECTIONS = {
   pericias: "Perícias",
   vantagens: "Vantagens e desvantagens",
   corpo: "Corpo",
-  mochila: "Mochila",
   kd: "K/D",
   artefatos: "Armas e artefatos",
   notas: "Notas",
@@ -41,13 +41,28 @@ export interface DndConfig {
   abilities: DndAbilityDef[];
   skills: DndSkillDef[];
   sections: Record<DndSection, boolean>;
+  /** Encaixes do corpo (onde os itens equipados ficam e quantos cabem). */
+  slots: BodySlot[];
+}
+
+/**
+ * Fórmulas do mestre. Preenchida, vale para todas as fichas da campanha (e o campo fica travado nelas);
+ * vazia, cada ficha escreve a sua (número ou fórmula). Variáveis: {nivel} e os atributos pelo nome ({Força}).
+ */
+export interface HbFormulas {
+  teste: string;
+  hp: string;
+  sp: string;
+  xp: string;
 }
 
 export interface HbConfig {
   groups: Array<{ titulo: string; itens: string[] }>;
+  /** Fórmula dos testes que fichas novas recebem (cada ficha pode mudar, se o mestre não travar em `formulas`). */
   formulaTeste: string;
-  /** Recursos com barra (HP, SP, XP…). */
+  formulas: HbFormulas;
   sections: Record<HbSection, boolean>;
+  slots: BodySlot[];
 }
 
 export type SheetModel =
@@ -59,7 +74,7 @@ const allOn = <K extends string>(keys: Record<K, string>) => Object.fromEntries(
 export const SYSTEM_NAMES: Record<CampaignSystem, string> = { homebrew: "Homebrew do grupo", dnd2024: "D&D 5e (2024)" };
 
 export function defaultDndConfig(): DndConfig {
-  return { abilities: ABILITIES.map((a) => ({ key: a.key, nome: a.nome })), skills: SKILLS.map((s) => ({ ...s })), sections: allOn(DND_SECTIONS) };
+  return { abilities: ABILITIES.map((a) => ({ key: a.key, nome: a.nome })), skills: SKILLS.map((s) => ({ ...s })), sections: allOn(DND_SECTIONS), slots: DEFAULT_SLOTS.map((s) => ({ ...s })) };
 }
 
 export function defaultHbConfig(): HbConfig {
@@ -69,7 +84,10 @@ export function defaultHbConfig(): HbConfig {
       { titulo: "Mentais", itens: ["Percepção", "Carisma", "Furtividade"] },
     ],
     formulaTeste: "1d20 + {total}",
-    sections: allOn(HB_SECTIONS),
+    formulas: { teste: "", hp: "", sp: "", xp: "" },
+    // K/D era só uma anotação de curiosidade: começa desligado (fica nas notas).
+    sections: { ...allOn(HB_SECTIONS), kd: false },
+    slots: DEFAULT_SLOTS.map((s) => ({ ...s })),
   };
 }
 
@@ -94,7 +112,7 @@ export function normalizeConfig(system: CampaignSystem, raw: unknown): DndConfig
     const skills = Array.isArray(r.skills)
       ? (r.skills as DndSkillDef[]).filter((s) => s && typeof s.nome === "string" && s.nome.trim()).map((s) => ({ key: s.key || slug(s.nome), nome: s.nome, attr: keys.has(s.attr) ? s.attr : (uniq[0]?.key ?? "for") }))
       : base.skills;
-    return { abilities: uniq.length ? uniq : base.abilities, skills, sections: { ...base.sections, ...((r.sections as object) ?? {}) } };
+    return { abilities: uniq.length ? uniq : base.abilities, skills, sections: { ...base.sections, ...((r.sections as object) ?? {}) }, slots: r.slots ? normalizeSlots(r.slots) : base.slots };
   }
   const base = defaultHbConfig();
   const groups = Array.isArray(r.groups)
@@ -103,8 +121,15 @@ export function normalizeConfig(system: CampaignSystem, raw: unknown): DndConfig
   return {
     groups,
     formulaTeste: typeof r.formulaTeste === "string" && r.formulaTeste.trim() ? r.formulaTeste : base.formulaTeste,
+    formulas: { ...base.formulas, ...pickStrings(r.formulas) },
     sections: { ...base.sections, ...((r.sections as object) ?? {}) },
+    slots: r.slots ? normalizeSlots(r.slots) : base.slots,
   };
+}
+
+function pickStrings(raw: unknown): Partial<HbFormulas> {
+  if (!raw || typeof raw !== "object") return {};
+  return Object.fromEntries(Object.entries(raw).filter(([k, v]) => ["teste", "hp", "sp", "xp"].includes(k) && typeof v === "string").map(([k, v]) => [k, (v as string).slice(0, 120)]));
 }
 
 /** Modelo da campanha a partir do sistema e (se houver) do modelo próprio escolhido pelo mestre. */

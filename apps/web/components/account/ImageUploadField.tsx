@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, cx, toast } from "@fellowship/ui";
+import { Button, Icon, Menu, cx, toast } from "@fellowship/ui";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { prepareImage, uploadPublic, type CropRect, type ImageShape } from "@/lib/upload";
 import { CropDialog } from "./CropDialog";
@@ -21,6 +21,7 @@ export function ImageUploadField({
   help,
   round,
   preview,
+  compact,
 }: {
   label: string;
   name: string;
@@ -34,6 +35,8 @@ export function ImageUploadField({
   round?: boolean;
   /** Como fica (avatar redondo, banner largo…), recebendo o endereço atual. */
   preview: (url: string) => ReactNode;
+  /** Só a imagem: tocar abre trocar/remover (sem os botões sempre à vista nem o rótulo). */
+  compact?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -61,6 +64,52 @@ export function ImageUploadField({
       setBusy(false);
     }
   }
+
+  const fileInput = <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => pick(e.target.files?.[0])} />;
+  const crop = editing && (
+    <CropDialog
+      src={editing.url}
+      shape={shape}
+      round={round}
+      title={`Ajustar ${label.toLowerCase()}`}
+      onCancel={() => {
+        URL.revokeObjectURL(editing.url);
+        setEditing(null);
+      }}
+      onConfirm={(c) => {
+        const file = editing.file;
+        URL.revokeObjectURL(editing.url);
+        setEditing(null);
+        void upload(file, c);
+      }}
+    />
+  );
+
+  if (compact)
+    return (
+      <>
+        <Menu.Root>
+          <Menu.Trigger render={<button type="button" className={styles.imageCompact} aria-label={`${label}: trocar ou remover`} aria-busy={busy || undefined} />}>
+            {preview(value)}
+            <span className={styles.imageCompactBadge} aria-hidden="true">
+              <Icon name={busy ? "spinner" : "pencil"} motion={busy ? "spin" : undefined} size={14} />
+            </span>
+          </Menu.Trigger>
+          <Menu.Popup>
+            <Menu.Item icon="plus" onClick={() => input.current?.click()}>
+              {value ? "Trocar imagem" : "Enviar imagem"}
+            </Menu.Item>
+            {value && (
+              <Menu.Item icon="trash" tone="danger" onClick={() => onChange("")}>
+                Remover
+              </Menu.Item>
+            )}
+          </Menu.Popup>
+        </Menu.Root>
+        {fileInput}
+        {crop}
+      </>
+    );
 
   return (
     <div className={styles.field}>

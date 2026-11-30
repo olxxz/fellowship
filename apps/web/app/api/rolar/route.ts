@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (!authEnabled || !url) return Response.json({ error: "Rolagens precisam do app com login." }, { status: 503 });
   if (!service) return Response.json({ error: "Falta SUPABASE_SERVICE_ROLE_KEY no servidor para gravar rolagens." }, { status: 503 });
 
-  const body = (await request.json().catch(() => ({}))) as { channelId?: string; formula?: string; label?: string; characterId?: string | null; hidden?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { channelId?: string; formula?: string; label?: string; characterId?: string | null; hidden?: boolean; as?: { name?: string; color?: string } };
   if (!body.channelId || !UUID.test(body.channelId) || typeof body.formula !== "string") return Response.json({ error: "Pedido inválido." }, { status: 400 });
   const label = typeof body.label === "string" ? body.label.trim().slice(0, 80) : "";
 
@@ -55,6 +55,15 @@ export async function POST(request: Request) {
     character = { id: c.id, name: c.name, color: c.color, portrait_url: c.portrait_url };
   }
 
+  // Mestre rolando por algo sem ficha (o lobo na iniciativa): sai com o nome e a cor do token.
+  if (!character && body.as && typeof body.as.name === "string" && body.as.name.trim() && channel.campaign_id) {
+    const { data: role } = await supabase.from("campaign_members").select("role").eq("campaign_id", channel.campaign_id).eq("user_id", user.id).maybeSingle<{ role: string }>();
+    if (role?.role === "mestre") {
+      const color = typeof body.as.color === "string" && /^#[0-9a-f]{6}$/i.test(body.as.color) ? body.as.color : "#9b9ba5";
+      character = { id: "", name: body.as.name.trim().slice(0, 40), color, portrait_url: null };
+    }
+  }
+
   // Dado principal da campanha (o crítico segue ele); fora de campanha, d20.
   let critSides = 20;
   if (channel.campaign_id) {
@@ -81,7 +90,7 @@ export async function POST(request: Request) {
       content: JSON.stringify(payload),
       visibility: body.hidden ? "mestre" : "todos",
       // Quem rolou é o personagem (aparece com o nome e o retrato dele no chat da Mesa).
-      ...(character ? { character_id: character.id } : {}),
+      ...(character?.id ? { character_id: character.id } : {}),
     })
     .select(COLUMNS)
     .single();

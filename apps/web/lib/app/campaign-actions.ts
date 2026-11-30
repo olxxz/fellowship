@@ -81,7 +81,7 @@ export async function leaveCampaignAction(spaceId: string, campaignId: string): 
 export async function createCharacterAction(
   spaceId: string,
   campaignId: string,
-  input: { name: string; template: SheetTemplate; kind: "pc" | "npc"; revealed: boolean; sheet: Record<string, unknown> },
+  input: { name: string; template: SheetTemplate; kind: "pc" | "npc"; revealed: boolean; sheet: Record<string, unknown>; token?: boolean },
 ): Promise<Result> {
   const { supabase, user } = await requireAccount();
   const { data, error } = await supabase
@@ -98,6 +98,17 @@ export async function createCharacterAction(
     .select("id")
     .single<{ id: string }>();
   if (error || !data) return { error: error?.code === "42501" ? "Você não pode criar personagens nesta campanha." : "Não foi possível criar o personagem." };
+  // Mestre: já põe o token na cena mostrada no mapa, perto das outras fichas (só o mestre pode).
+  if (input.token) {
+    const { data: camp } = await supabase.from("campaigns").select("map_scene_id").eq("id", campaignId).maybeSingle<{ map_scene_id: string | null }>();
+    if (camp?.map_scene_id) {
+      const { data: near } = await supabase.from("map_tokens").select("x, y").eq("scene_id", camp.map_scene_id).neq("kind", "mapa").limit(20);
+      const pts = (near ?? []) as Array<{ x: number; y: number }>;
+      const x = pts.length ? Math.round(pts.reduce((n, p) => n + p.x, 0) / pts.length) + 1.5 : 10.5;
+      const y = pts.length ? Math.round(pts.reduce((n, p) => n + p.y, 0) / pts.length) + 0.5 : 6.5;
+      await supabase.rpc("add_character_token", { p_scene: camp.map_scene_id, p_character: data.id, p_x: x, p_y: y });
+    }
+  }
   revalidatePath(campaignAppHref(spaceId, campaignId), "layout");
   redirect(characterHref(spaceId, campaignId, data.id));
 }

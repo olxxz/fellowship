@@ -1,3 +1,4 @@
+import type { NoteBlock } from "./notes";
 import type { VoiceNote } from "@/components/sheet/VoiceNotes";
 import type { InventoryItem } from "./inventory";
 // Ficha de D&D 5e (regras de 2024): atributos, perícias, salvaguardas, combate, ataques, magias e equipamento.
@@ -52,6 +53,8 @@ export interface DndSheet {
   inventario?: InventoryItem[];
   /** Notas de voz: o sotaque, o jeito de falar, frases do personagem. */
   vozes?: VoiceNote[];
+  /** Notas: texto, imagens e gravações (substitui `vozes` das fichas antigas). */
+  anotacoes?: NoteBlock[];
   classe: string;
   subclasse: string;
   especie: string;

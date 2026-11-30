@@ -21,6 +21,7 @@ export const kindInfo = (k: CompendiumKind) => KINDS.find((x) => x.id === k)!;
 export const KIND_FIELDS: Partial<Record<CompendiumKind, Array<{ key: string; label: string; placeholder?: string; type?: "text" | "number" | "formula" }>>> = {
   arma: [
     { key: "dano", label: "Dano", placeholder: "1d8+2", type: "formula" },
+    { key: "encaixe", label: "Encaixe no corpo", placeholder: "Mão principal, Duas mãos" },
     { key: "tipoDano", label: "Tipo de dano", placeholder: "cortante, fogo…" },
     { key: "alcance", label: "Alcance", placeholder: "corpo a corpo, 18 m" },
     { key: "peso", label: "Peso", placeholder: "1,5 kg" },
@@ -28,10 +29,13 @@ export const KIND_FIELDS: Partial<Record<CompendiumKind, Array<{ key: string; la
   ],
   armadura: [
     { key: "defesa", label: "Defesa", placeholder: "+2", type: "number" },
+    { key: "encaixe", label: "Encaixe no corpo", placeholder: "Armadura, Cabeça, Pés" },
     { key: "peso", label: "Peso" },
     { key: "raridade", label: "Raridade" },
   ],
   item: [
+    { key: "encaixe", label: "Encaixe no corpo", placeholder: "Orelhas, Dedos, Cinto (vazio: não se equipa)" },
+    { key: "ocupa", label: "Ocupa", placeholder: "1 (um par de brincos: 2)", type: "number" },
     { key: "peso", label: "Peso" },
     { key: "raridade", label: "Raridade" },
     { key: "valor", label: "Valor", placeholder: "50 po" },

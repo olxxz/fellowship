@@ -1,7 +1,6 @@
 "use client";
 
-import { VoiceNotes } from "./VoiceNotes";
-import { Button, ColorPicker, Icon, toast } from "@fellowship/ui";
+import { Button, ColorPicker, IconButton, Menu, Modal, toast } from "@fellowship/ui";
 import type { Character } from "@fellowship/db";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ImageUploadField } from "@/components/account/ImageUploadField";
@@ -13,8 +12,11 @@ import { getBrowserClient } from "@/lib/supabase/client";
 import { sheetModel, type SheetModel } from "@/lib/sheets/template";
 import { DndSheetView } from "./DndSheetView";
 import { HomebrewSheetView } from "./HomebrewSheetView";
+import { notesOf } from "@/lib/sheets/notes";
+import type { InventoryItem } from "@/lib/sheets/inventory";
 import styles from "./CharacterSheet.module.sass";
-import { Inventory } from "./Inventory";
+import { BodySection, Inventory, WeaponList, useEquip } from "./Inventory";
+import { NotesSection } from "./NotesSection";
 
 type Save = "salvo" | "salvando" | "erro";
 
@@ -56,6 +58,11 @@ export function CharacterSheet({
   const [deleting, startDelete] = useTransition();
   const first = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [colorOpen, setColorOpen] = useState(false);
+  const items = sheet.inventario ?? [];
+  const setItems = (inventario: InventoryItem[]) => setSheet({ ...sheet, inventario } as typeof sheet);
+  const slots = model.config.slots;
+  const equip = useEquip(items, setItems, slots, isMaster);
 
   // Salvamento automático, 700 ms depois da última mudança.
   useEffect(() => {
@@ -109,19 +116,34 @@ export function CharacterSheet({
 
   const canRoll = canEdit && !!mesaChannelId;
 
+  const folder = `${spaceId}/personagens/${meId}`;
+  const inventory = (
+    <Inventory
+      items={items}
+      onChange={setItems}
+      readOnly={!canEdit}
+      spaceId={spaceId}
+      roll={canRoll ? roll : undefined}
+      slots={slots}
+      equip={equip.request}
+      money={model.system === "homebrew" ? { value: (sheet as HomebrewSheet).dinheiro, onChange: (dinheiro) => setSheet({ ...(sheet as HomebrewSheet), dinheiro }) } : undefined}
+    />
+  );
+
   return (
     <div className={styles.wrap} style={{ ["--player-color" as string]: color }}>
       <header className={styles.head}>
         <div className={styles.portrait}>
           {canEdit ? (
             <ImageUploadField
+              compact
               label="Retrato"
               name="portrait_url"
               value={portrait}
               onChange={setPortrait}
               shape="square"
               bucket="cenarios"
-              folder={`${spaceId}/personagens/${meId}`}
+              folder={folder}
               preview={(url) => (
                 <span className={styles.portraitImg} style={url ? { backgroundImage: `url("${url}")` } : undefined}>
                   {!url && (name.charAt(0).toUpperCase() || "?")}
@@ -137,75 +159,82 @@ export function CharacterSheet({
         <div className={styles.identity}>
           <input className={styles.name} value={name} readOnly={!canEdit} maxLength={80} aria-label="Nome do personagem" onChange={(e) => setName(e.target.value)} />
           <p className={styles.meta}>
-            {character.kind === "npc" ? "NPC do mestre" : ownerName ? `Jogado por ${ownerName}` : "Personagem"} · {model.name}
-            {canEdit && <span className={styles.save}> · {save === "salvo" ? "Salvo" : save === "erro" ? "Erro ao salvar" : "Salvando…"}</span>}
+            {character.kind === "npc" ? (isMaster && !revealed ? "NPC · escondido dos jogadores" : "NPC") : ownerName && !canEdit ? `Jogado por ${ownerName}` : null}
+            {canEdit && save !== "salvo" && <span className={styles.save}>{save === "erro" ? "Erro ao salvar" : "Salvando…"}</span>}
           </p>
-          {canEdit && (
-            <div className={styles.actions}>
-              {model.system === "homebrew" && (
-                <>
-                  <Button icon="sheet" variant="ghost" onClick={() => fileRef.current?.click()}>
-                    Importar .md
-                  </Button>
-                  <input ref={fileRef} type="file" accept=".md,text/markdown,text/plain" hidden onChange={(e) => void importMd(e.target.files?.[0])} />
-                </>
-              )}
+        </div>
+        {canEdit && (
+          <Menu.Root>
+            <Menu.Trigger render={<IconButton icon="more" variant="ghost" label="Mais opções da ficha" />} />
+            <Menu.Popup align="end">
               {isMaster && character.kind === "npc" && (
-                <label className={styles.reveal}>
-                  <input type="checkbox" checked={revealed} onChange={(e) => setRevealed(e.target.checked)} />
-                  <Icon name="eye" size={16} /> Visível para os jogadores
-                </label>
+                <Menu.Item icon={revealed ? "eyeOff" : "eye"} onClick={() => setRevealed(!revealed)}>
+                  {revealed ? "Esconder dos jogadores" : "Mostrar aos jogadores"}
+                </Menu.Item>
+              )}
+              <Menu.Item icon="sparkle" onClick={() => setColorOpen(true)}>
+                Cor do personagem
+              </Menu.Item>
+              {model.system === "homebrew" && (
+                <Menu.Item icon="sheet" onClick={() => fileRef.current?.click()}>
+                  Importar de um .md
+                </Menu.Item>
               )}
               {!compact && (
-                <Button
-                  variant="ghost"
-                  icon="trash"
-                  loading={deleting}
-                  onClick={() => {
-                    if (!confirm(`Apagar ${name}? A ficha some de vez.`)) return;
-                    startDelete(async () => {
-                      const r = await deleteCharacterAction(spaceId, campaignId, character.id);
-                      if (r?.error) toast.error(r.error);
-                    });
-                  }}
-                >
-                  Apagar
-                </Button>
+                <>
+                  <Menu.Separator />
+                  <Menu.Item
+                    icon="trash"
+                    tone="danger"
+                    onClick={() => {
+                      if (!confirm(`Apagar ${name}? A ficha some de vez.`)) return;
+                      startDelete(async () => {
+                        const r = await deleteCharacterAction(spaceId, campaignId, character.id);
+                        if (r?.error) toast.error(r.error);
+                      });
+                    }}
+                  >
+                    {deleting ? "Apagando…" : "Apagar a ficha"}
+                  </Menu.Item>
+                </>
               )}
-            </div>
-          )}
-        </div>
+            </Menu.Popup>
+          </Menu.Root>
+        )}
+        <input ref={fileRef} type="file" accept=".md,text/markdown,text/plain" hidden onChange={(e) => void importMd(e.target.files?.[0])} />
       </header>
-      {canEdit && !compact && (
-        <details className={styles.colorBox}>
-          <summary>Cor do personagem</summary>
-          <ColorPicker label="Cor" value={color} onChange={setColor} help="Pinta o nome, o retrato e as rolagens dele." />
-        </details>
+      {colorOpen && (
+        <Modal open onOpenChange={(o) => !o && setColorOpen(false)} title="Cor do personagem" description="Pinta o nome, o retrato e as rolagens dele.">
+          <ColorPicker label="Cor" value={color} onChange={setColor} />
+          <div className={styles.modalActions}>
+            <Button variant="primary" onClick={() => setColorOpen(false)}>
+              Pronto
+            </Button>
+          </div>
+        </Modal>
       )}
       {model.system === "dnd2024" ? (
         <>
           <DndSheetView sheet={sheet as DndSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
-          <Inventory
-            items={(sheet as DndSheet).inventario ?? []}
-            onChange={(inventario) => setSheet({ ...(sheet as DndSheet), inventario })}
-            readOnly={!canEdit}
-            spaceId={spaceId}
-            roll={canRoll ? roll : undefined}
-          />
+          {model.config.sections.equipamento && <BodySection title="Equipado" items={items} slots={slots} readOnly={!canEdit} equip={equip.request} />}
+          {inventory}
         </>
       ) : (
         <>
-          <HomebrewSheetView sheet={sheet as HomebrewSheet} set={setSheet} readOnly={!canEdit} roll={canRoll ? (f, l) => void roll(f, l) : undefined} config={model.config} />
-          <Inventory
-            items={(sheet as HomebrewSheet).inventario ?? []}
-            onChange={(inventario) => setSheet({ ...(sheet as HomebrewSheet), inventario })}
+          <HomebrewSheetView
+            sheet={sheet as HomebrewSheet}
+            set={setSheet}
             readOnly={!canEdit}
-            spaceId={spaceId}
-            roll={canRoll ? roll : undefined}
+            roll={canRoll ? (f, l) => void roll(f, l) : undefined}
+            config={model.config}
+            body={<BodySection items={items} slots={slots} readOnly={!canEdit} equip={equip.request} legacy={(sheet as HomebrewSheet).corpo} />}
+            weapons={<WeaponList items={items} slots={slots} onChange={setItems} readOnly={!canEdit} roll={canRoll ? roll : undefined} equip={equip.request} />}
           />
+          {inventory}
         </>
       )}
-      <VoiceNotes notes={sheet.vozes ?? []} onChange={(vozes) => setSheet({ ...sheet, vozes } as typeof sheet)} readOnly={!canEdit} folder={`${spaceId}/personagens/${meId}`} />
+      <NotesSection notes={notesOf(sheet, model.system === "homebrew")} onChange={(anotacoes) => setSheet({ ...sheet, anotacoes } as typeof sheet)} readOnly={!canEdit} folder={folder} />
+      {equip.dialog}
     </div>
   );
 }

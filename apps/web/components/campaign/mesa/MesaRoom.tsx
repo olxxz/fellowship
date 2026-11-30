@@ -10,6 +10,7 @@ import { ImageUploadField } from "@/components/account/ImageUploadField";
 import { ChatRoom } from "@/components/chat/room/ChatRoom";
 import { DiceTray } from "@/components/mesa/DiceTray";
 import { ContentHeader } from "@/components/shell/ContentHeader";
+import { SheetTabs } from "@/components/sheet/SheetTabs";
 import { CharacterSheet } from "@/components/sheet/CharacterSheet";
 import type { SheetModel } from "@/lib/sheets/template";
 import { callSessionAction, cancelCallAction, endSessionAction, reopenSessionAction, setNextSessionAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
@@ -189,6 +190,12 @@ export function MesaRoom(props: {
   const myCharacters = characters.filter((c) => c.kind === "pc" && c.owner_id === me.id);
   const [sheetId, setSheetId] = useState<string | null>(() => (isMaster ? (characters[0]?.id ?? null) : (myCharacters[0]?.id ?? null)));
   const sheetCharacter = characters.find((c) => c.id === sheetId) ?? null;
+  // Fichas abertas em abas (como num navegador): abrir uma ficha põe a aba; o × tira.
+  const [sheetTabs, setSheetTabs] = useState<string[]>(() => (sheetId ? [sheetId] : []));
+  const showSheet = (id: string) => {
+    setSheetId(id);
+    setSheetTabs((t) => (t.includes(id) ? t : [...t, id]));
+  };
   const myCharacter = myCharacters[0] ?? null;
 
   // Lugares na Mesa: o Narrador (mestre) e cada jogador com o primeiro personagem dele.
@@ -286,12 +293,12 @@ export function MesaRoom(props: {
   });
 
   /** Rola na mesa e devolve o total (para iniciativa). */
-  async function rollTotal(formula: string, label: string, characterId: string | null, hidden: boolean): Promise<number | null> {
+  async function rollTotal(formula: string, label: string, characterId: string | null, hidden: boolean, as?: { name: string; color: string }): Promise<number | null> {
     if (!ingame) return null;
     const res = await fetch("/api/rolar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ channelId: ingame.channel.id, formula, label, hidden, characterId }),
+      body: JSON.stringify({ channelId: ingame.channel.id, formula, label, hidden, characterId, ...(as && !characterId ? { as } : {}) }),
     });
     const data = (await res.json().catch(() => ({}))) as { message?: { content: string }; error?: string };
     if (!res.ok || !data.message) {
@@ -351,7 +358,7 @@ export function MesaRoom(props: {
   useHotkey("escape", () => immersive && setImmersive(false), immersive);
 
   function openSheetFor(characterId: string) {
-    setSheetId(characterId);
+    showSheet(characterId);
     openSheet();
   }
 
@@ -386,15 +393,18 @@ export function MesaRoom(props: {
 
   const sheet = sheetCharacter ? (
     <>
-      {isMaster && characters.length > 1 && (
-        <div className={styles.sheetChoice} role="group" aria-label="Escolher ficha">
-          {characters.map((c) => (
-            <Button key={c.id} variant={c.id === sheetId ? "primary" : "secondary"} onClick={() => setSheetId(c.id)}>
-              {c.name}
-            </Button>
-          ))}
-        </div>
-      )}
+      <SheetTabs
+        characters={isMaster ? characters : characters.filter((c) => c.owner_id === me.id || c.kind !== "npc" || c.revealed)}
+        open={sheetTabs}
+        active={sheetId}
+        onSelect={setSheetId}
+        onOpen={showSheet}
+        onClose={(id) => {
+          const rest = sheetTabs.filter((x) => x !== id);
+          setSheetTabs(rest);
+          if (id === sheetId) setSheetId(rest[Math.max(0, sheetTabs.indexOf(id) - 1)] ?? null);
+        }}
+      />
       {characterSheet(sheetCharacter)}
     </>
   ) : (
@@ -776,14 +786,14 @@ export function MesaRoom(props: {
                 <div className={styles.hudSeats}>{seatCards}</div>
               </div>
               {isMaster && editTiles && (
-                <div className={styles.preparing} role="status" style={{ bottom: "auto", top: "var(--space-3)" }}>
+                <div className={cx(styles.preparing, styles.preparingEdit)} role="status">
                   <span>Ajustando as imagens: toque numa imagem para selecionar; arraste para mover, as alças dos cantos mudam o tamanho.</span>
                   <Button variant="primary" onClick={() => setEditTiles(false)}>
                     Concluir
                   </Button>
                 </div>
               )}
-              {preparing && (
+              {preparing && !editTiles && (
                 <div className={styles.preparing} role="status">
                   <span>
                     Preparando <strong>{scene.name}</strong>: os jogadores não veem.
@@ -871,6 +881,7 @@ export function MesaRoom(props: {
                   `Iniciativa: ${c.label}`,
                   c.character_id && (isMaster || myCharacters.some((m) => m.id === c.character_id)) ? c.character_id : null,
                   isMaster && c.hidden,
+                  isMaster && !c.character_id ? { name: c.label, color: c.color } : undefined,
                 )
               }
               onChange={() => void combat.reload()}

@@ -1117,3 +1117,9 @@
   color: var(--text-muted)
   &:focus-visible
     @include focus-ring
+
+// Ajustando as imagens do mapa: embaixo (no alto fica a iniciativa); no celular, acima da iniciativa.
+.preparingEdit
+  max-width: min(560px, calc(100% - 2 * var(--space-3)))
+  @include mobile
+    bottom: calc(var(--space-2) + 136px)

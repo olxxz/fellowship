@@ -1,0 +1,99 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.empty
+  margin: 0
+  @include text-body-sm
+  color: var(--text-muted)
+
+.list
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.note
+  position: relative
+  display: flex
+  flex-direction: column
+  gap: 4px
+  padding: var(--space-3)
+  padding-right: 44px
+  border: 1px solid var(--border)
+  border-radius: var(--radius-lg)
+  background: var(--bg-content)
+
+.more
+  position: absolute
+  top: 6px
+  right: 6px
+
+.up svg
+  transform: rotate(180deg)
+
+// Título e texto sem moldura até passar o mouse ou focar: lê como nota, não como formulário.
+.title, .caption, .text
+  width: 100%
+  border: 1px solid transparent
+  border-radius: var(--radius-md)
+  background: transparent
+  color: var(--text)
+  font: inherit
+  &:not([readonly]):hover, &:focus
+    border-color: var(--border)
+    background: var(--bg-input)
+    outline: none
+  &::placeholder
+    color: var(--text-faint)
+
+.title
+  min-height: 32px
+  padding: 0 8px
+  font-weight: 600
+
+.text
+  padding: 6px 8px
+  resize: vertical
+  @include text-body
+  line-height: 1.5
+
+.figure
+  display: flex
+  flex-direction: column
+  gap: 4px
+  margin: 0
+
+.image
+  display: block
+  max-width: 100%
+  max-height: 360px
+  border-radius: var(--radius-md)
+  object-fit: contain
+
+.caption
+  min-height: 30px
+  padding: 0 8px
+  @include text-body-sm
+  color: var(--text-muted)
+
+.voice
+  display: flex
+  flex-direction: column
+  gap: 6px
+
+.voiceHead
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+
+.duration
+  flex: none
+  @include text-caption
+  color: var(--text-muted)
+  font-variant-numeric: tabular-nums
+
+.audio
+  width: 100%
+  height: 36px

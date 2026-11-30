@@ -15,6 +15,14 @@ export interface InventoryItem {
   dano?: string;
   tipoDano?: string;
   efeitos: Effect[];
+  /** Onde encaixa no corpo (do compêndio): "Orelhas", "Mão principal", "Duas mãos"… */
+  encaixe?: string;
+  /** Quanto do encaixe ocupa (par de brincos = 2). */
+  ocupa?: number;
+  /** Encaixe em que está equipado (id do modelo). */
+  slot?: string;
+  /** Equipado passando do limite, com a permissão do mestre. */
+  excecao?: boolean;
 }
 
 const norm = (s: string) =>

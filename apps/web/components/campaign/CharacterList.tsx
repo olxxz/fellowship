@@ -90,6 +90,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"pc" | "npc">("pc");
   const [revealed, setRevealed] = useState(false);
+  const [token, setToken] = useState(true);
   const [imported, setImported] = useState<{ name: string; sheet: Record<string, unknown> } | null>(null);
   const [pending, start] = useTransition();
 
@@ -103,7 +104,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId
           if (!finalName) return toast.error("Dê um nome ao personagem.");
           const sheet = imported?.sheet ?? (model.system === "dnd2024" ? emptyDnd(model.config.abilities) : emptyHomebrew(model.config));
           start(async () => {
-            const r = await createCharacterAction(spaceId, campaign.id, { name: finalName, template: model.system, kind, revealed, sheet: sheet as unknown as Record<string, unknown> });
+            const r = await createCharacterAction(spaceId, campaign.id, { name: finalName, template: model.system, kind, revealed, sheet: sheet as unknown as Record<string, unknown>, token: isMaster && token });
             if (r?.error) toast.error(r.error);
           });
         }}
@@ -138,6 +139,13 @@ function NewCharacter({ spaceId, campaign, isMaster, model, onClose }: { spaceId
               <span className={settings.field}>
                 <span className={settings.label}>É um NPC</span>
                 <span className={settings.help}>Do mestre, sem jogador.</span>
+              </span>
+            </label>
+            <label className={settings.switchRow}>
+              <input type="checkbox" role="switch" checked={token} onChange={(e) => setToken(e.target.checked)} />
+              <span className={settings.field}>
+                <span className={settings.label}>Pôr o token no mapa</span>
+                <span className={settings.help}>Na cena que está sendo mostrada, perto das outras fichas.</span>
               </span>
             </label>
             {kind === "npc" && (

@@ -1,0 +1,93 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+// Abas como as de um navegador: a ativa "encosta" na ficha (mesmo fundo, sem borda embaixo).
+.bar
+  display: flex
+  align-items: flex-end
+  gap: 2px
+  margin: 0 0 var(--space-4)
+  padding: 0 var(--space-1)
+  border-bottom: 1px solid var(--border)
+  overflow-x: auto
+  scrollbar-width: none
+
+.tab
+  position: relative
+  flex: 0 1 200px
+  min-width: 96px
+  display: flex
+  align-items: center
+  margin-bottom: -1px
+  border: 1px solid transparent
+  border-bottom: none
+  border-radius: var(--radius-md) var(--radius-md) 0 0
+  color: var(--text-muted)
+  &:hover
+    background: var(--bg-raised)
+  &[data-active]
+    border-color: var(--border)
+    background: var(--bg-content)
+    color: var(--text)
+    &::before
+      content: ""
+      position: absolute
+      top: -1px
+      left: 8px
+      right: 8px
+      height: 2px
+      border-radius: 2px
+      background: var(--tab)
+
+.tabMain
+  @include reset-interactive
+  flex: 1
+  min-width: 0
+  display: flex
+  align-items: center
+  gap: 8px
+  min-height: 40px
+  padding: 0 4px 0 10px
+  &:focus-visible
+    @include focus-ring
+
+.face
+  flex: none
+  display: grid
+  place-items: center
+  width: 22px
+  height: 22px
+  border-radius: 6px
+  background: color-mix(in srgb, var(--tab) 30%, var(--bg-raised))
+  background-size: cover
+  background-position: center
+  font-size: 11px
+  font-weight: 700
+  color: var(--tab)
+
+.name
+  min-width: 0
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+  @include text-label
+
+.close
+  @include reset-interactive
+  flex: none
+  display: grid
+  place-items: center
+  width: 22px
+  height: 22px
+  margin-right: 6px
+  border-radius: 50%
+  color: var(--text-muted)
+  &:hover
+    background: var(--bg-hover, var(--bg-raised))
+    color: var(--text)
+  &:focus-visible
+    @include focus-ring
+
+.add
+  flex: none
+  margin: 0 0 4px 4px

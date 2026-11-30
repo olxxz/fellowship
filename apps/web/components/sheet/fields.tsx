@@ -78,6 +78,71 @@ export function Resource({ label, atual, max, color, onChange, readOnly }: { lab
   );
 }
 
+/**
+ * Recurso cujo máximo pode ser fórmula ("{nivel} * 100"): ao editar, mostra a fórmula; fora dele, o total.
+ * `locked`: fórmula do mestre (vale para todas as fichas; o máximo não se edita). `bonus`: dos itens e efeitos.
+ */
+export function FormulaResource({
+  label,
+  atual,
+  base,
+  formula,
+  locked,
+  bonus = 0,
+  bonusInfo,
+  color,
+  readOnly,
+  onChange,
+}: {
+  label: string;
+  atual: number;
+  /** Máximo sem os bônus (o número escrito ou o resultado da fórmula). */
+  base: number;
+  formula?: string;
+  locked?: string;
+  bonus?: number;
+  bonusInfo?: string;
+  color: string;
+  readOnly?: boolean;
+  onChange: (atual: number, maxText: string) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const max = base + bonus;
+  const pct = max > 0 ? Math.max(0, Math.min(100, (atual / max) * 100)) : 0;
+  const lockedMax = !!locked || readOnly;
+  const tip = [locked ? `Fórmula do mestre: ${locked}` : formula ? `Fórmula: ${formula}` : "", bonus ? `${bonus > 0 ? "+" : ""}${bonus} de ${bonusInfo ?? "itens"}` : ""].filter(Boolean).join(" · ");
+  return (
+    <div className={styles.resource} style={{ ["--res" as string]: color }}>
+      <div className={styles.resourceHead}>
+        <span className={styles.label}>{label}</span>
+        <span className={styles.resourceValues}>
+          {!readOnly && <IconButton icon="minus" label={`Diminuir ${label}`} variant="ghost" onClick={() => onChange(atual - 1, formula ?? String(base))} />}
+          <input className={styles.resourceInput} type="number" value={atual} readOnly={readOnly} aria-label={`${label} atual`} onChange={(e) => onChange(Number(e.target.value), formula ?? String(base))} />
+          <span>/</span>
+          <input
+            className={`${styles.resourceInput} ${formula || locked ? styles.resourceFormula : ""}`}
+            value={editing ?? String(max)}
+            readOnly={lockedMax}
+            title={tip || (readOnly ? undefined : "Número ou fórmula, como {nivel} * 100")}
+            aria-label={`${label} máximo`}
+            onFocus={() => !lockedMax && setEditing(formula ?? String(base))}
+            onChange={(e) => setEditing(e.target.value)}
+            onBlur={() => {
+              if (editing !== null && editing.trim()) onChange(atual, editing.trim());
+              setEditing(null);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          />
+          {!readOnly && <IconButton icon="plus" label={`Aumentar ${label}`} variant="ghost" onClick={() => onChange(atual + 1, formula ?? String(base))} />}
+        </span>
+      </div>
+      <div className={styles.bar} aria-hidden="true">
+        <span style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** Lista de textos (vantagens, mochila, kills…): adicionar, editar, tirar. */
 export function StringList({ items, onChange, readOnly, placeholder }: { items: string[]; onChange: (v: string[]) => void; readOnly?: boolean; placeholder: string }) {
   const [draft, setDraft] = useState("");

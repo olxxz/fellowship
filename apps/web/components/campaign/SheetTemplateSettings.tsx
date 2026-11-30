@@ -16,6 +16,7 @@ import {
   type HbConfig,
   type SheetModel,
 } from "@/lib/sheets/template";
+import type { BodySlot } from "@/lib/sheets/equipment";
 import styles from "./Campaign.module.sass";
 
 /**
@@ -192,6 +193,7 @@ function DndEditor({ config, set }: { config: DndConfig; set: (c: DndConfig) => 
         </button>
       </fieldset>
 
+      <SlotsEditor slots={config.slots} set={(slots) => set({ ...config, slots })} />
       <Sections labels={DND_SECTIONS} value={config.sections} set={(sections) => set({ ...config, sections })} />
     </>
   );
@@ -200,11 +202,25 @@ function DndEditor({ config, set }: { config: DndConfig; set: (c: DndConfig) => 
 function HbEditor({ config, set }: { config: HbConfig; set: (c: HbConfig) => void }) {
   return (
     <>
-      <label className={settings.field}>
-        <span className={settings.label}>Fórmula dos testes</span>
-        <input className={settings.input} value={config.formulaTeste} maxLength={60} onChange={(e) => set({ ...config, formulaTeste: e.target.value })} />
-        <span className={settings.help}>{"{total}"} = valor + bônus · {"{nivel}"} = nível do atributo.</span>
-      </label>
+      <fieldset className={styles.templateBlock}>
+        <legend className={settings.label}>Fórmulas da campanha</legend>
+        <p className={settings.help}>
+          Preenchidas, valem para todas as fichas (o campo fica travado nelas). Vazias, cada jogador escreve a sua. Use {"{nivel}"} e os atributos pelo nome, como {"{Resistência}"}; nos testes, {"{total}"} é o total do atributo.
+        </p>
+        {(
+          [
+            ["teste", "Testes de atributo", "1d20 + {total}"],
+            ["hp", "HP máximo", "50 + {Resistência} * 10"],
+            ["sp", "SP máximo", "20 + {Inteligência} * 5"],
+            ["xp", "XP para o próximo nível", "{nivel} * 100"],
+          ] as const
+        ).map(([key, label, placeholder]) => (
+          <label key={key} className={settings.field}>
+            <span className={settings.label}>{label}</span>
+            <input className={settings.input} value={config.formulas[key]} placeholder={`Livre (ex.: ${placeholder})`} maxLength={120} onChange={(e) => set({ ...config, formulas: { ...config.formulas, [key]: e.target.value } })} />
+          </label>
+        ))}
+      </fieldset>
       {config.groups.map((g, gi) => (
         <fieldset key={gi} className={styles.templateBlock}>
           <legend className={styles.templateRow}>
@@ -243,7 +259,38 @@ function HbEditor({ config, set }: { config: HbConfig; set: (c: HbConfig) => voi
         + grupo de atributos
       </button>
       <p className={settings.help}>Os grupos valem para personagens novos; nas fichas existentes, cada um ajusta os próprios atributos.</p>
+      <SlotsEditor slots={config.slots} set={(slots) => set({ ...config, slots })} />
       <Sections labels={HB_SECTIONS} value={config.sections} set={(sections) => set({ ...config, sections })} />
     </>
+  );
+}
+
+/** Encaixes do corpo: nome e quantos itens cabem (orelhas 2, dedos 4…). Arma de duas mãos ocupa as duas mãos. */
+function SlotsEditor({ slots, set }: { slots: BodySlot[]; set: (s: BodySlot[]) => void }) {
+  return (
+    <fieldset className={styles.templateBlock}>
+      <legend className={settings.label}>Encaixes do corpo</legend>
+      <p className={settings.help}>Onde os itens equipados ficam e quantos cabem em cada um. Passar do limite pede para trocar; só você (mestre) pode abrir exceção.</p>
+      {slots.map((slot, i) => (
+        <div key={slot.id} className={styles.templateRow}>
+          <input className={settings.input} value={slot.nome} maxLength={30} aria-label="Encaixe" onChange={(e) => set(slots.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)))} />
+          <input
+            className={settings.input}
+            type="number"
+            min={1}
+            max={20}
+            value={slot.capacidade}
+            aria-label={`Quantos cabem em ${slot.nome}`}
+            title="Quantos cabem"
+            style={{ width: 72, flex: "none" }}
+            onChange={(e) => set(slots.map((x, j) => (j === i ? { ...x, capacidade: Math.max(1, Math.min(20, Number(e.target.value) || 1)) } : x)))}
+          />
+          <IconButton icon="close" variant="ghost" label={`Tirar ${slot.nome}`} onClick={() => set(slots.filter((_, j) => j !== i))} />
+        </div>
+      ))}
+      <button type="button" className={styles.templateAdd} onClick={() => set([...slots, { id: `e${Date.now().toString(36)}`, nome: "Novo encaixe", capacidade: 1 }])}>
+        + encaixe
+      </button>
+    </fieldset>
   );
 }

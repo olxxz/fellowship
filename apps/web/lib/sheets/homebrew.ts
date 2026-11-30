@@ -1,5 +1,13 @@
 import type { VoiceNote } from "@/components/sheet/VoiceNotes";
 import type { InventoryItem } from "./inventory";
+import type { NoteBlock } from "./notes";
+
+/** Recurso com barra. `maxFormula`: o máximo escrito como fórmula ("{nivel} * 100"); a ficha mostra o total. */
+export interface HbResource {
+  atual: number;
+  max: number;
+  maxFormula?: string;
+}
 // Ficha do homebrew do grupo (a partir da ficha do Bjørn). Tudo é texto/número editável: as regras
 // de cálculo do sistema ficam com o grupo; a ficha só guarda e ajuda a rolar.
 
@@ -43,12 +51,14 @@ export interface HomebrewSheet {
   inventario?: InventoryItem[];
   /** Notas de voz: o sotaque, o jeito de falar, frases do personagem. */
   vozes?: VoiceNote[];
+  /** Notas: texto, imagens e gravações (substitui `notas` e `vozes` das fichas antigas). */
+  anotacoes?: NoteBlock[];
   classe: string;
   tendencia: string;
   nivel: number;
-  xp: { atual: number; max: number };
-  hp: { atual: number; max: number };
-  sp: { atual: number; max: number };
+  xp: HbResource;
+  hp: HbResource;
+  sp: HbResource;
   /** Fórmula dos testes de atributo. {total} = valor + bônus, {nivel} = nível do atributo. */
   formulaTeste: string;
   atributos: { titulo: string; itens: HbAttribute[] }[];
@@ -101,7 +111,13 @@ export function emptyHomebrew(model?: { groups: Array<{ titulo: string; itens: s
 export function normalizeHomebrew(raw: unknown): HomebrewSheet {
   const base = emptyHomebrew();
   const s = (raw && typeof raw === "object" ? raw : {}) as Partial<HomebrewSheet>;
-  return { ...base, ...s, xp: { ...base.xp, ...s.xp }, hp: { ...base.hp, ...s.hp }, sp: { ...base.sp, ...s.sp } };
+  const sheet = { ...base, ...s, xp: { ...base.xp, ...s.xp }, hp: { ...base.hp, ...s.hp }, sp: { ...base.sp, ...s.sp } };
+  // A mochila virou o próprio inventário: os itens escritos nela entram no inventário (sem efeitos).
+  if (sheet.mochila.length) {
+    sheet.inventario = [...(sheet.inventario ?? []), ...sheet.mochila.filter((m) => m.trim()).map((nome, i) => ({ id: `mochila-${i}-${nome.slice(0, 12)}`, nome, kind: "item", equipado: false, qtd: 1, efeitos: [] }))];
+    sheet.mochila = [];
+  }
+  return sheet;
 }
 
 /** Troca {total}, {nivel} e {hab} na fórmula. */

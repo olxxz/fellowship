@@ -1,21 +1,78 @@
 "use client";
 
-import { IconButton } from "@fellowship/ui";
-import { fillFormula, type HbAbility, type HomebrewSheet } from "@/lib/sheets/homebrew";
+import { Icon, IconButton } from "@fellowship/ui";
+import type { ReactNode } from "react";
+import { fillFormula, type HbAbility, type HbResource, type HomebrewSheet } from "@/lib/sheets/homebrew";
 import { defaultHbConfig, type HbConfig } from "@/lib/sheets/template";
-import { NumberField, Resource, RollButton, Section, StringList, TextArea, TextField } from "./fields";
+import { evalFormula, isFormula, normKey } from "@/lib/sheets/formula";
+import { FormulaResource, NumberField, RollButton, Section, StringList, TextArea, TextField } from "./fields";
 import { describeSources, itemBonuses } from "@/lib/sheets/inventory";
 import styles from "./Sheet.module.sass";
 
 type Roll = (formula: string, label: string) => void;
 
-/** Ficha do homebrew do grupo. `roll` manda a rolagem para a mesa da campanha. */
-export function HomebrewSheetView({ sheet, set, readOnly, roll, config = defaultHbConfig() }: { sheet: HomebrewSheet; set: (s: HomebrewSheet) => void; readOnly: boolean; roll?: Roll; config?: HbConfig }) {
+// Nomes que os efeitos usam para cada recurso (um item "+10 Vida" soma no HP).
+const RESOURCE_ALIASES: Record<"hp" | "sp" | "xp", string[]> = { hp: ["HP", "Vida", "Pontos de vida"], sp: ["SP", "Mana", "Pontos de mana"], xp: ["XP", "Experiência"] };
+
+/**
+ * Ficha do homebrew do grupo. `roll` manda a rolagem para a mesa da campanha. As fórmulas do mestre (no modelo da
+ * campanha) mandam nos testes e nos máximos de HP, SP e XP; sem elas, cada ficha escreve a sua (número ou fórmula).
+ * `body` e `weapons`: o corpo (encaixes) e as armas do inventário, montados fora (dividem o equipar com o inventário).
+ */
+export function HomebrewSheetView({
+  sheet,
+  set,
+  readOnly,
+  roll,
+  config = defaultHbConfig(),
+  body,
+  weapons,
+}: {
+  sheet: HomebrewSheet;
+  set: (s: HomebrewSheet) => void;
+  readOnly: boolean;
+  roll?: Roll;
+  config?: HbConfig;
+  body?: ReactNode;
+  weapons?: ReactNode;
+}) {
   // Bônus dos itens do inventário (equipados ou "sempre"), por atributo.
   const bonuses = itemBonuses(sheet.inventario);
   const on = config.sections;
   const patch = (p: Partial<HomebrewSheet>) => set({ ...sheet, ...p });
   const ro = readOnly;
+  const testFormula = config.formulas.teste || sheet.formulaTeste;
+
+  // Variáveis das fórmulas: o nível e o total de cada atributo pelo nome ({Força}, {resistencia}).
+  const vars: Record<string, number> = { nivel: sheet.nivel };
+  for (const g of sheet.atributos) for (const a of g.itens) vars[normKey(a.nome)] = a.valor + a.bonus + bonuses.get(a.nome).total;
+
+  const resource = (key: "hp" | "sp" | "xp", label: string, color: string) => {
+    const r: HbResource = sheet[key];
+    const locked = config.formulas[key] || undefined;
+    const formula = locked ? undefined : r.maxFormula;
+    const computed = locked ? evalFormula(locked, vars) : formula ? evalFormula(formula, vars) : null;
+    const base = computed ?? r.max;
+    const extra = RESOURCE_ALIASES[key].map((n) => bonuses.get(n)).reduce((acc, b) => ({ total: acc.total + b.total, sources: [...acc.sources, ...b.sources] }), { total: 0, sources: [] as ReturnType<typeof bonuses.get>["sources"] });
+    return (
+      <FormulaResource
+        label={label}
+        atual={r.atual}
+        base={base}
+        formula={formula}
+        locked={locked}
+        bonus={extra.total}
+        bonusInfo={extra.sources.map((x) => x.nome).join(", ")}
+        color={color}
+        readOnly={ro}
+        onChange={(atual, maxText) => {
+          if (!isFormula(maxText)) return patch({ [key]: { atual, max: Number(maxText), maxFormula: undefined } });
+          const v = evalFormula(maxText, vars);
+          patch({ [key]: { atual, max: v ?? r.max, maxFormula: maxText } });
+        }}
+      />
+    );
+  };
 
   return (
     <div className={styles.sheet}>
@@ -26,15 +83,23 @@ export function HomebrewSheetView({ sheet, set, readOnly, roll, config = default
           <NumberField label="Nível" value={sheet.nivel} onChange={(nivel) => patch({ nivel })} readOnly={ro} small />
         </div>
         <div className={styles.resources}>
-          <Resource label="HP" atual={sheet.hp.atual} max={sheet.hp.max} color="var(--vital-hp)" readOnly={ro} onChange={(atual, max) => patch({ hp: { atual, max } })} />
-          <Resource label="SP" atual={sheet.sp.atual} max={sheet.sp.max} color="var(--vital-mp, #5b8def)" readOnly={ro} onChange={(atual, max) => patch({ sp: { atual, max } })} />
-          <Resource label="XP" atual={sheet.xp.atual} max={sheet.xp.max} color="var(--mesa-gold)" readOnly={ro} onChange={(atual, max) => patch({ xp: { atual, max } })} />
+          {resource("hp", "HP", "var(--vital-hp)")}
+          {resource("sp", "SP", "var(--vital-mp, #5b8def)")}
+          {resource("xp", "XP", "var(--mesa-gold)")}
         </div>
       </Section>
 
       <Section title="Atributos">
-        <TextField label="Fórmula dos testes" value={sheet.formulaTeste} onChange={(formulaTeste) => patch({ formulaTeste })} readOnly={ro} placeholder="1d20 + {total}" />
-        <p className={styles.hint}>{"{total}"} = atual + bônus + itens · {"{nivel}"} = inicial. Toque no dado para rolar na mesa.</p>
+        {config.formulas.teste ? (
+          <p className={styles.lockedFormula} title="Definida pelo mestre no modelo de ficha da campanha">
+            <Icon name="lock" size={14} /> Testes: <code>{config.formulas.teste}</code>
+          </p>
+        ) : (
+          <>
+            <TextField label="Fórmula dos testes" value={sheet.formulaTeste} onChange={(formulaTeste) => patch({ formulaTeste })} readOnly={ro} placeholder="1d20 + {total}" />
+            <p className={styles.hint}>{"{total}"} = atual + bônus + itens · {"{nivel}"} = inicial. Toque no dado para rolar na mesa.</p>
+          </>
+        )}
         <div className={styles.attrGroups}>
           {sheet.atributos.map((g, gi) => (
             <div key={gi} className={styles.attrGroup}>
@@ -62,7 +127,7 @@ export function HomebrewSheetView({ sheet, set, readOnly, roll, config = default
                       {total}
                       {fromItems.total !== 0 && <span className={styles.itemBonus}> ({fromItems.total > 0 ? "+" : ""}{fromItems.total})</span>}
                     </strong>
-                    <RollButton label={a.nome} onRoll={roll && (() => roll(fillFormula(sheet.formulaTeste, { total, nivel: a.nivel }), a.nome))} />
+                    <RollButton label={a.nome} onRoll={roll && (() => roll(fillFormula(testFormula, { total, nivel: a.nivel }), a.nome))} />
                   </div>
                 );
               })}
@@ -129,64 +194,26 @@ export function HomebrewSheetView({ sheet, set, readOnly, roll, config = default
         )}
       </div>
 
-      {on.corpo && (
-      <Section title="Corpo">
-        <div className={styles.slots}>
-          {sheet.corpo.map((s, si) => (
-            <div key={si} className={styles.slot}>
-              <input className={`${styles.input} ${styles.slotName}`} value={s.slot} readOnly={ro} aria-label="Parte do corpo" onChange={(e) => patch({ corpo: sheet.corpo.map((x, j) => (j === si ? { ...x, slot: e.target.value } : x)) })} />
-              {s.itens.map((it, ii) => {
-                const updItem = (p: Partial<typeof it>) =>
-                  patch({ corpo: sheet.corpo.map((x, j) => (j === si ? { ...x, itens: x.itens.map((y, k) => (k === ii ? { ...y, ...p } : y)) } : x)) });
-                return (
-                  <div key={ii} className={styles.slotItem}>
-                    <input className={styles.input} value={it.nome} readOnly={ro} placeholder="Item" aria-label="Item" onChange={(e) => updItem({ nome: e.target.value })} />
-                    <input className={`${styles.input} ${styles.effect}`} value={it.efeito} readOnly={ro} placeholder="Efeito" aria-label="Efeito" onChange={(e) => updItem({ efeito: e.target.value })} />
-                    {!ro && <IconButton icon="close" label="Tirar item" variant="ghost" onClick={() => patch({ corpo: sheet.corpo.map((x, j) => (j === si ? { ...x, itens: x.itens.filter((_, k) => k !== ii) } : x)) })} />}
-                  </div>
-                );
-              })}
-              {!ro && (
-                <button type="button" className={styles.addLink} onClick={() => patch({ corpo: sheet.corpo.map((x, j) => (j === si ? { ...x, itens: [...x.itens, { nome: "", efeito: "" }] } : x)) })}>
-                  + item
-                </button>
-              )}
-            </div>
-          ))}
-          {!ro && (
-            <button type="button" className={styles.addLink} onClick={() => patch({ corpo: [...sheet.corpo, { slot: "Nova parte", itens: [] }] })}>
-              + parte do corpo
-            </button>
-          )}
-        </div>
-      </Section>
-      )}
+      {on.corpo && body}
 
-      <div className={styles.columns}>
-        {on.mochila && (
-        <Section title="Mochila">
-          <NumberField label="Dinheiro" value={sheet.dinheiro} onChange={(dinheiro) => patch({ dinheiro })} readOnly={ro} />
-          <StringList items={sheet.mochila} onChange={(mochila) => patch({ mochila })} readOnly={ro} placeholder="Item" />
-        </Section>
-        )}
-        {on.kd && (
-        <Section title="Kills">
-          <StringList items={sheet.kills} onChange={(kills) => patch({ kills })} readOnly={ro} placeholder="Quem caiu" />
-        </Section>
-        )}
-        {on.kd && (
-        <Section title="Deaths">
-          <StringList items={sheet.deaths} onChange={(deaths) => patch({ deaths })} readOnly={ro} placeholder="Quem derrubou" />
-        </Section>
-        )}
-      </div>
+      {on.kd && (
+        <div className={styles.columns}>
+          <Section title="Kills">
+            <StringList items={sheet.kills} onChange={(kills) => patch({ kills })} readOnly={ro} placeholder="Quem caiu" />
+          </Section>
+          <Section title="Deaths">
+            <StringList items={sheet.deaths} onChange={(deaths) => patch({ deaths })} readOnly={ro} placeholder="Quem derrubou" />
+          </Section>
+        </div>
+      )}
 
       {on.artefatos && (
       <Section
         title="Armas e artefatos"
         actions={!ro && <IconButton icon="plus" label="Novo artefato" variant="ghost" onClick={() => patch({ artefatos: [...sheet.artefatos, { nome: "Novo artefato", descricao: "" }] })} />}
       >
-        {sheet.artefatos.length === 0 && <p className={styles.empty}>Nenhum artefato.</p>}
+        {weapons}
+        {sheet.artefatos.length === 0 && !weapons && <p className={styles.empty}>Nenhuma arma nem artefato. Armas do inventário aparecem aqui sozinhas.</p>}
         {sheet.artefatos.map((a, i) => (
           <div key={i} className={styles.card}>
             <div className={styles.cardHead}>
@@ -199,11 +226,6 @@ export function HomebrewSheetView({ sheet, set, readOnly, roll, config = default
       </Section>
       )}
 
-      {on.notas && (
-      <Section title="Notas">
-        <TextArea value={sheet.notas} onChange={(notas) => patch({ notas })} readOnly={ro} rows={5} />
-      </Section>
-      )}
     </div>
   );
 }

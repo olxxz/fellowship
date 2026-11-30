@@ -89,6 +89,9 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
           });
           // Se a animação travar, o chat não fica esperando para sempre.
           setTimeout(landed, 8000);
+          // A próxima rolagem da fila só entra quando esta parar: somar dados enquanto outros ainda rolam
+          // apagava a mesa (e a rolagem de alguém, como o lobo na iniciativa, sumia).
+          await Promise.race([run, new Promise((r) => setTimeout(r, 8000))]);
         })
         .catch(() => {
           landed();

@@ -570,3 +570,31 @@
   &[aria-checked="true"]
     border-color: var(--accent)
     color: var(--accent-text)
+
+// Imagem que se troca tocando nela (retrato da ficha): um lápis no canto mostra que dá para mexer.
+.imageCompact
+  @include reset-interactive
+  position: relative
+  display: block
+  border-radius: var(--radius-lg)
+  &:focus-visible
+    @include focus-ring
+  &:hover .imageCompactBadge, &:focus-visible .imageCompactBadge, &[data-popup-open] .imageCompactBadge
+    opacity: 1
+
+.imageCompactBadge
+  position: absolute
+  right: 4px
+  bottom: 4px
+  display: grid
+  place-items: center
+  width: 26px
+  height: 26px
+  border-radius: 50%
+  background: color-mix(in srgb, var(--bg-content) 85%, transparent)
+  color: var(--text)
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4)
+  opacity: 0
+  transition: opacity 120ms ease-out
+  @media (hover: none)
+    opacity: 0.85

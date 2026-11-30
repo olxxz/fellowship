@@ -9,33 +9,29 @@
 .head
   display: flex
   gap: var(--space-4)
-  align-items: flex-start
-  flex-wrap: wrap
+  align-items: center
 
 .portrait
   flex-shrink: 0
-  // O campo de imagem traz rótulo e botões; aqui só o quadro e os botões, compactos.
-  > div > span:first-child
-    display: none
 
 .portraitImg
   display: grid
   place-items: center
-  width: 120px
-  height: 120px
+  width: 88px
+  height: 88px
   border: 3px solid var(--player-color)
   border-radius: var(--radius-xl)
   background: color-mix(in srgb, var(--player-color) 25%, var(--bg-raised))
   background-size: cover
   background-position: center
   font-family: var(--font-display)
-  font-size: 48px
+  font-size: 36px
   font-weight: 700
   color: var(--player-color)
 
 .identity
   flex: 1
-  min-width: 220px
+  min-width: 0
   display: flex
   flex-direction: column
   gap: var(--space-1)
@@ -47,8 +43,9 @@
   background: transparent
   color: var(--player-color)
   font-family: var(--font-display)
-  font-size: 32px
+  font-size: 30px
   font-weight: 700
+  text-overflow: ellipsis
   &:focus-visible
     @include focus-ring
 
@@ -56,26 +53,14 @@
   @include text-body-sm
   color: var(--text-muted)
 
+.meta:empty
+  display: none
+
 .save
+  margin-left: var(--space-2)
   color: var(--text-faint)
 
-.actions
+.modalActions
   display: flex
-  flex-wrap: wrap
-  align-items: center
-  gap: var(--space-2)
-  margin-top: var(--space-2)
-
-.reveal
-  display: inline-flex
-  align-items: center
-  gap: 6px
-  @include text-body-sm
-  input
-    accent-color: var(--accent)
-
-.colorBox
-  summary
-    cursor: pointer
-    @include text-body-sm
-    color: var(--text-muted)
+  justify-content: flex-end
+  margin-top: var(--space-4)
