@@ -2,6 +2,7 @@
 
 import { cx, Icon, playerColorStyle, type AccentColor, type IconName } from "@fellowship/ui";
 import { PendingIconLink } from "@/components/nav/PendingLink";
+import { RailList } from "./RailList";
 import styles from "./Rail.module.sass";
 import { keepDrawerOpen, useShell } from "./ShellContext";
 
@@ -48,14 +49,19 @@ export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHr
         </li>
       </ul>
       <span className={styles.separator} aria-hidden="true" />
-      <ul className={styles.list} aria-label="Cenários">
-        {spaces.map((space) => {
+      <RailList
+        prefKey="barra:cenarios"
+        label="Cenários"
+        items={spaces}
+        activeId={activeSpaceId}
+        render={(space) => {
           const active = space.id === activeSpaceId;
           return (
-            <li key={space.id} className={cx(styles.item, active && styles.active, !active && space.unread && styles.unread)}>
+            <div className={cx(styles.item, active && styles.active, !active && space.unread && styles.unread)}>
               <PendingIconLink
                 href={space.href}
                 className={styles.icon}
+                draggable={false}
                 style={playerColorStyle(space.color, space.iconUrl ? { backgroundImage: `url("${space.iconUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined)}
                 aria-label={`${space.name}${space.mentions ? `, ${space.mentions} ${space.mentions === 1 ? "menção" : "menções"}` : space.unread ? ", mensagens não lidas" : ""}`}
                 aria-current={active ? "page" : undefined}
@@ -69,30 +75,52 @@ export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHr
                   </span>
                 )}
               </PendingIconLink>
-            </li>
+            </div>
           );
-        })}
-      </ul>
+        }}
+      />
       {adventuresHref && (
         <>
           <span className={styles.separator} aria-hidden="true" />
           <ul className={styles.list} aria-label="Aventuras">
             <li className={cx(styles.item, adventuresActive && styles.active)}>
-              <PendingIconLink href={adventuresHref} className={cx(styles.icon, styles.home)} aria-label="Aventuras" aria-current={adventuresActive ? "page" : undefined} title="Aventuras" onClick={keepDrawerOpen}>
+              <PendingIconLink
+                href={adventuresHref}
+                className={cx(styles.icon, styles.home)}
+                aria-label="Aventuras"
+                aria-current={adventuresActive ? "page" : undefined}
+                title="Aventuras"
+                onClick={keepDrawerOpen}
+              >
                 <Icon name="book" size={22} />
               </PendingIconLink>
             </li>
-            {adventures.map((a) => {
+          </ul>
+          <RailList
+            prefKey="barra:aventuras"
+            label="Aventuras começadas"
+            items={adventures}
+            activeId={activeSpaceId}
+            render={(a) => {
               const active = a.id === activeSpaceId;
               return (
-                <li key={a.id} className={cx(styles.item, active && styles.active)}>
-                  <PendingIconLink href={a.href} className={styles.icon} style={playerColorStyle(a.color)} aria-label={a.name} aria-current={active ? "page" : undefined} title={a.name} onClick={keepDrawerOpen}>
+                <div className={cx(styles.item, active && styles.active)}>
+                  <PendingIconLink
+                    href={a.href}
+                    className={styles.icon}
+                    draggable={false}
+                    style={playerColorStyle(a.color)}
+                    aria-label={a.name}
+                    aria-current={active ? "page" : undefined}
+                    title={a.name}
+                    onClick={keepDrawerOpen}
+                  >
                     {a.short}
                   </PendingIconLink>
-                </li>
+                </div>
               );
-            })}
-          </ul>
+            }}
+          />
         </>
       )}
       {createHref ? (

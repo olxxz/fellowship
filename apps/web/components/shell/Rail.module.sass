@@ -123,3 +123,57 @@
   font-weight: 700
   line-height: 14px
   text-align: center
+
+// Arrastar: linha onde vai cair, ou contorno quando vai virar grupo.
+.dragSlot
+  position: relative
+  list-style: none
+
+.dragging
+  opacity: .4
+
+.dropBefore::after, .dropAfter::after
+  content: ""
+  position: absolute
+  left: 12px
+  right: 12px
+  height: 3px
+  border-radius: 2px
+  background: var(--accent)
+
+.dropBefore::after
+  top: -6px
+
+.dropAfter::after
+  bottom: -6px
+
+.dropMerge .icon
+  outline: 2px solid var(--accent)
+  outline-offset: 2px
+
+.group
+  display: flex
+  flex-direction: column
+  align-items: center
+  gap: var(--space-2)
+  border-radius: var(--radius-xl)
+
+.groupOpen
+  padding-bottom: var(--space-2)
+  background: color-mix(in srgb, var(--bg-sidebar) 60%, transparent)
+
+.group > button
+  @include reset-interactive
+
+.folder
+  display: grid
+  grid-template-columns: 1fr 1fr
+  gap: 3px
+  padding: 9px
+  border-radius: var(--radius-xl)
+
+.folderDot
+  width: 100%
+  aspect-ratio: 1
+  border-radius: 6px
+  background: var(--player-color, var(--accent))
