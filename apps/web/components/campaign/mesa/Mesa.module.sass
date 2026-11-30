@@ -1022,3 +1022,72 @@
   span
     grid-row: 1
     grid-column: 2
+
+
+// ── Celular (em pé) e celular ou tablet deitado com pouca altura ──────────────────────────────────────────────────
+// O mapa ocupa a tela; o chat fica compacto no alto à direita (o histórico inteiro está na aba Chat), as ferramentas
+// no alto à esquerda e a barra de baixo numa linha só: dados, falar e enviar.
+@mixin compact
+  @media (max-width: 767px), (max-height: 500px) and (orientation: landscape)
+    @content
+
+@include compact
+  .hideMobile.hideMobile
+    display: none
+  .diceLabel
+    display: none
+  .hudControls
+    left: var(--space-2)
+    right: var(--space-2)
+    transform: none
+    width: auto
+    max-width: none
+    flex-wrap: nowrap
+    justify-content: stretch
+    gap: 6px
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom))
+    border-radius: var(--radius-lg)
+    bottom: var(--space-2)
+  .hudControls .quickWrite
+    flex: 1
+    min-width: 0
+    gap: 6px
+    input
+      flex: 1
+      width: auto
+      min-width: 0
+  .hudTools
+    top: var(--space-2)
+    bottom: auto
+    left: var(--space-2)
+    max-height: calc(100% - 88px)
+    overflow-y: auto
+    scrollbar-width: none
+  .feed
+    top: var(--space-2)
+    bottom: auto
+    right: var(--space-2)
+    width: min(68%, 340px)
+    max-height: 42%
+    gap: 4px
+    mask-image: linear-gradient(to bottom, transparent 0, #000 24px)
+  .feedItem
+    font-size: 13px
+  .tabs
+    padding: var(--space-1) var(--space-2)
+  .tab
+    min-height: 34px
+  // Ficha fixada: no celular vira uma folha que ocupa a largura (arrastar não faz sentido aqui).
+  .pinned
+    left: var(--space-2) !important
+    right: var(--space-2)
+    top: var(--space-2) !important
+    width: auto !important
+    min-width: 0
+
+// Deitado com pouca altura: abas mais baixas e o chat lateral mais estreito.
+@media (max-height: 500px) and (orientation: landscape)
+  .mesa
+    grid-template-columns: minmax(0, 1fr) 280px
+  .controls
+    padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom))

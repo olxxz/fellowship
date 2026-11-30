@@ -5,7 +5,7 @@ import { roll as parseRoll } from "@fellowship/core";
 import type { Campaign, CampaignMember, CampaignSession, Channel, Character, MapToken, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { ImageUploadField } from "@/components/account/ImageUploadField";
 import { ChatRoom } from "@/components/chat/room/ChatRoom";
 import { DiceTray } from "@/components/mesa/DiceTray";
@@ -86,6 +86,16 @@ export function MesaRoom(props: {
   const [chatOpen, setChatOpen] = useFlag("mesa:chat", true);
   const [portraits, setPortraits] = useFlag("mesa:retratos", false);
   const [mobileTab, setMobileTab] = useState<MobileTab>("mesa");
+  // Celular em pé ou deitado com pouca altura: o chat sobre o mapa fica compacto (o histórico está na aba Chat).
+  const compact = useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia("(max-width: 767px), (max-height: 500px) and (orientation: landscape)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(max-width: 767px), (max-height: 500px) and (orientation: landscape)").matches,
+    () => false,
+  );
   const [chatTab, setChatTab] = useState<string>("ingame");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
@@ -502,8 +512,8 @@ export function MesaRoom(props: {
         <Popover.Root open={diceOpen} onOpenChange={setDiceOpen}>
           <Popover.Trigger
             render={
-              <Button variant="mesa" icon="dice">
-                Rolar dados
+              <Button variant="mesa" icon="dice" aria-label="Rolar dados">
+                <span className={styles.diceLabel}>Rolar dados</span>
               </Button>
             }
           />
@@ -734,7 +744,7 @@ export function MesaRoom(props: {
                 />
               )}
               {controls}
-              <MesaFeed messages={feed} open={chatOpen} profiles={profiles} characters={characters} masterIds={masterIds} narratorColor={campaign.color} />
+              <MesaFeed messages={feed} open={chatOpen && !compact} profiles={profiles} characters={characters} masterIds={masterIds} narratorColor={campaign.color} />
             </>
           ) : (
             <>

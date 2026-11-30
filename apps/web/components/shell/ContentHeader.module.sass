@@ -7,6 +7,9 @@
   gap: var(--space-2)
   // Instalado no iPhone (barra de status translúcida), o cabeçalho estende o fundo por baixo dela.
   min-height: calc(56px + env(safe-area-inset-top))
+  // Celular deitado: cabeçalho baixo, sobra altura para o mapa.
+  @media (max-height: 500px) and (orientation: landscape)
+    min-height: calc(44px + env(safe-area-inset-top))
   padding: env(safe-area-inset-top) var(--space-2) 0 var(--space-4)
   border-bottom: 1px solid var(--border)
   @include mobile
@@ -46,3 +49,12 @@
   flex-shrink: 0
   align-items: center
   gap: var(--space-1)
+  // Celular (ou celular deitado): muitos botões rolam de lado em vez de sair da tela.
+  @media (max-width: 767px), (max-height: 500px) and (orientation: landscape)
+    flex-shrink: 1
+    min-width: 0
+    max-width: 78vw
+    overflow-x: auto
+    scrollbar-width: none
+    &::-webkit-scrollbar
+      display: none
