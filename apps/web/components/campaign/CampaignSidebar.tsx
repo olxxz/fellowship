@@ -96,6 +96,7 @@ export function CampaignSidebar({ spaceId, spaceName, campaign, voicePeople }: {
           <ChannelCategory name="Ferramentas">
             {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "personagens"), "sheet", "Fichas")}
           {row(compendiumHref(spaceId), "book", "Compêndio")}
+          {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "handouts"), "eye", "Handouts")}
             {campaign.myRole && row(campaignAppHref(spaceId, campaign.id, "sessoes"), "book", "Sessões")}
             {row(campaignAppHref(spaceId, campaign.id, "membros"), "users", "Membros")}
             {master && row(campaignAppHref(spaceId, campaign.id, "ajustes"), "settings", "Ajustes")}

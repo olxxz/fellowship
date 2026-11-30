@@ -1,5 +1,6 @@
 import type { CampaignSession } from "@fellowship/db";
 import { CampaignSessions } from "@/components/campaign/CampaignSessions";
+import { SessionMarkers } from "@/components/campaign/SessionMarkers";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { loadCampaign } from "@/lib/app/campaign-context";
 
@@ -12,6 +13,7 @@ export default async function SessionsPage({ params, searchParams }: { params: P
   const c = await loadCampaign(space, campaign, `/c/${space}/k/${campaign}/sessoes`);
   const texts = c.channels.filter((ch) => ch.kind === "texto");
   const { data: sessions } = await c.supabase.from("campaign_sessions").select("id, campaign_id, number, title, started_at, ended_at").eq("campaign_id", campaign).order("number", { ascending: false });
+  const { data: markers } = await c.supabase.from("session_markers").select("id, session_id, kind, note, at, created_by").eq("campaign_id", campaign).order("at");
   const term = q.trim().slice(0, 80);
   let results: Array<{ id: string; content: string; created_at: string; author_id: string; channel_id: string; session_id: string | null }> = [];
   if (term && texts.length) {
@@ -30,6 +32,10 @@ export default async function SessionsPage({ params, searchParams }: { params: P
   return (
     <>
       <ContentHeader icon="book" title="Sessões" topic={c.campaign.name} />
+      <SessionMarkers
+        sessions={((sessions ?? []) as CampaignSession[]).map((x) => ({ id: x.id, number: x.number, title: x.title }))}
+        markers={(markers ?? []).map((m) => ({ ...m, who: c.profiles[m.created_by as string]?.display_name ?? "Alguém" }))}
+      />
       <CampaignSessions
         spaceId={space}
         campaignId={campaign}

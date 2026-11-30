@@ -99,7 +99,10 @@ export function MesaFeed({
               <span className={styles.feedName}>
                 {w.name}
               </span>
-              <span className={styles.feedText}>{t}</span>
+              <span className={styles.feedText}>
+                {m.whisper_to && <span className={styles.feedWhisper}>sussurro{profiles[m.whisper_to] ? ` para ${profiles[m.whisper_to]!.display_name}` : ""}: </span>}
+                {t}
+              </span>
             </span>
           </li>
         );

@@ -169,6 +169,7 @@ export function AccountSpaceSidebar({
       <div className={styles.scroll}>
         <div className={styles.campaignRows}>
           <ChannelRow icon="book" name="Compêndio" href={compendiumHref(space.id)} linkAs={PendingLink} onClick={closeDrawer} active={path === compendiumHref(space.id)} />
+          <ChannelRow icon="map" name="Buscar" href={`/c/${space.id}/busca`} linkAs={PendingLink} onClick={closeDrawer} active={path === `/c/${space.id}/busca`} />
         </div>
         {/* Campanhas no topo, como canais: entrar abre a barra da campanha. */}
         {campaigns.length > 0 && (

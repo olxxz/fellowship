@@ -26,6 +26,7 @@ import { useMesaFeed } from "./useMesaFeed";
 import { MapBoard, type GridSpec } from "./map/MapBoard";
 import { MesaFeed, type FeedMsg } from "./MesaFeed";
 import { InitiativeBar, ordered, useCombats } from "./Initiative";
+import { HandoutComposer, HandoutView, useHandoutPopup } from "@/components/campaign/Handouts";
 import { NotesModal, SceneSettingsPanel, ScenesPanel, TokenModal, TokensPanel } from "./map/MapPanels";
 import { useMapData, type MapApi, type MapData } from "./map/useMapData";
 import { useShell } from "@/components/shell/ShellContext";
@@ -294,6 +295,26 @@ export function MesaRoom(props: {
   const [quickRoll, setQuickRoll] = useState<{ hidden: boolean; character?: { id: string; name: string } } | null>(null);
   useHotkey("mod+d", () => props.canPlay && ingame && setQuickRoll({ hidden: false }));
   useHotkey("mod+shift+d", () => props.canPlay && ingame && setQuickRoll({ hidden: isMaster }));
+  // Marcadores: Ctrl/⌘ B marca o momento; Ctrl/⌘ Shift B pede tipo e texto; Ctrl/⌘ Alt B (mestre) marca o início e,
+  // da vez seguinte, o fim "de verdade" da sessão.
+  const [markerModal, setMarkerModal] = useState(false);
+  const [handoutOpen, setHandoutOpen] = useState(false);
+  const handoutPopup = useHandoutPopup(campaign.id, !isMaster);
+  const realStarted = useRef(false);
+  async function addMarker(kind: string, note = "") {
+    if (!session) return void toast.info("Abra a sessão para marcar.");
+    const { error } = await getBrowserClient().rpc("add_marker", { p_campaign: campaign.id, p_kind: kind, p_note: note });
+    if (error) return void toast.error(error.message);
+    toast.success(MARKER_LABEL[kind] ?? "Marcador", note || "Fica na linha do tempo da sessão.");
+  }
+  useHotkey("mod+b", () => void addMarker("rapido"));
+  useHotkey("mod+shift+b", () => setMarkerModal(true));
+  useHotkey("mod+alt+b", () => {
+    if (!isMaster) return;
+    const kind = realStarted.current ? "fim" : "inicio";
+    realStarted.current = !realStarted.current;
+    void addMarker(kind);
+  });
   useHotkey("escape", () => immersive && setImmersive(false), immersive);
 
   function openSheetFor(characterId: string) {
@@ -491,6 +512,13 @@ export function MesaRoom(props: {
           speakAs={speakAs}
           onClearSpeakAs={() => setSpeakAs(null)}
           defaultCharacterId={isMaster ? null : (myCharacter?.id ?? null)}
+          people={members
+            .filter((m) => m.user_id !== me.id)
+            .map((m) => {
+              const p = profiles[m.user_id];
+              const chars = characters.filter((c) => c.owner_id === m.user_id).map((c) => c.name);
+              return { id: m.user_id, label: p?.display_name ?? "Alguém", names: [p?.display_name ?? "", p?.username ?? "", ...chars].filter(Boolean) };
+            })}
           compact={!mapMode}
         />
       )}
@@ -636,6 +664,7 @@ export function MesaRoom(props: {
                   zoomRef={setZoomHost}
                   onCombat={() => void combat.reload()}
                   onEditTiles={setEditTiles}
+                  onHandout={() => setHandoutOpen(true)}
                   api={map}
                   campaign={campaign}
                   scene={scene}
@@ -682,6 +711,7 @@ export function MesaRoom(props: {
                     api={map}
                     viewId={viewId}
                     setViewId={setViewId}
+                    onHandout={() => setHandoutOpen(true)}
                   />
                 )}
               </div>
@@ -769,6 +799,21 @@ export function MesaRoom(props: {
       >
         {sheet}
       </Sheet>
+      {isMaster && (
+        <HandoutComposer
+          campaignId={campaign.id}
+          folder={uploadFolder}
+          open={handoutOpen}
+          onClose={() => setHandoutOpen(false)}
+          people={members.filter((m) => m.user_id !== me.id).map((m) => ({ id: m.user_id, name: profiles[m.user_id]?.display_name ?? "Alguém", avatarUrl: profiles[m.user_id]?.avatar_url ?? null, color: profiles[m.user_id]?.color ?? "#9b9ba5" }))}
+        />
+      )}
+      {handoutPopup.shown && (
+        <Modal open onOpenChange={(o) => !o && handoutPopup.close()} title={handoutPopup.shown.title} description="O mestre mostrou para você.">
+          <HandoutView handout={handoutPopup.shown} />
+        </Modal>
+      )}
+      <MarkerModal open={markerModal} isMaster={isMaster} onClose={() => setMarkerModal(false)} onSave={(k, n) => (setMarkerModal(false), void addMarker(k, n))} />
       <QuickRollModal
         state={quickRoll}
         onClose={() => setQuickRoll(null)}
@@ -794,6 +839,50 @@ export function MesaRoom(props: {
         </>
       )}
     </>
+  );
+}
+
+const MARKER_LABEL: Record<string, string> = {
+  rapido: "Marcador",
+  inicio: "Começou de verdade",
+  fim: "Terminou de verdade",
+  pausa: "Pausa",
+  volta: "Volta",
+  combate: "Combate",
+  epico: "Momento épico",
+  piada: "Piada interna",
+  cortar: "Cortar isto",
+  nota: "Nota",
+};
+
+/** Marcador com tipo e texto (Ctrl/⌘ Shift B). */
+function MarkerModal({ open, isMaster, onClose, onSave }: { open: boolean; isMaster: boolean; onClose: () => void; onSave: (kind: string, note: string) => void }) {
+  const [kind, setKind] = useState("nota");
+  const [note, setNote] = useState("");
+  const kinds = Object.keys(MARKER_LABEL).filter((k) => k !== "rapido" && (isMaster || (k !== "inicio" && k !== "fim")));
+  return (
+    <Modal open={open} onOpenChange={(o) => !o && onClose()} title="Marcador" description="Marca este momento da sessão (aparece na linha do tempo e, depois, na transcrição).">
+      <form
+        className={styles.sceneForm}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(kind, note);
+          setNote("");
+        }}
+      >
+        <div className={styles.markerKinds} role="radiogroup" aria-label="Tipo">
+          {kinds.map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
+              {MARKER_LABEL[k]}
+            </button>
+          ))}
+        </div>
+        <input className={styles.sceneInput} autoFocus value={note} maxLength={300} placeholder="O que aconteceu (opcional)" aria-label="Texto do marcador" onChange={(e) => setNote(e.target.value)} />
+        <Button type="submit" variant="primary">
+          Marcar
+        </Button>
+      </form>
+    </Modal>
   );
 }
 
@@ -870,8 +959,10 @@ function MapToolbar({
   zoomRef,
   onCombat,
   onEditTiles,
+  onHandout,
 }: {
   onEditTiles: (open: boolean) => void;
+  onHandout: () => void;
   zoomRef: (el: HTMLElement | null) => void;
   onCombat: () => void;
   api: MapApi;
@@ -904,6 +995,7 @@ function MapToolbar({
           <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} />
         </Popover.Popup>
       </Popover.Root>
+      <IconButton icon="eye" label="Mostrar handout (imagem ou texto para quem escolher)" tooltipSide="right" onClick={onHandout} />
       <Popover.Root>
         <Popover.Trigger render={<IconButton icon="sword" label="Combate (iniciativa e turnos)" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Combate">
@@ -1085,6 +1177,7 @@ function MasterTools({
   api,
   viewId,
   setViewId,
+  onHandout,
 }: {
   spaceId: string;
   campaign: Campaign;
@@ -1093,6 +1186,7 @@ function MasterTools({
   api: MapApi;
   viewId: string | null;
   setViewId: (id: string | null) => void;
+  onHandout: () => void;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -1148,6 +1242,9 @@ function MasterTools({
           </form>
         </Popover.Popup>
       </Popover.Root>
+      <Button icon="eye" onClick={onHandout}>
+        Handout
+      </Button>
       <Popover.Root>
         <Popover.Trigger render={<Button icon="layers">Mapa</Button>} />
         <Popover.Popup title="Cenas do mapa">
@@ -1172,6 +1269,7 @@ function MesaComposer({
   onClearSpeakAs,
   defaultCharacterId,
   compact,
+  people,
 }: {
   ingameId: string | null;
   outgameId: string | null;
@@ -1181,6 +1279,8 @@ function MesaComposer({
   onClearSpeakAs: () => void;
   defaultCharacterId: string | null;
   compact?: boolean;
+  /** Para quem dá para sussurrar ("/s nome texto"): pessoas da campanha, achadas pelo nome ou pelo personagem. */
+  people: Array<{ id: string; names: string[]; label: string }>;
 }) {
   const [open, setOpen] = useState(!compact);
   const [text, setText] = useState("");
@@ -1191,18 +1291,30 @@ function MesaComposer({
     return <IconButton icon="pencil" label="Escrever na Mesa" onClick={() => setOpen(true)} />;
   const prefix = text.match(/^\/(o|i)\s/i);
   const effective = prefix ? (prefix[1]!.toLowerCase() === "o" ? "outgame" : "ingame") : scope;
+  // "/s nome texto": sussurro (só você e a pessoa veem). O nome pode ser da pessoa ou do personagem dela.
+  const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const ws = text.match(/^\/s\s+(\S+)\s?/i);
+  const whisperTo = ws ? (people.find((p) => p.names.some((n) => norm(n).startsWith(norm(ws[1]!)))) ?? null) : null;
   return (
     <form
       className={styles.quickWrite}
       onSubmit={async (e) => {
         e.preventDefault();
-        const content = text.replace(/^\/(o|i)\s/i, "").trim();
+        const content = (ws ? text.slice(ws[0].length) : text).replace(/^\/(o|i)\s/i, "").trim();
+        if (ws && !whisperTo) return void toast.error(`Ninguém chamado "${ws[1]}" na campanha.`);
         const channel = effective === "ingame" ? ingameId : outgameId;
         if (!content || sending || !channel) return;
         setSending(true);
         const { error } = await getBrowserClient()
           .from("messages")
-          .insert({ space_id: spaceId, channel_id: channel, author_id: meId, content, ...(effective === "ingame" && (speakAs?.id ?? defaultCharacterId) ? { character_id: speakAs?.id ?? defaultCharacterId } : {}) });
+          .insert({
+            space_id: spaceId,
+            channel_id: channel,
+            author_id: meId,
+            content,
+            ...(effective === "ingame" && (speakAs?.id ?? defaultCharacterId) ? { character_id: speakAs?.id ?? defaultCharacterId } : {}),
+            ...(whisperTo ? { whisper_to: whisperTo.id } : {}),
+          });
         setSending(false);
         if (error) return toast.error("Não foi possível enviar.");
         setText("");
@@ -1219,6 +1331,7 @@ function MesaComposer({
           {effective === "ingame" ? "In" : "Out"}
         </button>
       )}
+      {whisperTo && <span className={styles.speakAs}>Sussurro para {whisperTo.label}</span>}
       {speakAs && effective === "ingame" && (
         <button type="button" className={styles.speakAs} title="Parar de falar como este personagem" onClick={onClearSpeakAs}>
           {speakAs.name} ×
@@ -1229,7 +1342,7 @@ function MesaComposer({
         autoFocus={compact}
         value={text}
         maxLength={2000}
-        placeholder={effective === "ingame" ? (speakAs ? `Falar como ${speakAs.name}` : "Falar no jogo  (/o fora do jogo)") : "Falar fora do jogo"}
+        placeholder={effective === "ingame" ? (speakAs ? `Falar como ${speakAs.name}` : "Falar no jogo  (/o fora · /s nome sussurro)") : "Falar fora do jogo  (/s nome sussurro)"}
         aria-label={effective === "ingame" ? "Falar no jogo" : "Falar fora do jogo"}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

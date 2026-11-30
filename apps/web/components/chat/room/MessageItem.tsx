@@ -189,6 +189,11 @@ export function MessageItem(props: MessageItemProps) {
         ) : (
           msg.content && (
             <p className={styles.text}>
+              {msg.whisper_to && (
+                <span className={styles.whisper} title="Só você e a outra pessoa veem">
+                  {msg.author_id === meId ? `sussurro para ${authors[msg.whisper_to]?.display_name ?? "alguém"}` : "sussurrou para você"}:{" "}
+                </span>
+              )}
               <RichText text={msg.content} authors={authors} meId={meId} />
               {msg.edited_at && <span className={styles.edited}> (editada)</span>}
             </p>

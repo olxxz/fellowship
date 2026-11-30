@@ -123,6 +123,7 @@ export function CommandPalette() {
           run: () => go(a.type === "entrada" ? `/c/${params.space}/compendio?n=${a.number}` : `/c/${params.space}/k/${a.campaignId}/personagens/${a.id}`),
         });
     }
+    if (params.space && q.length >= 2 && !num && !rollMatch) list.push({ id: "search", label: `Buscar “${q}” neste Cenário`, hint: "mensagens e compêndio", icon: "map", group: "Do Cenário", run: () => go(`/c/${params.space}/busca?q=${encodeURIComponent(q)}`) });
     const spaceName = new Map((data?.spaces ?? []).map((s) => [s.id, s.name]));
     for (const s of data?.spaces ?? []) {
       list.push({ id: `s:${s.id}`, label: s.name, hint: "Cenário", icon: "flag", group: "Cenários", run: () => go(appSpaceHref(s.id)) });
@@ -235,6 +236,13 @@ export function CommandPalette() {
             ["Esc", "Fechar o que estiver aberto"],
             ["D · F · C", "Na Mesa: dados, ficha, mostrar/esconder o chat"],
             ["I", "Na Mesa: modo imersivo (esconde as barras; Esc sai)"],
+            [`${modLabel()} D · ${modLabel()} Shift D`, "Na Mesa: rolagem rápida / oculta (escreve a fórmula)"],
+            [`${modLabel()} B`, "Na Mesa: marcador rápido (o momento da sessão)"],
+            [`${modLabel()} Shift B`, "Na Mesa: marcador com tipo e texto"],
+            [`${modLabel()} Alt B`, "Na Mesa (mestre): começou / terminou de verdade"],
+            ["N · Shift N", "No combate (mestre): próximo turno / anterior"],
+            ["&12 ou &nome", "No chat: mencionar algo do Cenário pelo nº"],
+            ["/o · /s nome", "Na Mesa: falar fora do jogo / sussurrar"],
             ["Alt + clique", "No mapa: chamar atenção num ponto"],
             ["Roda · pinça", "No mapa: zoom (arraste o fundo para mover)"],
             ["1 – 9", "Nas aventuras: escolher a opção"],

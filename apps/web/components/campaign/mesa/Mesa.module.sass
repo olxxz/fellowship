@@ -951,3 +951,24 @@
   gap: 4px
   padding-left: var(--space-2)
   border-left: 1px solid var(--border)
+
+.feedWhisper
+  font-style: italic
+  opacity: 0.8
+
+.markerKinds
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+  button
+    @include reset-interactive
+    min-height: 32px
+    padding: 0 var(--space-3)
+    border: 1px solid var(--border)
+    border-radius: 99px
+    @include text-body-sm
+    &[aria-checked="true"]
+      border-color: var(--mesa-gold)
+      background: color-mix(in srgb, var(--mesa-gold) 18%, transparent)
+    &:focus-visible
+      @include focus-ring

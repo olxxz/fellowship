@@ -17,6 +17,8 @@ export interface ChatMsg {
   visibility?: "todos" | "mestre";
   /** Fala de personagem (ingame da Mesa). */
   character_id?: string | null;
+  /** Sussurro: só o autor e esta pessoa veem. */
+  whisper_to?: string | null;
   pending?: boolean;
 }
 
@@ -32,7 +34,7 @@ export type ChatSource =
   | { type: "channel"; id: string; spaceId: string; name: string; topic?: string | null }
   | { type: "dm"; userA: string; userB: string; name: string };
 
-export const CHANNEL_COLUMNS = "id, author_id, content, created_at, kind, edited_at, reply_to, mentions, attachments, visibility, character_id";
+export const CHANNEL_COLUMNS = "id, author_id, content, created_at, kind, edited_at, reply_to, mentions, attachments, visibility, character_id, whisper_to";
 export const DM_COLUMNS = "id, author_id, content, created_at, kind, edited_at, reply_to, attachments";
 
 export const tableOf = (s: ChatSource) => (s.type === "channel" ? "messages" : "direct_messages");
@@ -55,6 +57,7 @@ export function toChatMsg(row: Partial<ChatMsg> & { id: string; author_id: strin
     attachments: row.attachments ?? [],
     visibility: row.visibility ?? "todos",
     character_id: row.character_id ?? null,
+    whisper_to: row.whisper_to ?? null,
   };
 }
 
