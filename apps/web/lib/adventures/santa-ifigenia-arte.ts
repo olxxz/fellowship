@@ -1,7 +1,7 @@
 // Ilustrações em ASCII do "O Santa Ifigênia" (geradas a partir de desenhos a tinta, mesmo estilo do Farol).
 // Chaves: cena, "capa", "item-<chave>" e "npc-<chave>".
 export const ARTE: Record<string, string> = {
-  "capa": [
+  capa: [
     "                     =h*-.      ::",
     "                    .bhoo+=-    apho-.",
     "                  -=*k+=~    ,:+p*==,,, ,",
@@ -26,7 +26,7 @@ export const ARTE: Record<string, string> = {
     "      .:=++oo,   ~abdd=~**kb*~. ~~   -*- -~,,:,",
     "                 ,.  ~~.       -+:",
   ].join("\n"),
-  "conves": [
+  conves: [
     "              ,=--:-o+kpd:",
     "              ~h*+++dB@@@*",
     "              aqbhaapW#@@b",
@@ -54,7 +54,7 @@ export const ARTE: Record<string, string> = {
     "    .,--.:~:  :*~,::~a~--:~*~,:-,,.",
     "         .    ..     .      .  .",
   ].join("\n"),
-  "tome": [
+  tome: [
     "           .ha*++=~~~~-:,:,,,,...",
     "           +d+=+=~-~==~**+=+o+++~~~=o=",
     "           bqaaa*~:,:*bmmb+-:.,::,,-qW,",
@@ -105,7 +105,7 @@ export const ARTE: Record<string, string> = {
     "        ,+bW#@@#@@@%Wb+,",
     "            -awWWqo-",
   ].join("\n"),
-  "lino": [
+  lino: [
     "                    ,*hmwo-",
     "                   ~8&qMWqWm,",
     "                   *@@%mW@@@=",
@@ -210,7 +210,7 @@ export const ARTE: Record<string, string> = {
     "                       =hkhhhbwwwmmmmmwqdko~.",
     "                        .:-~-:,,::---::,.",
   ].join("\n"),
-  "porao": [
+  porao: [
     "     ...                            ....",
     "   ,kbkah,  .... .-+*~:++=...   . ,kaadq-",
     " oo*ooo*8Maho*=~+apWMmhwWBk+=++===owbhhb**o",
@@ -237,7 +237,7 @@ export const ARTE: Record<string, string> = {
     "oa+*ahW@q            ,:            w@k+kbp%M.",
     "=hkkhbwMo                          oMpbqpqmb",
   ].join("\n"),
-  "inscricao": [
+  inscricao: [
     "            ,~+**=-.          .-+*o*+~.",
     "           ,dw@@@Bh~.        ,ow#@@@@@k",
     "           -kp@@%Ma,        .-opM%@@@8d.",
@@ -283,7 +283,7 @@ export const ARTE: Record<string, string> = {
     " *qdpMwpwW8&%#&8BMW@@@#B8%%%8Wwda*hqW8%#@@@@@@@@@@%8",
     "          .,:~+ooakho+- .,-~=++++=+ohkkkkkkhao*+~-,.",
   ].join("\n"),
-  "capitao": [
+  capitao: [
     "                 .,:-:,,              ,~++=:",
     "            ,=hpddmMmwmMWwb+,...      kMq8@w.",
     "         .+dW@@@BmmW&%#@@@@@Maabb*-.  +Wp%@h",
@@ -333,7 +333,7 @@ export const ARTE: Record<string, string> = {
     "       ,-~+p8&@@@#%88%#%&@8qb=oohMpkk-",
     "             .-~=~:..:-,,=~.    .",
   ].join("\n"),
-  "carta": [
+  carta: [
     "                                 ,:-~==o*",
     "                     .,,:-~===+==++~:,,:qk",
     "          .,,::-~~~~~~~~~--:,....    . ,bd:",
@@ -356,7 +356,7 @@ export const ARTE: Record<string, string> = {
     "      ,m@@@%Bwdka*~:.",
     "        --:.",
   ].join("\n"),
-  "ancora": [
+  ancora: [
     "            .W%ho",
     "            .qBMd",
     "            ~kW%#*",
@@ -383,7 +383,7 @@ export const ARTE: Record<string, string> = {
     "           ~d#@@%d=.",
     "             :bd:",
   ].join("\n"),
-  "leme": [
+  leme: [
     "                       .~=.",
     "                       =+&q",
     "                       =k#b",
@@ -437,7 +437,7 @@ export const ARTE: Record<string, string> = {
     "              -8Wm*  ,,,,. .::. a8Wd.",
     "               ,=,               .:",
   ].join("\n"),
-  "naufragio": [
+  naufragio: [
     "                          =++h~",
     "                        ,+aom@8:",
     "                       op+-p@#*",
@@ -510,7 +510,7 @@ export const ARTE: Record<string, string> = {
     "       ...-*kda=*hq&##8mwqdbho=:",
     "             .,:,.,~++=:,,,",
   ].join("\n"),
-  "mar": [
+  mar: [
     "                            ,",
     "                        ~o=bk*~",
     "                       .pwwBMqh-",
@@ -537,7 +537,7 @@ export const ARTE: Record<string, string> = {
     "          k@@@@##@@#B8Ma-",
     "          .=aha*++~:..",
   ].join("\n"),
-  "pedras": [
+  pedras: [
     "       =k+:.",
     "      *##kkqa+ah+~,",
     "     .B@wkB8bhhW%Mwpbh:",
@@ -565,7 +565,7 @@ export const ARTE: Record<string, string> = {
     "     +w&@@@@#@@@&@B8@@#8mo",
     "       :+*=*oahahh,.==~:",
   ].join("\n"),
-  "torre": [
+  torre: [
     "                ,:-~~~=**o*=-.",
     "             ,=+-,,.  ,-*dB%%Bqa:",
     "           ,hpo::::-~~~~+hq8#@@@%d:",
@@ -593,7 +593,7 @@ export const ARTE: Record<string, string> = {
     "          .:,      ,*dMMdhM@M~:apa.",
     "                      ,,  ,=**o*:",
   ].join("\n"),
-  "resposta": [
+  resposta: [
     "                ,,,,",
     "              ,hkkmMb-",
     "              ~&wkkqMd~",
@@ -645,7 +645,7 @@ export const ARTE: Record<string, string> = {
     "                -hwwdba~.",
     "                ::,.",
   ].join("\n"),
-  "fundo": [
+  fundo: [
     "             .ao*+==~--+o+:....",
     "             -d8%%&BWBB%@&Mwqqpdbbbq+",
     "             =k%@&wbaaa++akpwM&#@%b&b",

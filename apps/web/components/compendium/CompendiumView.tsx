@@ -147,6 +147,12 @@ export function CompendiumView({
             canEdit={canEdit}
             inSpace={!!container.spaceId}
             onEdit={() => setEditing(open)}
+            all={allEntries}
+            onOpen={(id) => setOpenId(id)}
+            onVariant={() =>
+              // Rascunho sem id: o editor cria uma entrada nova, já ligada à base.
+              setEditing({ ...open, id: "", name: `${open.name} `, revealed: false, data: { ...open.data, base: { id: open.id, number: open.number, name: open.name } } })
+            }
             campaignId={container.campaignId}
             onChanged={refresh}
             onDeleted={() => {
@@ -169,7 +175,7 @@ export function CompendiumView({
             setEditing(null);
             setOpenId(id);
             // Criada dentro da campanha: já entra no compêndio dela.
-            if (container.campaignId && editing === "nova") await getBrowserClient().rpc("set_entry_campaign", { p_entry: id, p_campaign: container.campaignId, p_in: true });
+            if (container.campaignId && (editing === "nova" || (editing && !editing.id))) await getBrowserClient().rpc("set_entry_campaign", { p_entry: id, p_campaign: container.campaignId, p_in: true });
             refresh();
           }}
         />
@@ -238,6 +244,9 @@ export function EntryThumb({ entry, size = "md" }: { entry: Pick<CompendiumEntry
   );
 }
 
+/** Tipos que podem ter versões específicas (o martelo de guerra → o martelo de guerra ancestral do Bjørn). */
+const VARIANT_KINDS = new Set<CompendiumKind>(["item", "arma", "armadura", "magia", "criatura", "personagem"]);
+
 function EntryDetail({
   entry,
   canEdit,
@@ -246,6 +255,9 @@ function EntryDetail({
   onChanged,
   onDeleted,
   campaignId,
+  all = [],
+  onOpen,
+  onVariant,
 }: {
   entry: CompendiumEntry;
   canEdit: boolean;
@@ -254,7 +266,12 @@ function EntryDetail({
   onChanged: () => void;
   onDeleted: () => void;
   campaignId?: string;
+  all?: CompendiumEntry[];
+  onOpen?: (id: string) => void;
+  onVariant?: () => void;
 }) {
+  const base = entry.data.base as { id: string; number: number; name: string } | undefined;
+  const variants = all.filter((e) => (e.data.base as { id?: string } | undefined)?.id === entry.id);
   const [pending, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
   const fields = KIND_FIELDS[entry.kind] ?? [];
@@ -278,6 +295,27 @@ function EntryDetail({
       )}
       {effects.length > 0 && <EffectsList effects={effects} />}
       {entry.body && <div className={styles.body}>{entry.body}</div>}
+      {base && (
+        <p className={styles.help}>
+          Versão específica de{" "}
+          <button type="button" className={styles.linkButton} onClick={() => onOpen?.(base.id)} disabled={!all.some((e) => e.id === base.id)}>
+            nº{base.number} {base.name}
+          </button>
+        </p>
+      )}
+      {variants.length > 0 && (
+        <div className={styles.help}>
+          Versões específicas:{" "}
+          {variants.map((v, i) => (
+            <span key={v.id}>
+              {i > 0 && ", "}
+              <button type="button" className={styles.linkButton} onClick={() => onOpen?.(v.id)}>
+                nº{v.number} {v.name}
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       {entry.tags.length > 0 && (
         <p className={styles.tags}>
           {entry.tags.map((t) => (
@@ -293,6 +331,11 @@ function EntryDetail({
           <Button icon="pencil" onClick={onEdit}>
             Editar
           </Button>
+          {inSpace && onVariant && VARIANT_KINDS.has(entry.kind) && (
+            <Button icon="plus" onClick={onVariant}>
+              Criar versão específica
+            </Button>
+          )}
           {inSpace && (
             <Button
               icon={entry.revealed ? "eyeOff" : "eye"}
@@ -381,7 +424,7 @@ function EntryEditor({
     if (!name.trim()) return toast.error("Dê um nome.");
     setBusy(true);
     const { data: id, error } = await getBrowserClient().rpc("save_compendium_entry", {
-      p_id: entry?.id ?? null,
+      p_id: entry?.id || null,
       p_space: container.spaceId ?? null,
       p_pack: container.packId ?? null,
       p_kind: kind,
@@ -402,12 +445,12 @@ function EntryEditor({
     });
     setBusy(false);
     if (error) return void toast.error(error.message);
-    toast.success(entry ? "Entrada salva" : "Entrada criada");
+    toast.success(entry?.id ? "Entrada salva" : "Entrada criada");
     onSaved(id as string);
   }
 
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={entry ? `Editar nº${entry.number}` : "Nova entrada"}>
+    <Modal open onOpenChange={(o) => !o && onClose()} title={entry?.id ? `Editar nº${entry.number}` : entry ? `Versão específica de nº${entry.number}` : "Nova entrada"}>
       <form className={styles.form} onSubmit={save}>
         <div className={styles.kindPicker} role="radiogroup" aria-label="Tipo">
           {KINDS.map((k) => (
@@ -492,7 +535,7 @@ function EntryEditor({
           </label>
         )}
         <Button type="submit" variant="primary" loading={busy} loadingLabel="Salvando…">
-          {entry ? "Salvar" : "Criar"}
+          {entry?.id ? "Salvar" : "Criar"}
         </Button>
       </form>
       {searching && (

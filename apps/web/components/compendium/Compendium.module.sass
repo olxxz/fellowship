@@ -394,3 +394,17 @@
     line-height: 1
     font-size: min(calc(100cqw / var(--cols) / 0.6), calc(100cqh / var(--rows)))
     white-space: pre
+
+.linkButton
+  font: inherit
+  padding: 0
+  border: 0
+  background: none
+  color: var(--accent-text)
+  cursor: pointer
+  &:hover
+    text-decoration: underline
+  &:disabled
+    color: inherit
+    cursor: default
+    text-decoration: none

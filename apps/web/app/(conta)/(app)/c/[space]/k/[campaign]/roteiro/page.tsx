@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Roteiro } from "@/components/adventure/Roteiro";
+import { RoteiroActions } from "@/components/adventure/RoteiroActions";
 import page from "@/components/compendium/Compendium.module.sass";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { adventureById } from "@/lib/adventures";
@@ -25,7 +26,10 @@ export default async function RoteiroPage({ params }: { params: Promise<{ space:
               Esta campanha não veio de uma aventura. Escolha uma em <Link href="/a">Aventuras</Link> e use “Mestrar com o grupo”.
             </p>
           ) : (
-            <Roteiro adventure={a} />
+            <>
+              <RoteiroActions spaceId={space} campaignId={campaign} />
+              <Roteiro adventure={a} />
+            </>
           )}
         </div>
       </main>

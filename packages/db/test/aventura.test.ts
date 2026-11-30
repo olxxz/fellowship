@@ -45,12 +45,24 @@ describe("aventura levada para a campanha", () => {
     expect(rows[0]!.data).toMatchObject({ arte: "o\n|", aventura: "santa-ifigenia", aventuraChave: "personagem:tome" });
   });
 
+  it("asset de saga é um só, venha de qual aventura vier", async () => {
+    const a = JSON.stringify([{ key: "saga:sino-de-vel:badalo", kind: "item", name: "Badalo de bronze" }]);
+    expect(await as(db, ana, () => one(db, "select public.import_adventure($1, 'santa-ifigenia', $2::jsonb) as n", [campaign, a]))).toEqual({ n: 1 });
+    expect(await as(db, ana, () => one(db, "select public.import_adventure($1, 'farol-de-vel', $2::jsonb) as n", [other, a]))).toEqual({ n: 0 });
+    const r = await one<{ tags: string[]; ids: string[] }>(db, "select tags, campaign_ids as ids from public.compendium_entries where data->>'aventuraChave' = 'saga:sino-de-vel:badalo'");
+    expect(r.tags.sort()).toEqual(["aventura:farol-de-vel", "aventura:santa-ifigenia"]);
+    expect(r.ids.sort()).toEqual([campaign, other].sort());
+    // Chave local igual em outra aventura não se mistura.
+    const l = JSON.stringify([{ key: "item:badalo", kind: "item", name: "Badalo" }]);
+    expect(await as(db, ana, () => one(db, "select public.import_adventure($1, 'farol-de-vel', $2::jsonb) as n", [other, l]))).toEqual({ n: 1 });
+  });
+
   it("importar de novo (ou em outra campanha) não repete: só liga", async () => {
     expect(await as(db, ana, () => one(db, "select public.import_adventure($1, 'santa-ifigenia', $2::jsonb) as n", [campaign, entries]))).toEqual({ n: 0 });
     expect(await as(db, ana, () => one(db, "select public.import_adventure($1, 'santa-ifigenia', $2::jsonb) as n", [other, entries]))).toEqual({ n: 0 });
     const r = await one<{ c: number; ids: string[] }>(
       db,
-      "select count(*)::int as c, (select campaign_ids from public.compendium_entries where space_id is not null limit 1) as ids from public.compendium_entries where space_id is not null",
+      "select count(*)::int as c, (select campaign_ids from public.compendium_entries where name = 'Tomé') as ids from public.compendium_entries where 'aventura:santa-ifigenia' = any (tags) and data->>'aventuraChave' not like 'saga:%'",
     );
     expect(r.c).toBe(3);
     expect(r.ids.sort()).toEqual([campaign, other].sort());

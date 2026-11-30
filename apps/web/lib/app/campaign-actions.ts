@@ -225,6 +225,60 @@ export async function mestrarAventuraAction(input: { adventureId: string; spaceI
   if (error || typeof data !== "string") return { error: message(error, "Não foi possível criar a campanha.") };
   const imported = await supabase.rpc("import_adventure", { p_campaign: data, p_adventure: a.id, p_entries: adventureEntries(a, { arte: input.arte }) });
   if (imported.error) return { error: message(imported.error, "A campanha foi criada, mas não deu para importar a aventura.") };
+  await insertAdventureNpcs(supabase, data, a.id);
   revalidatePath(`/c/${input.spaceId}`, "layout");
   redirect(campaignAppHref(input.spaceId, data, "roteiro"));
+}
+
+type Supa = Awaited<ReturnType<typeof requireAccount>>["supabase"];
+
+/** Fichas de NPC (escondidas) para os personagens da aventura que a campanha ainda não tem (pelo nome). */
+async function insertAdventureNpcs(supabase: Supa, campaignId: string, adventureId: string) {
+  const { adventureById } = await import("@/lib/adventures");
+  const { emptyHomebrew } = await import("@/lib/sheets/homebrew");
+  const a = adventureById(adventureId);
+  if (!a?.personagens) return 0;
+  const { data: existing } = await supabase.from("characters").select("name").eq("campaign_id", campaignId).eq("kind", "npc");
+  const have = new Set((existing ?? []).map((c: { name: string }) => c.name.toLowerCase()));
+  const rows = Object.values(a.personagens)
+    .filter((n) => !have.has(n.nome.toLowerCase()))
+    .map((n) => ({
+      campaign_id: campaignId,
+      owner_id: null,
+      kind: "npc",
+      name: n.nome.slice(0, 80),
+      color: a.cor.toLowerCase(),
+      portrait_url: null,
+      template: "homebrew",
+      revealed: false,
+      sheet: { ...emptyHomebrew(), notas: n.descricao },
+    }));
+  if (!rows.length) return 0;
+  const { error } = await supabase.from("characters").insert(rows);
+  if (error) console.error("fichas de NPC da aventura", error);
+  return error ? 0 : rows.length;
+}
+
+/** Cria as fichas de NPC da aventura numa campanha que já veio dela (para quem importou antes desse recurso). */
+export async function createAdventureNpcsAction(spaceId: string, campaignId: string): Promise<Result & { count?: number }> {
+  const { supabase } = await requireAccount();
+  const { data } = await supabase.from("campaigns").select("adventure_id").eq("id", campaignId).maybeSingle<{ adventure_id: string | null }>();
+  if (!data?.adventure_id) return { error: "Esta campanha não veio de uma aventura." };
+  const count = await insertAdventureNpcs(supabase, campaignId, data.adventure_id);
+  revalidatePath(`/c/${spaceId}/k/${campaignId}`, "layout");
+  return { count };
+}
+
+/** Importa de novo os assets da aventura (traz os novos e liga os da saga; não repete os que já estão lá). */
+export async function reimportAdventureAction(spaceId: string, campaignId: string): Promise<Result & { count?: number }> {
+  const { adventureById } = await import("@/lib/adventures");
+  const { adventureEntries } = await import("@/lib/adventures/campaign");
+  const { supabase } = await requireAccount();
+  const { data } = await supabase.from("campaigns").select("adventure_id").eq("id", campaignId).maybeSingle<{ adventure_id: string | null }>();
+  const a = data?.adventure_id ? adventureById(data.adventure_id) : undefined;
+  if (!a) return { error: "Esta campanha não veio de uma aventura." };
+  const r = await supabase.rpc("import_adventure", { p_campaign: campaignId, p_adventure: a.id, p_entries: adventureEntries(a, { arte: true }) });
+  if (r.error) return { error: message(r.error, "Não deu para atualizar os assets.") };
+  revalidatePath(`/c/${spaceId}/k/${campaignId}`, "layout");
+  return { count: r.data as number };
 }
