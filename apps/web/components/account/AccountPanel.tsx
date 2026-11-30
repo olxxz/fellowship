@@ -9,7 +9,7 @@ import { MesaDock } from "./MesaDock";
 import styles from "@/components/shell/UserPanel.module.sass";
 import { ThemeMenuGroup } from "@/components/shell/ThemeMenuGroup";
 import { useOptionalVoice } from "@/lib/livekit/VoiceProvider";
-import { campaignHref, editProfileHref, friendsHref, myProfileHref } from "@/lib/routes";
+import { editProfileHref, friendsHref, myProfileHref } from "@/lib/routes";
 
 export interface AccountProfile {
   id: string;
@@ -118,15 +118,6 @@ export function AccountPanel({ profile }: { profile: AccountProfile }) {
             )}
             <Menu.Separator />
             <ThemeMenuGroup />
-            <Menu.Separator />
-            <Menu.Group label="Explorar">
-              <Menu.LinkItem icon="dice" render={<Link href={campaignHref("vel", "maldicao")} />}>
-                Protótipo da Mesa
-              </Menu.LinkItem>
-              <Menu.LinkItem icon="grid" render={<Link href="/design-system" />}>
-                Design system
-              </Menu.LinkItem>
-            </Menu.Group>
             <Menu.Separator />
             <Menu.Item icon="doorOpen" tone="danger" onClick={() => logout.current?.requestSubmit()}>
               Sair da conta

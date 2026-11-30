@@ -49,8 +49,8 @@ export function Landing({ account }: { account?: LandingAccount | null }) {
             <Avatar name={account.display_name} src={account.avatar_url ?? undefined} color={account.color} size={36} />
           </Link>
         ) : (
-          <Link className={styles.headerLink} href={authEnabled ? "/entrar" : "/design-system"}>
-            {authEnabled ? "Entrar" : "Design system"}
+          <Link className={styles.headerLink} href={authEnabled ? "/entrar" : "/aventuras"}>
+            {authEnabled ? "Entrar" : "Aventuras"}
           </Link>
         )}
       </header>

@@ -1,7 +1,6 @@
 "use client";
 
 import { Avatar, IconButton, Menu } from "@fellowship/ui";
-import Link from "next/link";
 import { characters } from "@/lib/demo/data";
 import { selectableUsers, useDemo } from "@/lib/demo/store";
 import { useFlag } from "@/lib/prefs";
@@ -44,8 +43,6 @@ export function UserPanel() {
               })}
             </Menu.RadioGroup>
           </Menu.Group>
-          <Menu.Separator />
-          <Menu.LinkItem render={<Link href="/design-system" />}>Design system</Menu.LinkItem>
         </Menu.Popup>
       </Menu.Root>
     </div>
