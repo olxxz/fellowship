@@ -51,6 +51,8 @@ export function MapBoard({
   onNotes,
   onAddHere,
   zoomHost,
+  activeTokenId,
+  onAddToCombat,
 }: {
   api: MapApi;
   scene: MapScene;
@@ -71,6 +73,10 @@ export function MapBoard({
   onAddHere: (x: number, y: number) => void;
   /** Onde pôr os botões de zoom (a coluna da esquerda). Sem ele, ficam no canto do mapa. */
   zoomHost?: HTMLElement | null;
+  /** Ficha da vez no combate (acesa no mapa). */
+  activeTokenId?: string | null;
+  /** Mestre com combate aberto: pôr esta ficha no combate. */
+  onAddToCombat?: (t: MapToken) => void;
 }) {
   const { data, pings, rpc, ping, dragRef, moveLocal } = api;
   const viewport = useRef<HTMLDivElement>(null);
@@ -490,7 +496,7 @@ export function MapBoard({
                 <button
                   key={t.id}
                   type="button"
-                  className={cx(styles.token, movable && styles.movable, dragging === t.id && styles.dragging, c?.owner_id === meId && styles.mine, t.hidden && styles.hidden)}
+                  className={cx(styles.token, movable && styles.movable, dragging === t.id && styles.dragging, c?.owner_id === meId && styles.mine, t.hidden && styles.hidden, activeTokenId === t.id && styles.activeTurn)}
                   aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", arraste para mover (setas também)" : ""}`}
                   title={t.label}
                   {...tokenProps(t)}

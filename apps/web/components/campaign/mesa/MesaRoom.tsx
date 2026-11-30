@@ -25,6 +25,7 @@ import styles from "./Mesa.module.sass";
 import { useMesaFeed } from "./useMesaFeed";
 import { MapBoard, type GridSpec } from "./map/MapBoard";
 import { MesaFeed, type FeedMsg } from "./MesaFeed";
+import { InitiativeBar, ordered, useCombats } from "./Initiative";
 import { NotesModal, SceneSettingsPanel, ScenesPanel, TokenModal, TokensPanel } from "./map/MapPanels";
 import { useMapData, type MapApi, type MapData } from "./map/useMapData";
 import { useShell } from "@/components/shell/ShellContext";
@@ -103,6 +104,10 @@ export function MesaRoom(props: {
   const mapMode = !!scene;
   const [gridPreview, setGridPreview] = useState<GridSpec | null>(null);
   const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
+  // Combate: o da cena aberta (ou o conjunto, de várias cenas).
+  const combat = useCombats(campaign.id);
+  const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
+  const currentCombatant = activeCombat ? ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null : null;
   const grid: GridSpec = gridPreview ?? {
     cell: scene?.grid_cell ?? null,
     x: scene?.grid_x ?? 0,
@@ -253,6 +258,18 @@ export function MesaRoom(props: {
       text: m.content.length > 180 ? `${m.content.slice(0, 180)}…` : m.content,
     });
   });
+
+  /** Rola na mesa e devolve o total (para iniciativa). */
+  async function rollTotal(formula: string, label: string, characterId: string | null, hidden: boolean): Promise<number | null> {
+    if (!ingame) return null;
+    const res = await fetch("/api/rolar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channelId: ingame.channel.id, formula, label, hidden, characterId }) });
+    const data = (await res.json().catch(() => ({}))) as { message?: { content: string }; error?: string };
+    if (!res.ok || !data.message) {
+      toast.error(data.error ?? "Não foi possível rolar.");
+      return null;
+    }
+    return (JSON.parse(data.message.content) as { total: number }).total;
+  }
 
   async function postRoll(formula: string, hidden: boolean, label?: string, characterId?: string | null) {
     if (!ingame) return;
@@ -579,6 +596,17 @@ export function MesaRoom(props: {
                 onNotes={setNotesFor}
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
                 zoomHost={zoomHost}
+                activeTokenId={currentCombatant?.token_id ?? null}
+                onAddToCombat={
+                  isMaster && activeCombat
+                    ? async (t) => {
+                        if (combat.combatants.some((c) => c.combat_id === activeCombat.id && c.token_id === t.id)) return void toast.info(`${t.label} já está no combate.`);
+                        const { error } = await getBrowserClient().rpc("add_combatant", { p_combat: activeCombat.id, p_label: t.label, p_color: t.color, p_token: t.id, p_character: t.character_id, p_hidden: t.hidden });
+                        if (error) toast.error(error.message);
+                        else void combat.reload();
+                      }
+                    : undefined
+                }
               />
               <div className={styles.hudTop}>
                 <div className={styles.hudSeats}>{seatCards}</div>
@@ -608,6 +636,7 @@ export function MesaRoom(props: {
               {isMaster && (
                 <MapToolbar
                   zoomRef={setZoomHost}
+                  onCombat={() => void combat.reload()}
                   api={map}
                   campaign={campaign}
                   scene={scene}
@@ -673,6 +702,16 @@ export function MesaRoom(props: {
           )}
 
           <DiceStage ref={dice} />
+          {activeCombat && (
+            <InitiativeBar
+              combat={activeCombat}
+              combatants={combat.combatants}
+              isMaster={isMaster}
+              myCharacterIds={new Set(myCharacters.map((c) => c.id))}
+              rollFor={(c) => rollTotal("1d20", `Iniciativa: ${c.label}`, c.character_id && (isMaster || myCharacters.some((m) => m.id === c.character_id)) ? c.character_id : null, isMaster && c.hidden)}
+              onChange={() => void combat.reload()}
+            />
+          )}
           {bubbles.length > 0 && (
             <ol className={styles.bubbles} aria-live="polite">
               {bubbles.map((b) => (
@@ -830,8 +869,10 @@ function MapToolbar({
   onAddToken,
   onEditToken,
   zoomRef,
+  onCombat,
 }: {
   zoomRef: (el: HTMLElement | null) => void;
+  onCombat: () => void;
   api: MapApi;
   campaign: Campaign;
   scene: NonNullable<ReturnType<MapApi["data"]["scenes"]["find"]>>;
@@ -860,6 +901,28 @@ function MapToolbar({
         <Popover.Trigger render={<IconButton icon="users" label="Fichas e biblioteca" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Fichas">
           <TokensPanel api={api} scene={scene} onAdd={onAddToken} onEdit={onEditToken} />
+        </Popover.Popup>
+      </Popover.Root>
+      <Popover.Root>
+        <Popover.Trigger render={<IconButton icon="sword" label="Combate (iniciativa e turnos)" tooltipSide="right" />} />
+        <Popover.Popup side="right" align="start" title="Combate">
+          <div className={styles.sceneForm}>
+            <p className={styles.voiceStatus}>Iniciativa e turnos. N passa o turno, Shift+N volta.</p>
+            {(["cena", "conjunto"] as const).map((mode) => (
+              <Button
+                key={mode}
+                variant={mode === "cena" ? "mesa" : "secondary"}
+                onClick={async () => {
+                  const { error } = await getBrowserClient().rpc("start_combat", { p_campaign: campaign.id, p_scene: mode === "cena" ? scene.id : null });
+                  if (error) toast.error(error.message);
+                  else toast.success(mode === "cena" ? "Combate começou nesta cena" : "Combate conjunto começou", mode === "cena" ? "Quem está na cena entrou. Rolem a iniciativa." : "Ponha os combatentes das outras cenas pela barra de iniciativa.");
+                  onCombat();
+                }}
+              >
+                {mode === "cena" ? "Começar nesta cena (com as fichas dela)" : "Combate conjunto (várias cenas)"}
+              </Button>
+            ))}
+          </div>
         </Popover.Popup>
       </Popover.Root>
       <span className={styles.hudToolsSep} />

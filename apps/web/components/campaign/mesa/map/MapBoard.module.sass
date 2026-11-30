@@ -292,3 +292,9 @@
     min-width: 44px
     padding: 0
     text-shadow: none
+
+// A vez no combate: anel dourado em volta da ficha.
+.activeTurn
+  z-index: 3
+  .face
+    box-shadow: 0 0 0 calc(4px / var(--z)) var(--mesa-gold), 0 0 calc(18px / var(--z)) var(--mesa-gold)

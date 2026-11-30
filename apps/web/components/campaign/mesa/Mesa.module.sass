@@ -859,3 +859,95 @@
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.25)
 .feedOpen .feedName
   color: color-mix(in srgb, var(--player-color, var(--text)) 70%, var(--text))
+
+// Iniciativa: faixa no topo, no centro. A vez acesa na cor de quem joga.
+.initiative
+  position: absolute
+  top: var(--space-3)
+  left: 50%
+  transform: translateX(-50%)
+  z-index: 7
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  max-width: calc(100% - 2 * var(--space-3) - 120px)
+  padding: 4px 6px 4px var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: color-mix(in srgb, var(--bg-content) 88%, transparent)
+  backdrop-filter: blur(10px)
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.3)
+  @include mobile
+    top: auto
+    bottom: calc(var(--space-2) + 72px)
+    max-width: calc(100% - 2 * var(--space-2))
+
+.initRound
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  @include text-label
+  color: var(--mesa-gold)
+
+.initList
+  display: flex
+  gap: 4px
+  min-width: 0
+  margin: 0
+  padding: 0
+  list-style: none
+  overflow-x: auto
+  scrollbar-width: none
+
+.initItem
+  flex: none
+  display: flex
+  align-items: center
+  gap: 4px
+  padding: 2px 4px 2px 8px
+  border: 1px solid transparent
+  border-left: 3px solid var(--init)
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  @include text-body-sm
+
+.initCurrent
+  border-color: var(--init)
+  background: color-mix(in srgb, var(--init) 25%, var(--bg-raised))
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--init) 40%, transparent)
+
+.initHidden
+  opacity: 0.55
+
+.initName
+  max-width: 110px
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+  font-weight: 600
+
+.initValue
+  display: inline-flex
+  align-items: center
+  font-variant-numeric: tabular-nums
+  input
+    width: 40px
+    min-height: 28px
+    padding: 0 4px
+    border: 1px solid var(--border)
+    border-radius: var(--radius-sm)
+    background: var(--bg-content)
+    color: var(--text)
+    text-align: center
+    font: inherit
+    -moz-appearance: textfield
+    &::-webkit-inner-spin-button, &::-webkit-outer-spin-button
+      -webkit-appearance: none
+
+.initControls
+  flex: none
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  padding-left: var(--space-2)
+  border-left: 1px solid var(--border)
