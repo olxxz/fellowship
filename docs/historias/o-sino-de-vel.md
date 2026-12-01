@@ -4,153 +4,151 @@ Uma história só, em três capítulos, jogados em ordem (cada um só abre depoi
 verdade por trás de tudo: o que aconteceu, por que importa e as regras do sobrenatural. As cenas não podem contradizer
 o que está aqui.
 
+Ordem de trabalho: **verdade** (fechada) → provas e pistas → cenas → texto.
+
 ## O que a história responde
 
-A pergunta central não é "o que é o sino", é **por que isso importa**: um amor que se recusa a acabar e que custa a vida
-de outras pessoas. Os dois amantes não são vilões; só querem se ouvir. O jogador decide se reunir os dois vale o preço,
-e o jogador tem um laço com isso: é bisneto de um dos afogados.
+A pergunta central não é "o que é o sino", é **por que isso importa**: dois amantes que foram separados por todo mundo
+(família, igreja, vila, comércio) e que até hoje se chamam através da baía. Eles não são vilões; só querem se ouvir. O
+chamado deles custa a vida de outras pessoas. O jogador decide o que fazer com isso, e tem um laço com a história: é
+neto de um dos afogados.
 
 Regras de escrita:
 
 - Cada capítulo responde pelo menos uma pergunta e abre no máximo uma.
+- Nem toda cena precisa revelar algo: há cenas só para a vila e as pessoas crescerem.
+- Vel é uma comunidade, não só pescaria: padre, escrivão, ferreiro, parteira, carpinteiro de barcos, salineira,
+  tecelã, sacristão, festas, brigas, fofoca. No fim, tudo leva ao mar.
 - O sobrenatural é sutil: nada aparece, tudo se ouve. Ninguém vê fantasma; vê-se gente cantando, maré errada, névoa
   que não sai.
 - Ninguém em Vel diz "Chamado da Onda". O povo diz **a Loucura** ou **a Loucura do Mar** ("pegou a Loucura", "o mar
-  levou mais um para a Loucura"). "Chamado da Onda" é o nome que Valério escreveu na carta e que a Ilda copiou no diário.
+  levou mais um para a Loucura"). "Chamado da Onda" é nome de livro, de quem escreve.
 
 ## Mundo
 
-- **Época**: medieval tardio, sem datas. Naus a vela, sinos de bronze, farol que é torre com fogo e lanterna a óleo,
-  vilas de pescadores. Os dois tempos da história ficam cem anos um do outro.
+- **Época**: medieval tardio, sem datas. Caravelas e naus, sinos de bronze, farol que é torre com fogo e sino de névoa,
+  vilas de pescadores.
 - **Sobrenatural**: só humanos. O mar, os mortos e os sinos. Criaturas ficam para outras histórias do mesmo mundo.
-- **Vel**: vila numa baía mansa demais, com cais de madeira, casas baixas, a taberna da Rosa ("A Âncora Torta") e o
-  farol no penhasco. Todo mundo conhece todo mundo, e ninguém fala do sino.
-- **O porto do norte**: cidade grande, de onde saíram o Santa Ifigênia, o mestre Valério e a família de Tomé.
+- **Vel**: vila numa baía mansa demais, com baixios traiçoeiros na entrada, cais de madeira, casas baixas, capela com
+  cemitério murado, a taberna da Rosa ("A Âncora Torta") e o farol no penhasco, de frente para os baixios.
+- **O porto do norte**: cidade grande. Lá ficam a casa dos Avelar e a fundição de sinos onde Tomé foi aprendiz.
 
 ## A verdade
 
-### Marina e Valério
+### Os amantes
 
-- **Marina** era a mulher de **mestre Valério**, fundidor de sinos do porto do norte. Cantava no coro de São Brás e
-  cantava no cais toda vez que ele demorava na fundição; a canção dela (sem nome, "a de esperar") é a que os tomados
-  pela Loucura cantarolam.
-- Marina morreu no mar: foi ao sul ver a irmã a bordo da nau **Estrela d'Alva**, que afundou numa tempestade. O nome
-  está riscado na borda do sino de São Brás, o sétimo da lista.
-- Nos anos seguintes o mar devolveu à praia do porto do norte os sinos de sete navios afundados, entre eles o da Estrela
-  d'Alva. Valério, louco de luto, comprou todos. Os fundidores antigos diziam que **o bronze guarda a voz de quem morreu
-  perto dele**; Valério acreditou e quis ouvir a mulher de novo.
-- Fundiu dois sinos no mesmo vazamento, com esse "bronze afogado":
-  - o **sino de São Brás**, para a igreja nova do sul, onde ficou a voz de Marina;
-  - o **sino do farol de Vel**, com o mesmo bronze e **o sangue dele** no molde, para poder responder a ela para sempre.
-- Os dois são irmãos: quando um toca, o outro ouve. Se o sino de Marina chama e o de Valério responde, ela sossega.
-- Valério sabia que separar os sinos faria a voz de Marina chamar. Mas São Brás estava pago, e ele estava falido. Mandou
-  o sino para o sul pelo Santa Ifigênia, escreveu uma carta lacrada ao capitão ("perdoe-me") e mandou o aprendiz Tomé
-  junto, com o badalo do sino do farol, para que Vel pudesse responder no caminho.
-- **Por que Valério fica preso ao sino do farol, se não morreu ali?** O sangue no bronze é uma promessa. Ele morreu anos
-  depois, velho, longe do mar, e o sangue chamou a alma dele de volta para o sino do farol. Na noite do naufrágio ele
-  ainda está vivo: o sino do farol ainda não tem ninguém dentro, só a voz que o badalo dá. Por isso, naquela noite, o
-  badalo é tão importante.
+- **Leonor de Avelar**, filha de uma casa rica do porto do norte, prometida a um mercador.
+- **Duarte**, jogral (vivia de tocar e cantar em festas). Fez para ela uma **cantiga de amigo**: a da moça que pergunta
+  às ondas pelo amado. Ela cantava; a cantiga era dos dois. (A letra é nossa, no estilo das cantigas medievais.)
+- Na noite da fuga, Leonor tira do altar da capela da família a **Senhora dos Navegantes dos Avelar**, imagem oca de
+  bronze, da altura de uma criança (~60 kg): o dote que nunca teria e o dinheiro da vida nova, para vender no sul.
+- Leonor leva também, sem coragem de se desfazer, uma **travessa de cabelo com o brasão dos Avelar**.
+- Duarte vende a viola para pagar a passagem. A cantiga é a única coisa que ele guarda.
 
-### O Chamado da Onda (a Loucura)
+### A Corça (cerca de 85 anos antes de hoje)
 
-- **O que é**: Marina canta do fundo, chamando Valério. Quem ouve sente a falta de alguém que perdeu e começa a
-  cantarolar a canção dela, primeiro baixinho, depois sem parar. Os mais tomados entram no mar procurando.
-- **Quem ouve**: quem perdeu alguém para o mar. O luto afina o ouvido. Por cem anos só alguns em Vel ouviam, e a regra do
-  farol bastava: "o sino do farol tem que responder". Quando o sino do farol toca, Marina ouve uma voz conhecida e
-  sossega.
-- **O sangue de quem se afogou ouvindo** também ouve, e mais fundo: é por isso que a Loucura pega o jogador com tanta
-  força, e é por isso que ele, e só ele, vê as memórias no capítulo 2.
-- **Como resistir**: lembrar de quem se perdeu sem querer ir atrás (teste de Presença); tampar a escuta com outro som; o
-  sino do farol tocando.
+- Os dois descem para o sul como passageiros da caravela de carga **Corça**. O navio não é deles.
+- Uma tempestade joga a Corça nos baixios de Vel. Leonor desce ao porão para buscar a santa; a água entra, ela fica
+  presa. Duarte, já perto do bote, ouve e volta por ela. **Os dois morrem no porão.**
+- A Corça fica encalhada no raso. Na maré mais baixa do ano o casco aparece, e os pescadores encontram os dois: Leonor
+  apertando a santa contra o peito, Duarte segurando a santa pela base, tentando puxar tudo para cima. Os outros corpos
+  chegaram à praia espalhados; ninguém da tripulação sobreviveu e o livro de bordo se perdeu.
 
-### O Santa Ifigênia (cem anos antes)
+### O enterro, o registro e a família
 
-- Nau do capitão **Brandão**, saindo do porto do norte para o sul com o sino de São Brás no porão.
-- A bordo: **Tomé**, aprendiz de Valério, 22 anos, com a mulher **Clara** grávida no porto do norte; **Lino**, o
-  grumete, 13 anos, que perdeu o pai no mar; Brandão, que tem uma filha da idade do Lino e uma carta lacrada do mestre.
-- Na última escala antes de Vel, Tomé mandou uma carta para Clara: "Se eu não voltar, não me procure no mar. Procure o
-  sino. O mestre pediu perdão por alguma coisa que eu ainda não entendo." É essa carta que a família guardou por cem
-  anos e que o jogador traz no bolso.
-- O sino começa a tocar sozinho no porão quando a nau entra na baía de Vel. Lino é o primeiro a ouvir. A nau afunda
-  nos baixios, de noite, na névoa.
-- **Tomé morre.** Antes, entrega a caixa do badalo ao Lino e o amarra num barril. Lino é **o único sobrevivente**:
-  chega à praia ao pé do farol, entrega o badalo à faroleira **Joana**, que o pendura e escreve a regra no livro do
-  farol. Lino fica em Vel, casa com Joana anos depois. **A Ilda é bisneta dos dois.**
-- A placa de bronze com os sete nomes estava presa ao sino de São Brás com rebites de ferro. O ferro apodreceu em cem
-  anos.
+1. Ninguém sabe quem são. O padre enterra os dois **lado a lado**, dentro do muro, e registra: *"um homem e uma moça,
+   desconhecidos, achados juntos no porão da Corça, com uma imagem de bronze"*.
+2. O padre reconhece o **brasão dos Avelar** na travessa de cabelo e escreve à família.
+3. A resposta demora. Quando chega, os Avelar contam a versão deles: a filha foi **raptada** por um jogral ladrão de
+   santa. Reclamam a santa, que já não existe, e **não querem o corpo**: "quem foge assim já morreu para nós".
+4. O padre manda **tirar Duarte de perto dela e enterrá-lo fora do muro**, sem nome. Na margem do registro, com outra
+   tinta: *"Leonor de Avelar. O homem, raptor e ladrão, posto fora do sagrado. Reclamaram a santa, não o corpo."*
+5. O registro mente: foi ela quem escolheu fugir e foi ela quem tirou a santa do altar. **Duarte nunca é identificado**;
+   o nome dele só sobrevive na boca dos tomados pela Loucura (que dizem "Leonor" com as lembranças dele).
 
-### Por que agora todo mundo ouve
+### A santa vira dois sinos
 
-Três coisas na mesma semana:
+- Ninguém quer a santa. As mulheres de Vel não rezam para ela ("santa que fugiu com ladrão", "o que o mar devolve com
+  morto é do mar"). Pela regra da Igreja, imagem profanada não volta ao altar, mas o bronze pode ser fundido para uso
+  sagrado.
+- A capela já tem sino. O **farol novo** precisa de um **sino de névoa** (no nevoeiro a luz não adianta). O padre quer
+  o bronze longe da igreja, de frente para o mar: "o que o naufrágio trouxe, que sirva para evitar naufrágios". Vel
+  encomenda o sino à fundição do porto do norte e paga com a santa.
+- Os sinos nunca são só da santa: o bronze velho entra na liga com cobre e estanho novos.
+- O sino do farol é **pequeno e agudo** e precisa de pouco bronze. O fundidor serra **a base e o manto** (onde estavam as
+  mãos de Duarte) e guarda **o busto**, porque fundidor não gosta de derreter rosto de santo. **Duarte vai para o farol.
+  Leonor fica no busto**, numa prateleira da fundição. Os aprendizes dizem que a santa sem corpo chora de noite; Tomé
+  cresce ouvindo isso.
+- Uns vinte anos depois, o filho do mestre derrete o busto no **sino de São Brás**, **médio e grave**, para uma igreja
+  do sul. **Tomé ajuda nesse vazamento.**
+- Os dois sons viram pista: o chamado vem grave, do fundo; a resposta vem aguda, da torre.
 
-1. **O badalo velho do farol se partiu** na mão da Ilda. O sino do farol ficou mudo, e Marina não ouve resposta há duas
-   noites.
-2. **Tico**, neto de Bento, fisgou com a rede, no fundo da baía, a **placa de bronze com os sete nomes**. O barco dele
-   bateu nas pedras na volta. A placa está na casa de Bento, e perto dela a Loucura chega até quem nunca perdeu ninguém.
-3. **O jogador chegou.** O sangue de Tomé voltou à baía. Marina o reconhece: Tomé era o menino que carregava os moldes
-   do marido dela.
+### Só Duarte (de 85 a 62 anos antes de hoje)
+
+- Quase ninguém ouve. Uma ou outra pessoa enlutada escuta à noite, perto do farol, **uma voz de homem chamando um nome**.
+  Uma viúva enlouquece. O sino do farol toca sozinho de vez em quando.
+- Nasce o boato: **dois amantes que morreram em Vel e que, de noite, um chama pelo outro.**
+
+### O Santa Ifigênia (cerca de 62 anos antes de hoje)
+
+- Nau do capitão **Brandão**, saindo do porto do norte para o sul com o sino de São Brás no porão. A rota passa **ao
+  largo** de Vel, sem entrar na baía.
+- A bordo: **Tomé**, aprendiz da fundição, 22 anos, que acompanha o sino; a mulher dele, **Clara**, ficou grávida no
+  porto do norte. **Lino**, grumete de 13 anos, que perdeu o pai no mar. Brandão, que tem uma filha da idade do Lino.
+- Na última escala, Tomé manda uma carta para Clara. É essa carta que a família guardou e que o jogador traz no bolso.
+- Diante da costa de Vel, Leonor sente Duarte e chama. A tripulação muda aos poucos: homens andam de noite como
+  **sonâmbulos**, **choram** sem motivo, **se enfurecem** por nada e falam **recortes de lembranças de outro homem**
+  ("segura minha mão", "a canção é sua, eu só fiz", e um nome que ninguém conhece: Leonor). Lino cantarola uma cantiga
+  de moça que nunca aprendeu.
+- Brandão, dormindo acordado, vira o leme para a baía. O sino do farol responde sozinho. A nau bate **nos mesmos baixios
+  da Corça**. **Tomé morre. Lino é o único que chega à praia.**
+- **Joana**, filha do faroleiro, 14 anos, acha o Lino na praia. O faroleiro percebe que, quando o farol toca, o canto
+  para, e escreve a regra no livro do farol.
+
+### A Loucura (de 62 anos antes até hoje)
+
+- **O que é**: Leonor chama do fundo, cantando a cantiga com voz de mulher. Duarte responde pelo sino do farol quando ele
+  toca. Quem ouve sente a falta de alguém que perdeu e começa a cantarolar, primeiro baixinho, depois sem parar. Os mais
+  tomados andam como sonâmbulos, choram, se enfurecem, falam lembranças que não são deles e, no fim, entram no mar.
+- **Quem ouve**: quem perdeu alguém para o mar. O luto afina o ouvido. Com os anos, cada vez mais gente ouve.
+- **A regra**: uma noite respondida dá paz por um tempo. Responder virou dever do faroleiro, que toca toda noite.
+- **O sangue de quem se afogou ouvindo** também ouve, e mais fundo. Por isso a Loucura pega o jogador com tanta força, e
+  por isso ele vive as memórias do Santa Ifigênia.
+- **Como resistir**: lembrar de quem se perdeu sem querer ir atrás; tampar a escuta com outro som; o sino do farol
+  tocando.
+
+### Hoje
+
+- **O badalo do farol parte** na mão da Ilda. Duarte fica mudo, e Leonor chama mais alto do que nunca.
+- **O jogador chega.** É **neto de Tomé**: o filho que Clara esperava é o pai ou a mãe dele. O sangue de Tomé volta à
+  baía.
+- (Em aberto para a etapa das pistas: o que o Tico fisga no fundo da baía.)
+
+## Pessoas
+
+| Quem | Quando | O que sabe ou é |
+|---|---|---|
+| Leonor de Avelar | morta há ~85 anos | Está no sino de São Brás, no fundo da baía. Enterrada dentro do muro. |
+| Duarte | morto há ~85 anos | Está no sino do farol. Enterrado fora do muro, sem nome. |
+| O padre da época | morto | Enterrou os dois juntos, depois separou. Escreveu o registro e a margem. |
+| Os Avelar | porto do norte | Reclamaram a santa, não o corpo. |
+| Tomé | morto há ~62 anos | Avô do jogador. Ajudou a fundir o sino de São Brás. |
+| Clara | morta | Avó do jogador. Guardou a carta. |
+| Brandão | morto há ~62 anos | Capitão do Santa Ifigênia. |
+| Lino | morreu há poucos invernos | Único sobrevivente do Santa Ifigênia. Casou com a Joana. |
+| Joana | viva, muito velha | Achou o Lino na praia. Lembra do naufrágio; a mãe dela contava da Corça e dos amantes. Avó da Ilda. |
+| Ilda | viva | Faroleira hoje. Neta de Lino e Joana. Partiu o badalo. |
 
 ## Os três capítulos
 
-### Capítulo 1 — O Farol (presente)
+A definir na etapa de provas e pistas e depois na de cenas. Estrutura que se mantém:
 
-- **Responde**: o que está acontecendo em Vel. **Abre**: de onde vem a voz.
-- O jogador chega a Vel atrás da carta de Tomé. Primeiro a vila: a taberna da Rosa (ninguém fala do sino), a casa de
-  Bento (Tico ferido, a placa embrulhada num pano), o cais. Bento conta da filha que o mar levou e da Ilda, que cuidou
-  dele depois.
-- Depois o farol: a trilha do penhasco, as pedras com os pedaços do badalo, a porta trancada, o porão com o diário da
-  Ilda, a escada, a sala da lâmpada com a Ilda em transe.
-- **Clímax**: o jogador acende a lâmpada (ou não), salva a Ilda (ou não), e a Loucura o pega. Ele afunda na canção e o
-  capítulo termina com a primeira imagem do passado: um convés molhado, cem anos atrás.
-- **Marcas** que seguem:
-  - `diario`: leu o diário da Ilda (conhece o nome "Chamado da Onda" e a regra do farol).
-  - `placa-com-tico`: deixou Tico sozinho com a placa.
-  - `pedacos-badalo` (item): pegou os pedaços do badalo nas pedras.
-  - `ilda-acordada`: trouxe a Ilda de volta (ela ajuda no capítulo 3).
-  - `ilda-ferida`: machucou a Ilda.
-  - `farol-aceso`: acendeu a lâmpada.
-
-### Capítulo 2 — As memórias (passado, o Santa Ifigênia)
-
-- **Responde**: quem são as vozes e o que o sino quer. **Abre**: o que fazer com isso.
-- **Memórias, não viagem.** O sino afundado guarda as últimas memórias de quem morreu ouvindo a Loucura. O jogador,
-  tomado por ela, vive a viagem pelos olhos de Tomé, o bisavô, e nas cenas-chave salta para Lino e para Brandão.
-- **O passado não muda, mas decide o presente.** Cada escolha nas memórias é o jogador descobrindo o que de fato
-  aconteceu ("você entende que sempre foi assim"). O que ele descobre, e o que deixa de ver, é o que ele sabe e o que
-  existe para ele no capítulo 3. Exemplo: se o jogador, como Tomé, guarda a carta do mestre na caixa do badalo, então a
-  carta sempre esteve lá, e no capítulo 3 ela está no farol, guardada pela família da Ilda.
-- Cenas, uma a cada poucos dias de viagem: a partida no porto, o porão com o sino coberto, o jantar em que Tomé conta
-  de Marina (que conheceu menino), a canção do Lino no mastro, o capitão falando da filha e da carta lacrada, a
-  entrada na baía, o sino tocando sozinho, o naufrágio, a morte de Tomé.
-- **Marcas** que seguem:
-  - `memoria-lino`, `memoria-tome`, `memoria-brandao`: guardou a última memória de cada um (o nome, o que cada um
-    queria). As três abrem o final secreto.
-  - `nome-marina`: ouviu Tomé dizer o nome dela. Abre o final verdadeiro.
-  - `sabe-inscricao`: entendeu que os sete nomes da placa são os sete navios do bronze.
-  - `carta-na-caixa`: Tomé guardou a carta do mestre na caixa do badalo (está no farol, no capítulo 3).
-  - `cancao`: aprendeu a canção de Marina inteira (ajuda a resistir no capítulo 3).
-
-### Capítulo 3 — O Sino (presente)
-
-- **Responde**: o que fazer, e por que importa.
-- O jogador volta a si na praia ao pé do farol, de madrugada, sabendo o que sabe. Vel está pior: metade da vila canta.
-  Se `placa-com-tico`, Tico entrou no mar com a placa, e é preciso salvá-lo antes de tudo.
-- Precisa de três coisas: **a placa dos sete nomes**, **uma voz para o sino do farol** (os pedaços do badalo
-  consertados na forja do ferreiro, ou um badalo improvisado) e **alguém que mergulhe** até o sino de São Brás (o
-  jogador, Tico ou a Ilda, se acordada).
-- No farol, se `carta-na-caixa`, a caixa do badalo guardada pela família da Ilda tem a carta de Valério: a verdade
-  inteira, com as palavras dele.
+- **Capítulo 1 — O Farol (presente).** O que está acontecendo em Vel. Termina com a Loucura levando o jogador para a
+  primeira memória.
+- **Capítulo 2 — As memórias (o Santa Ifigênia).** Memórias, não viagem: o passado não muda, mas o que o jogador
+  descobre nele decide o que existe para ele no capítulo 3.
+- **Capítulo 3 — O Sino (presente).** O que fazer, e por que importa.
 
 ## Finais
 
-- **Verdadeiro: reunir os dois.** Mergulhar com a placa, devolvê-la ao sino de São Brás, chamar Marina pelo nome e, ao
-  mesmo tempo, tocar o sino do farol lá em cima. Marina e Valério se ouvem e descansam. A Loucura acaba, mas o sino do
-  farol racha e Vel perde a regra que a guardou por cem anos. Precisa de `nome-marina`.
-- **Silenciar.** Quebrar o sino do farol e jogar a placa no fundo, longe. A Loucura acaba e os dois espíritos se perdem
-  para sempre. Vel fica segura; foi um crime, e a Ilda sabe.
-- **Manter.** Pôr a voz de volta no sino do farol e deixar como está. Vel volta ao normal, até que numa noite a Loucura
-  recomeça.
-- **Secreto: libertar também os marinheiros** (não aparece na árvore). Se o jogador guardou as três memórias e leu o
-  diário da Ilda (onde estão os nomes de quem a Loucura levou em cem anos), pode, no fundo, chamar cada um pelo nome. Todos
-  os afogados do Santa Ifigênia vão embora com Marina, e Tomé, por último, olha para o bisneto.
-- **Derrota.** A Loucura leva o jogador para o mar.
+A definir junto com o capítulo 3.
