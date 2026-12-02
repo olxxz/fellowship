@@ -30,51 +30,68 @@ Regras de escrita:
   vilas de pescadores.
 - **Sobrenatural**: só humanos. O mar, os mortos e os sinos. Criaturas ficam para outras histórias do mesmo mundo.
 - **Vel**: vila numa baía mansa demais, com baixios traiçoeiros na entrada, cais de madeira, casas baixas, capela com
-  adro murado, a taberna da Rosa ("A Âncora Torta") e o farol no penhasco, de frente para os baixios.
+  cemitério murado, a taberna da Rosa ("A Âncora Torta") e o farol no penhasco, de frente para os baixios.
 - **O porto do norte**: cidade grande. Lá ficam a casa dos Avelar e a fundição de sinos onde Tomé foi aprendiz.
 
 ### A Vigília (referência; não é tema da história)
 
 A fé do mundo é **a Vigília**. É inspirada no catolicismo ibérico medieval, mas não é ele. Troca os termos que soam
-católicos demais (missa, padre, bispo, igreja, batismo, sinal da cruz) e mantém os que existem em muitas fés (santos,
-capela, altar, reza, benzer, procissão). Serve para as cenas não inventarem coisas sem sentido; a história não discute
-religião.
+católicos demais (missa, padre, bispo, igreja, batismo, sinal da cruz) e mantém o que existe em muitas fés ou o que só
+confundiria se mudasse (santos, capela, altar, cemitério, reza, benzer, procissão). Serve para as cenas não inventarem
+coisas sem sentido; a história não discute religião.
 
-**A ideia central**: a Luz vela pelo mundo durante a noite, e os fiéis velam com ela. Toda capela tem **a lâmpada**,
-que nunca se apaga. Por isso o farol tem um quê de sagrado em Vel: o faroleiro faz, no penhasco, o que o cura faz na
-capela.
+**No que se crê**
+
+- **A Luz** é Deus, **um só**. Não tem rosto nem imagem; é representada pela chama. Vela pelo mundo durante a noite.
+- **A Veladora** é a figura central: uma mulher que, na Primeira Noite, quando tudo era escuro, manteve uma chama acesa
+  até o amanhecer, e a Luz veio. Não é deusa; é a primeira dos santos. Toda lâmpada de capela foi acesa, de chama em
+  chama, a partir da dela.
+- **Os santos** são **os que velaram**: gente que, em vida, ficou acordada por outros (curou, guardou, salvou). Depois
+  de mortos, cada um continua velando por alguma coisa: um ofício, um lugar, um perigo. Não fazem milagre por conta
+  própria; pedem à Luz. A eles se acende vela e se pede.
+- **A Noite** não é um diabo: é o que fica fora da Luz. Os apagados vão para ela. **O mar à noite é a Noite na
+  terra**: quem se afoga morre fora da Luz, e por isso o povo da costa tem tanto medo de afogado sem ofício, joga flores
+  e velas na água e ama tanto os santos do mar.
+- Toda capela tem **a santa lâmpada**, que nunca se apaga. Por isso o farol tem um quê de sagrado em Vel: é a Luz
+  estendida sobre o mar, e o faroleiro faz, no penhasco, o que o cura faz na capela.
+
+**Vocabulário**
 
 | Usamos | No lugar de | Como aparece |
 |---|---|---|
 | **a Vigília** | a Igreja (a fé e a instituição) | "pela regra da Vigília", "gente da Vigília" |
 | **a Luz** | Deus | "a Luz te guarde", "pela Luz" |
-| **capela** | igreja (o prédio) | mantido; nas cidades grandes, a **casa-mãe** |
-| **cura** | padre | "o cura Anselmo" |
+| **cura** | padre | título e papel: "o cura Anselmo" |
+| **sacerdote** | padre (no dia a dia) | como o povo chama e fala com ele: "boa noite, sacerdote" |
 | **prior** | bispo | governa as capelas de uma região, da casa-mãe |
-| **ofício** | missa | "ir ao ofício"; pelos mortos, **ofício de almas** |
-| **acendimento** | batismo | a criança recebe uma vela da lâmpada: "foi acesa na capela de Vel" |
+| **ofício** | missa | "ir ao ofício"; pelos mortos, **ofício de almas**; no formal, **ofício sagrado** |
+| **santo acendimento** | batismo | a criança recebe uma vela da santa lâmpada: "foi acesa na capela de Vel" |
 | **consagrar e nomear** | benzer um sino | sino consagrado recebe nome, como gente acesa |
-| **adro** | cemitério | o cemitério murado ao lado da capela; dentro do muro é **chão velado** |
 | **apagados** | excomungados, condenados | não acesos, suicidas e condenados; enterrados fora do muro |
-| **livro da capela** | livro da paróquia | batismos (acendimentos), casamentos e enterros; a margem é onde se corrige |
+| **livro da capela** | livro da paróquia | acendimentos, casamentos e enterros; a margem é onde se corrige |
 | **sinal da chama** | sinal da cruz | dois dedos nos lábios, depois para o alto |
-| santos, altar, reza, benzer, bênção, procissão, vela | — | mantidos |
+| **casa-mãe** | catedral | a capela grande da cidade, onde fica o prior |
+| santos, capela, altar, cemitério, reza, benzer, bênção, procissão, vela | — | mantidos |
 
-Regras:
+O que é sagrado leva "santo" na frente: santa lâmpada, santo acendimento, santa chama. A exceção é o ofício: "Santo
+Ofício" lembra a Inquisição, então fica "ofício" ou "ofício sagrado".
+
+**Regras**
 
 - **Hierarquia**: cura na vila, prior na casa-mãe da cidade. O prior autoriza o que o cura não pode decidir sozinho.
-- **Santos**: protetores de ofícios e lugares. Os do mar (a Senhora das Marés, São Brás) são os mais queridos na
-  costa. Imagens de santo são sagradas; uma imagem **profanada** (roubada, achada com mortos) não volta ao altar, mas
-  o bronze dela pode ser fundido para um uso sagrado, como um sino.
+- **Santos e imagens**: os do mar (a Senhora das Marés, São Brás) são os mais queridos na costa. Imagens de santo são
+  sagradas; uma imagem **profanada** (roubada, achada com mortos) não volta ao altar, mas o bronze dela pode ser fundido
+  para um uso sagrado, como um sino.
 - **Sinos**: são **consagrados e recebem um nome**. Tocam as horas, chamam para o ofício, avisam de fogo e de morte.
   Um sino que toca sozinho é mau agouro.
-- **Enterro**: dentro do muro do adro é chão velado; fora ficam os apagados. **Desenterrar um morto** é profanação, só
-  com licença do prior; mudar uma pedra de lugar não é. Nas covas, um nicho para vela: cova com vela acesa é cova
-  lembrada.
-- **As almas**: quem morre sem ofício ou longe de casa pode "não descansar". O povo manda rezar ofícios de almas e
-  acende velas; a Vigília não ensina que almas ficam presas em objetos, e o cura trataria isso como superstição.
-- **O mar e a fé**: bênção dos barcos no começo da safra, procissão até o cais no dia da Senhora das Marés, flores na
-  água pelos afogados. Para a Vigília, a Loucura é doença ou castigo; para o povo, é o mar chamando.
+- **Enterro**: dentro do muro do cemitério é chão sagrado; fora ficam os apagados. **Desenterrar um morto** é
+  profanação, só com licença do prior; mudar uma pedra de lugar não é. Nas covas, um nicho para vela: cova com vela
+  acesa é cova lembrada.
+- **As almas**: quem morre sem ofício, longe de casa ou no mar pode "não descansar". O povo manda rezar ofícios de
+  almas e acende velas; a Vigília não ensina que almas ficam presas em objetos, e o cura trataria isso como
+  superstição.
+- **O mar e a fé**: bênção dos barcos no começo da safra, procissão até o cais no dia da Senhora das Marés, flores e
+  velas na água pelos afogados. Para a Vigília, a Loucura é doença ou castigo; para o povo, é o mar chamando.
 
 ## A verdade
 
@@ -108,7 +125,7 @@ e nunca acreditou de todo na história que lhe contaram depois.
 3. A resposta chega com a versão deles: a filha foi **raptada** por um jogral ladrão de santa. Reclamam a santa, que já
    não existe. E fazem pressão: **"se ela fica aí, ele não fica"**. Ameaçam ir ao prior, prometem e cortam esmolas.
 4. Desenterrar um morto é coisa terrível, e Anselmo não tem coragem. **Muda só a pedra de Duarte de lugar**: para o
-   canto mais longe do adro, encostada no muro, **do lado de dentro**, sem nome. O corpo de Duarte continua ao
+   canto mais longe do cemitério, encostada no muro, **do lado de dentro**, sem nome. O corpo de Duarte continua ao
    lado do de Leonor.
 5. Os Avelar vêm a Vel para uma **cerimônia**: ofício de almas, uma lápide nova para Leonor, com o brasão. Veem a pedra do homem
    longe, no canto, e ficam satisfeitos. **O corpo de Leonor fica em Vel**; não querem levá-la para a casa de onde
