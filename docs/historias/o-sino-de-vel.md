@@ -56,15 +56,30 @@ Regras de escrita:
 
 ### O enterro, o registro e a família
 
-1. Ninguém sabe quem são. O padre enterra os dois **lado a lado**, dentro do muro, e registra: *"um homem e uma moça,
+O padre da época, **padre Anselmo**, não é mau: é um homem cansado, de vila pequena, que viu os dois abraçados no porão
+e nunca acreditou de todo na história que lhe contaram depois.
+
+1. Ninguém sabe quem são. Anselmo enterra os dois **lado a lado**, dentro do muro, e registra: *"um homem e uma moça,
    desconhecidos, achados juntos no porão da Corça, com uma imagem de bronze"*.
-2. O padre reconhece o **brasão dos Avelar** na travessa de cabelo e escreve à família.
-3. A resposta demora. Quando chega, os Avelar contam a versão deles: a filha foi **raptada** por um jogral ladrão de
-   santa. Reclamam a santa, que já não existe, e **não querem o corpo**: "quem foge assim já morreu para nós".
-4. O padre manda **tirar Duarte de perto dela e enterrá-lo fora do muro**, sem nome. Na margem do registro, com outra
-   tinta: *"Leonor de Avelar. O homem, raptor e ladrão, posto fora do sagrado. Reclamaram a santa, não o corpo."*
-5. O registro mente: foi ela quem escolheu fugir e foi ela quem tirou a santa do altar. **Duarte nunca é identificado**;
-   o nome dele só sobrevive na boca dos tomados pela Loucura (que dizem "Leonor" com as lembranças dele).
+2. Ele reconhece o **brasão dos Avelar** na travessa de cabelo e escreve à família.
+3. A resposta chega com a versão deles: a filha foi **raptada** por um jogral ladrão de santa. Reclamam a santa, que já
+   não existe. E fazem pressão: **"se ela fica aí, ele não fica"**. Ameaçam o bispo, prometem e cortam esmolas.
+4. Desenterrar um morto é coisa terrível, e Anselmo não tem coragem. **Muda só a pedra de Duarte de lugar**: para o
+   canto mais longe do cemitério, encostada no muro, **do lado de dentro**, sem nome. O corpo de Duarte continua ao
+   lado do de Leonor.
+5. Os Avelar vêm a Vel para uma **cerimônia**: missa, uma lápide nova para Leonor, com o brasão. Veem a pedra do homem
+   longe, no canto, e ficam satisfeitos. **O corpo de Leonor fica em Vel**; não querem levá-la para a casa de onde
+   fugiu.
+6. Dois textos ficam para trás:
+   - **O registro**, na margem, com outra tinta, o que a família quer ler: *"Leonor de Avelar. O homem, raptor e ladrão,
+     afastado dela por pedido da família."*
+   - **A verdade de Anselmo**, escrita só para ele (onde fica é decisão da etapa de pistas): *"Não tive coragem de
+     separá-los. Mudei a pedra, não o homem."*
+7. O registro mente duas vezes: foi ela quem escolheu fugir e tirou a santa do altar, e **os dois nunca foram
+   separados debaixo da terra**. A vila acha que estão longe um do outro; só as pedras estão.
+8. **Duarte nunca é identificado**; o nome dele só sobrevive na boca dos tomados pela Loucura (que dizem "Leonor" com
+   as lembranças dele).
+9. **Os Avelar voltam de tempos em tempos** para visitar o túmulo. Podem reaparecer na história (em aberto).
 
 ### A santa vira dois sinos
 
@@ -128,10 +143,10 @@ Regras de escrita:
 
 | Quem | Quando | O que sabe ou é |
 |---|---|---|
-| Leonor de Avelar | morta há ~85 anos | Está no sino de São Brás, no fundo da baía. Enterrada dentro do muro. |
-| Duarte | morto há ~85 anos | Está no sino do farol. Enterrado fora do muro, sem nome. |
-| O padre da época | morto | Enterrou os dois juntos, depois separou. Escreveu o registro e a margem. |
-| Os Avelar | porto do norte | Reclamaram a santa, não o corpo. |
+| Leonor de Avelar | morta há ~85 anos | Está no sino de São Brás, no fundo da baía. Enterrada em Vel, lápide com o brasão. |
+| Duarte | morto há ~85 anos | Está no sino do farol. O corpo continua ao lado de Leonor; a pedra, sem nome, foi para o canto do muro. |
+| Padre Anselmo | morto | Enterrou os dois juntos. Sob pressão, mudou só a pedra. Escreveu o registro e a verdade dele. |
+| Os Avelar | porto do norte | Contaram a história do rapto, fizeram a cerimônia, deixaram Leonor em Vel. Voltam de tempos em tempos. |
 | Tomé | morto há ~62 anos | Avô do jogador. Ajudou a fundir o sino de São Brás. |
 | Clara | morta | Avó do jogador. Guardou a carta. |
 | Brandão | morto há ~62 anos | Capitão do Santa Ifigênia. |
