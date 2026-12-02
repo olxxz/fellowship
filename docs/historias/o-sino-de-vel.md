@@ -33,6 +33,26 @@ Regras de escrita:
   cemitério murado, a taberna da Rosa ("A Âncora Torta") e o farol no penhasco, de frente para os baixios.
 - **O porto do norte**: cidade grande. Lá ficam a casa dos Avelar e a fundição de sinos onde Tomé foi aprendiz.
 
+### A Fé (referência; não é tema da história)
+
+Inspirada no catolicismo ibérico medieval, sem ser ele: o mundo não é a Terra e não tem datas, mas usa o vocabulário
+conhecido (padre, bispo, missa, santos, capela) para ninguém tropeçar. Serve para as cenas não inventarem coisas sem
+sentido; a história não discute religião.
+
+- **Hierarquia**: padre na vila, bispo na cidade. O bispo autoriza o que o padre não pode decidir sozinho.
+- **Santos**: protetores de ofícios e lugares. Os do mar (a Senhora dos Navegantes, São Brás) são os mais queridos na
+  costa. Imagens de santo são sagradas; uma imagem **profanada** (roubada, achada com mortos) não volta ao altar, mas
+  o bronze dela pode ser fundido para um uso sagrado, como um sino.
+- **Sinos**: são **benzidos** e **recebem um nome**, como gente batizada. Tocam as horas, chamam para a missa, avisam de
+  fogo e de morte. Um sino que toca sozinho é mau agouro.
+- **Enterro**: o cemitério murado é **chão sagrado**. Fora do muro ficam os não batizados, os suicidas e os condenados.
+  **Desenterrar um morto** é profanação, só com licença do bispo; mudar uma pedra de lugar não é.
+- **Registro**: o padre anota batismos, casamentos e enterros no livro da paróquia. A margem é onde se corrige.
+- **As almas**: quem morre sem missa ou longe de casa pode "não descansar". O povo manda rezar missas pelas almas e
+  acende velas; a Igreja não ensina que almas ficam presas em objetos, e o padre trataria isso como superstição.
+- **O mar e a fé**: bênção dos barcos no começo da safra, procissão até o cais no dia da Senhora, flores na água pelos
+  afogados. Para a Igreja, a Loucura é doença ou castigo; para o povo, é o mar chamando.
+
 ## A verdade
 
 ### Os amantes
