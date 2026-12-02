@@ -28,7 +28,8 @@ Regras de escrita:
 
 - **Época**: medieval tardio, sem datas. Caravelas e naus, sinos de bronze, farol que é torre com fogo e sino de névoa,
   vilas de pescadores.
-- **Sobrenatural**: só humanos. O mar, os mortos e os sinos. Criaturas ficam para outras histórias do mesmo mundo.
+- **Sobrenatural nesta história**: só os mortos (os perdidos), o mar e os sinos. O resto do que a Vigília conta
+  (os de Antes, os Vigias, os lumes dos santos) fica para outras histórias do mesmo mundo.
 - **Vel**: vila numa baía mansa demais, com baixios traiçoeiros na entrada, cais de madeira, casas baixas, capela com
   cemitério murado, a taberna da Rosa ("A Âncora Torta") e o farol no penhasco, de frente para os baixios.
 - **O porto do norte**: cidade grande. Lá ficam a casa dos Avelar e a fundição de sinos onde Tomé foi aprendiz.
@@ -43,17 +44,33 @@ coisas sem sentido; a história não discute religião.
 **No que se crê**
 
 - **A Luz** é Deus, **um só**. Não tem rosto nem imagem; é representada pela chama. Vela pelo mundo durante a noite.
-- **A Veladora** é a figura central: uma mulher que, na Primeira Noite, quando tudo era escuro, manteve uma chama acesa
-  até o amanhecer, e a Luz veio. Não é deusa; é a primeira dos santos. Toda lâmpada de capela foi acesa, de chama em
-  chama, a partir da dela.
-- **Os santos** são **os que velaram**: gente que, em vida, ficou acordada por outros (curou, guardou, salvou). Depois
-  de mortos, cada um continua velando por alguma coisa: um ofício, um lugar, um perigo. Não fazem milagre por conta
-  própria; pedem à Luz. A eles se acende vela e se pede.
-- **A Noite** não é um diabo: é o que fica fora da Luz. Os apagados vão para ela. **O mar à noite é a Noite na
-  terra**: quem se afoga morre fora da Luz, e por isso o povo da costa tem tanto medo de afogado sem ofício, joga flores
-  e velas na água e ama tanto os santos do mar.
-- Toda capela tem **a santa lâmpada**, que nunca se apaga. Por isso o farol tem um quê de sagrado em Vel: é a Luz
-  estendida sobre o mar, e o faroleiro faz, no penhasco, o que o cura faz na capela.
+- **A Primeira Noite**: antes, tudo era escuro. Uma mulher, **a Veladora**, manteve uma chama acesa até o amanhecer, e a
+  Luz veio. Não é deusa; é a primeira dos santos. Toda santa lâmpada foi acesa, de chama em chama, a partir da dela.
+- **Os santos são os iluminados**: gente que deu a vida pela Luz, velando por outros até o fim. São os heróis da fé.
+  Ao se darem, recebem da Luz **um lume**, um dom: a Senhora das Marés acalmou uma tempestade a noite inteira cantando
+  no cais até morrer de frio; São Brás tirou do fogo os sinos de uma capela em chamas e manteve a voz deles. Depois de
+  mortos, continuam velando por alguma coisa (um ofício, um lugar, um perigo) e pedem à Luz por quem acende vela para
+  eles.
+- **Os Vigias** são os servos da Luz, como anjos. Nunca são vistos, só a luz deles: estrela cadente, e o **fogo de
+  santelmo**, o brilho azul que aparece nos mastros em noite de tempestade e que os marinheiros chamam de "Vigia a
+  bordo".
+- **A Noite** (ou **o Escuro**) não é um deus nem um diabo: é o que fica fora da Luz. Mas não está vazia:
+  - **Os de Antes**: o que vivia no escuro antes da Primeira Noite e perdeu o mundo quando a Luz veio. Têm fome,
+    sussurram, enganam, fazem gente apagar as próprias velas. Não suportam chama nem som de sino consagrado. Os
+    demônios do povo.
+  - **Os que apagam**: gente que serve os de Antes em troca de alguma coisa.
+  - **Os perdidos**: almas que morreram fora da Luz (no mar, à noite, sem ofício) e não acham o caminho. **Não são
+    maus**, só estão perdidos e chamam. As velas e flores na água são luz para eles acharem o caminho.
+- **O que a Vigília protege**: a chama contra a Noite. A luz guarda onde alcança; **o sino é a voz da Luz** onde a luz
+  não chega (na névoa, de noite, no fundo). Por isso os sinos são consagrados, e por isso sino que toca sozinho assusta
+  tanto.
+- **A santa almenara**: o nome antigo, de livro e de gente velha, para o farol. Uma almenara é a santa lâmpada
+  estendida sobre o mar, com luz para a noite e sino para a névoa; o faroleiro faz, no penhasco, o que o cura faz na
+  capela. Em Vel o povo diz "o farol"; a Joana, o cura e o livro do farol dizem "a almenara".
+
+**O que é real nesta história**: só os perdidos. Leonor e Duarte são perdidos, não demônios, e nada dos de Antes
+aparece no Sino de Vel. O cura e o povo podem desconfiar de demônio; estão errados. Os de Antes, os Vigias e os lumes
+dos santos ficam para outras histórias do mesmo mundo.
 
 **Vocabulário**
 
