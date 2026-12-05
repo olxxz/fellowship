@@ -5,6 +5,7 @@ import { toast } from "@fellowship/ui";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
+import { joinRealtime, leaveRealtime } from "@/lib/supabase/realtime";
 import type { Pt } from "@/lib/map/geometry";
 import { DRAWING_COLUMNS, FOG_COLUMNS, PRESET_COLUMNS, SCENE_COLUMNS, TOKEN_COLUMNS } from "./columns";
 
@@ -93,16 +94,33 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
     });
   }, [campaignId, isMaster]);
 
+  // Só tira o que o banco confirma que sumiu: um aviso forjado não esconde nada de ninguém.
+  const confirmRemoved = useCallback(
+    async (p: unknown) => {
+      const { table, ids } = (p ?? {}) as { table?: unknown; ids?: unknown };
+      if (table !== "map_drawings" && table !== "map_fog") return;
+      if (!Array.isArray(ids) || !ids.length || ids.length > 500) return;
+      const wanted = ids.filter((id): id is string | number => typeof id === "string" || (typeof id === "number" && Number.isInteger(id)));
+      if (!wanted.length) return;
+      const { data: rows, error } = await getBrowserClient().from(table).select("id").eq("campaign_id", campaignId).in("id", wanted);
+      if (error) return;
+      const alive = new Set((rows ?? []).map((r: { id: string | number }) => String(r.id)));
+      const gone = new Set(wanted.map(String).filter((id) => !alive.has(id)));
+      if (!gone.size) return;
+      setData((d) =>
+        table === "map_drawings" ? { ...d, drawings: d.drawings.filter((x) => !gone.has(x.id)) } : { ...d, fog: d.fog.filter((x) => !gone.has(String(x.id))) },
+      );
+    },
+    [campaignId],
+  );
+
   useEffect(() => {
-    const supabase = getBrowserClient();
     let live = false;
     let disposed = false;
     void (async () => {
-      const { data: auth } = await supabase.auth.getSession();
-      if (disposed) return;
-      if (auth.session) await supabase.realtime.setAuth(auth.session.access_token);
-      const ch = supabase
-        .channel(`mapa:${campaignId}`, { config: { broadcast: { self: false } } })
+      const base = await joinRealtime(`mapa:${campaignId}`, { config: { broadcast: { self: false } } });
+      if (disposed) return void leaveRealtime(base);
+      const ch = base
         .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${campaignId}` }, (p) => {
           if (p.eventType === "DELETE") {
             const id = (p.old as { id?: string }).id;
@@ -141,6 +159,7 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
         })
         .on("broadcast", { event: "regua" }, ({ payload }) => onRuler(payload as LiveRuler & { points: Pt[] | null }))
         .on("broadcast", { event: "sync" }, () => void reload())
+        .on("broadcast", { event: "apagou" }, ({ payload }) => void confirmRemoved(payload))
         .on("broadcast", { event: "ping" }, ({ payload }) => addPing(payload as Ping))
         .subscribe((status) => {
           live = status === "SUBSCRIBED";
@@ -154,10 +173,10 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
     return () => {
       disposed = true;
       clearInterval(poll);
-      if (channelRef.current) void supabase.removeChannel(channelRef.current);
+      if (channelRef.current) void leaveRealtime(channelRef.current);
       channelRef.current = null;
     };
-  }, [campaignId, reload]);
+  }, [campaignId, reload, confirmRemoved]);
 
   // Réguas dos outros: somem sozinhas se a pessoa parar de mandar (fechou a aba no meio da medida).
   const rulerTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -186,6 +205,14 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
     void channelRef.current?.send({ type: "broadcast", event: "sync", payload: {} });
   }, []);
 
+  /**
+   * Avisa os outros do que apagou. O tempo real não entrega DELETE numa assinatura com filtro
+   * (limitação do Supabase), então quem apaga conta quais ids, e quem recebe confere no banco.
+   */
+  const announceRemoved = useCallback((table: RemovableTable, ids: Array<string | number>) => {
+    if (ids.length) void channelRef.current?.send({ type: "broadcast", event: "apagou", payload: { table, ids } });
+  }, []);
+
   /** Mostra a minha régua para os outros (null: guardou a régua). */
   const sendRuler = useCallback((r: LiveRuler | { userId: string; points: null }) => {
     void channelRef.current?.send({ type: "broadcast", event: "regua", payload: r });
@@ -197,19 +224,30 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
     void channelRef.current?.send({ type: "broadcast", event: "ping", payload: full });
   }, []);
 
+  /** Chama uma RPC sem recarregar (para encadear várias e recarregar uma vez só, com `refresh`). */
+  const call = useCallback(async <T = unknown>(fn: string, args: Record<string, unknown>, fail = "Não foi possível salvar.") => {
+    const { data: out, error } = await getBrowserClient().rpc(fn, args);
+    if (error) {
+      toast.error(error.message && !/^(JWT|permission)/i.test(error.message) ? error.message : fail);
+      return { error: true as const };
+    }
+    return { data: out as T };
+  }, []);
+
+  /** Recarrega e avisa os outros para recarregarem. */
+  const refresh = useCallback(async () => {
+    await reload();
+    sync();
+  }, [reload, sync]);
+
   /** Chama uma RPC; se der certo, recarrega e avisa os outros. */
   const rpc = useCallback(
-    async <T = unknown>(fn: string, args: Record<string, unknown>, fail = "Não foi possível salvar.") => {
-      const { data: out, error } = await getBrowserClient().rpc(fn, args);
-      if (error) {
-        toast.error(error.message && !/^(JWT|permission)/i.test(error.message) ? error.message : fail);
-        return { error: true as const };
-      }
-      await reload();
-      sync();
-      return { data: out as T };
+    async <T = unknown>(fn: string, args: Record<string, unknown>, fail?: string) => {
+      const r = await call<T>(fn, args, fail);
+      if (!("error" in r)) await refresh();
+      return r;
     },
-    [reload, sync],
+    [call, refresh],
   );
 
   const moveLocal = useCallback((id: string, x: number, y: number) => {
@@ -221,7 +259,9 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
     setData((d) => ({ ...d, tokens: d.tokens.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
   }, []);
 
-  return { data, pings, rulers, reload, rpc, ping, sync, sendRuler, dragRef, moveLocal, setLocal, patch: setData };
+  return { data, pings, rulers, reload, rpc, call, refresh, ping, sync, announceRemoved, sendRuler, dragRef, moveLocal, setLocal, patch: setData };
 }
 
 export type MapApi = ReturnType<typeof useMapData>;
+
+type RemovableTable = "map_drawings" | "map_fog";

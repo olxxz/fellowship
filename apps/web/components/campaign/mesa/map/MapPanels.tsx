@@ -400,7 +400,7 @@ export function TokensPanel({
       return;
     }
     const object = e.kind === "item" || e.kind === "arma" || e.kind === "armadura" || e.kind === "local";
-    const r = await rpc<string>("add_map_token", {
+    const r = await api.call<string>("add_map_token", {
       p_scene: scene.id,
       p_label: e.name.slice(0, 40),
       p_color: e.color,
@@ -412,7 +412,9 @@ export function TokensPanel({
       p_hidden: !object,
       p_icon: e.icon,
     });
-    if ("data" in r && r.data && hp) await rpc("set_token_notes", { p_token: r.data, p_notes: e.summary, p_hp: hp, p_hp_max: hp });
+    if (!("data" in r) || !r.data) return;
+    if (hp) await api.call("set_token_notes", { p_token: r.data, p_notes: e.summary, p_hp: hp, p_hp_max: hp });
+    await api.refresh();
   }
   const tokens = data.tokens.filter((t) => t.scene_id === scene.id && t.kind !== "mapa");
   return (
@@ -497,7 +499,7 @@ export function TokensPanel({
           <p className={styles.title}>Biblioteca</p>
           <ul className={styles.presets}>
             {data.presets.map((p) => (
-              <PresetChip key={p.id} preset={p} onAdd={() => void addPreset(rpc, scene.id, p, mapCenter().x, mapCenter().y)} onDelete={() => void rpc("delete_token_preset", { p_preset: p.id })} />
+              <PresetChip key={p.id} preset={p} onAdd={() => void addPreset(api, scene.id, p, mapCenter().x, mapCenter().y)} onDelete={() => void rpc("delete_token_preset", { p_preset: p.id })} />
             ))}
           </ul>
         </>
@@ -670,11 +672,12 @@ export function TokenModal({
     e.preventDefault();
     if (!label.trim()) return;
     setBusy(true);
+    // Várias RPCs em sequência, uma recarga só no fim (cada recarga também faz todas as telas recarregarem).
     let id = token?.id ?? null;
     if (token) {
-      await api.rpc("update_map_token", { p_token: token.id, p_label: label, p_color: color, p_image: image, p_size: size, p_hidden: hidden, p_icon: icon });
+      await api.call("update_map_token", { p_token: token.id, p_label: label, p_color: color, p_image: image, p_size: size, p_hidden: hidden, p_icon: icon });
     } else {
-      const r = await api.rpc<string>("add_map_token", {
+      const r = await api.call<string>("add_map_token", {
         p_scene: scene.id,
         p_label: label,
         p_color: color,
@@ -687,10 +690,13 @@ export function TokenModal({
         p_icon: icon,
       });
       id = "data" in r && r.data ? r.data : null;
-      if (id && Number(hpMax) > 0) await api.rpc("set_token_notes", { p_token: id, p_notes: "", p_hp: Number(hpMax), p_hp_max: Number(hpMax) });
+      // Não criou (o aviso de erro já apareceu): o formulário fica aberto para tentar de novo.
+      if (!id) return void setBusy(false);
+      if (Number(hpMax) > 0) await api.call("set_token_notes", { p_token: id, p_notes: "", p_hp: Number(hpMax), p_hp_max: Number(hpMax) });
     }
-    if (id) await api.rpc("style_map_token", { p_token: id, p_fill: fillValue, p_icon_color: iconColor, p_icon_fill: iconFill, p_border: border === "cor" ? null : border });
-    if (id && k === "ficha" && hpView !== (token?.vida_visivel ?? null)) await api.rpc("set_token_vida_visivel", { p_token: id, p_mode: hpView });
+    if (id) await api.call("style_map_token", { p_token: id, p_fill: fillValue, p_icon_color: iconColor, p_icon_fill: iconFill, p_border: border === "cor" ? null : border });
+    if (id && k === "ficha" && hpView !== (token?.vida_visivel ?? null)) await api.call("set_token_vida_visivel", { p_token: id, p_mode: hpView });
+    await api.refresh();
     setBusy(false);
     onOpenChange(false);
   }

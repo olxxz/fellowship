@@ -110,6 +110,8 @@ export function MapBoard({
   const viewport = useRef<HTMLDivElement>(null);
   const floor = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
+  // Fichas do próprio jogador numa cena com névoa: por cima da camada da névoa, que cobriria até as dele.
+  const boardMine = useRef<HTMLDivElement>(null);
   const gridEl = useRef<HTMLDivElement>(null);
   const zoomLabel = useRef<HTMLSpanElement>(null);
   // Proporção (altura/largura) de cada imagem de mapa, lida ao carregar.
@@ -176,6 +178,7 @@ export function MapBoard({
     .map((t) => (scene.legacy_cols && legacyAspect ? { ...t, x: t.x * scene.legacy_cols, y: t.y * scene.legacy_cols * legacyAspect } : t));
   const objects = tokens.filter((t) => t.kind === "objeto");
   const fichas = tokens.filter((t) => t.kind === "ficha");
+  const overFog = (t: MapToken) => !isMaster && scene.fog && !!t.character_id && byChar.get(t.character_id)?.owner_id === meId;
   const tileH = (t: MapToken) => t.h ?? (t.w ?? 20) * (aspects[t.id] ?? 0.625);
 
   const selectedTile = selected ? tiles.find((t) => t.id === selected) : undefined;
@@ -201,6 +204,7 @@ export function MapBoard({
     const transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
     if (floor.current) floor.current.style.transform = transform;
     if (board.current) board.current.style.transform = transform;
+    if (boardMine.current) boardMine.current.style.transform = transform;
     const cell = `${CELL * v.z}px ${CELL * v.z}px`;
     vp.style.setProperty("--z", String(v.z));
     vp.style.setProperty("--vx", `${v.x}px`);
@@ -808,6 +812,36 @@ export function MapBoard({
     void rpc("set_map_tile", { p_token: t.id, p_x: x, p_y: y, p_w: nw, p_h: t.h ? nh : null });
   }
 
+  /** Uma ficha redonda no tabuleiro (nas fichas comuns ou, com névoa, por cima dela). */
+  function renderFicha(t: MapToken) {
+    const c = t.character_id ? byChar.get(t.character_id) : undefined;
+    const movable = canMove(t);
+    const px = tokenPx(t);
+    return (
+      <button
+        key={t.id}
+        type="button"
+        className={cx(
+          styles.token,
+          movable && selected === t.id && styles.movable,
+          selected === t.id && styles.selected,
+          dragging === t.id && styles.dragging,
+          c?.owner_id === meId && styles.mine,
+          t.hidden && styles.hidden,
+          activeTokenId === t.id && styles.activeTurn,
+        )}
+        aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", toque para selecionar e arraste para mover (setas também)" : ""}`}
+        title={t.label}
+        {...tokenProps(t)}
+      >
+        <TokenFace look={t} px={px} portrait={c?.portrait_url} />
+        <TokenHp token={t} note={isMaster ? data.notes[t.id] : undefined} isMaster={isMaster} px={px} />
+        <ConditionBadges value={t.condicoes ?? []} px={px} />
+        <span className={styles.label}>{t.label}</span>
+      </button>
+    );
+  }
+
   function tokenProps(t: MapToken) {
     const movable = canMove(t);
     const px = tokenPx(t);
@@ -981,34 +1015,7 @@ export function MapBoard({
               </button>
             ))}
 
-            {fichas.map((t) => {
-              const c = t.character_id ? byChar.get(t.character_id) : undefined;
-              const movable = canMove(t);
-              const px = tokenPx(t);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={cx(
-                    styles.token,
-                    movable && selected === t.id && styles.movable,
-                    selected === t.id && styles.selected,
-                    dragging === t.id && styles.dragging,
-                    c?.owner_id === meId && styles.mine,
-                    t.hidden && styles.hidden,
-                    activeTokenId === t.id && styles.activeTurn,
-                  )}
-                  aria-label={`${t.label}${t.hidden ? " (escondida)" : ""}${movable ? ", toque para selecionar e arraste para mover (setas também)" : ""}`}
-                  title={t.label}
-                  {...tokenProps(t)}
-                >
-                  <TokenFace look={t} px={px} portrait={c?.portrait_url} />
-                  <TokenHp token={t} note={isMaster ? data.notes[t.id] : undefined} isMaster={isMaster} px={px} />
-                  <ConditionBadges value={t.condicoes ?? []} px={px} />
-                  <span className={styles.label}>{t.label}</span>
-                </button>
-              );
-            })}
+            {fichas.filter((t) => !overFog(t)).map(renderFicha)}
 
             {pings
               .filter((p) => p.sceneId === scene.id)
@@ -1027,6 +1034,10 @@ export function MapBoard({
           </div>
           {/* Camada 4 (PixiJS, em pixels da tela): desenhos, áreas, névoa, réguas. Não pega o toque. */}
           <div ref={layerHost} className={styles.layer} aria-hidden="true" />
+          {/* Camada 4b: as fichas do próprio jogador, que a névoa não esconde dele. */}
+          <div ref={boardMine} className={cx(styles.board, styles.boardMine)}>
+            {fichas.filter(overFog).map(renderFicha)}
+          </div>
           {layerFailed && scene.fog && !isMaster && <div className={styles.fogFallback}>Seu navegador não conseguiu desenhar a névoa desta cena.</div>}
           {/* Camada 5 (em pixels da tela, sem zoom): moldura e barrinha do que está selecionado. */}
           {selectedTile && editTiles && isMaster && (
@@ -1052,7 +1063,7 @@ export function MapBoard({
                   )),
                 )}
               </div>
-              <div className={styles.actionBar} style={barPosition(settled, (selectedTile.x + (selectedTile.w ?? 20) / 2) * CELL, selectedTile.y * CELL, (selectedTile.y + tileH(selectedTile)) * CELL)} onPointerDown={(e) => e.stopPropagation()}>
+              <div ref={measureBar} className={styles.actionBar} style={barPosition(settled, (selectedTile.x + (selectedTile.w ?? 20) / 2) * CELL, selectedTile.y * CELL, (selectedTile.y + tileH(selectedTile)) * CELL)} onPointerDown={(e) => e.stopPropagation()}>
                 <IconButton icon="minus" variant="ghost" label="Diminuir" onClick={() => scaleTile(selectedTile, 1 / 1.1)} />
                 <IconButton icon="plus" variant="ghost" label="Aumentar" onClick={() => scaleTile(selectedTile, 1.1)} />
                 <IconButton
@@ -1091,6 +1102,7 @@ export function MapBoard({
           {selectedToken && !dragging && !toolActive && (
             <div className={styles.overlay}>
               <div
+                ref={measureBar}
                 className={styles.actionBar}
                 style={barPosition(settled, selectedToken.x * CELL, (selectedToken.y - selectedToken.size / 2) * CELL, (selectedToken.y + selectedToken.size / 2) * CELL, 18)}
                 onPointerDown={(e) => e.stopPropagation()}
@@ -1347,7 +1359,7 @@ export function MapBoard({
                   {data.presets.length > 0 && (
                     <Menu.Group label="Da biblioteca">
                       {data.presets.slice(0, 6).map((p) => (
-                        <PresetItem key={p.id} preset={p} onPick={() => void addPreset(rpc, scene.id, p, ctx.x, ctx.y)} />
+                        <PresetItem key={p.id} preset={p} onPick={() => void addPreset(api, scene.id, p, ctx.x, ctx.y)} />
                       ))}
                     </Menu.Group>
                   )}
@@ -1414,8 +1426,9 @@ function PresetItem({ preset, onPick }: { preset: TokenPreset; onPick: () => voi
 }
 
 /** Põe uma ficha da biblioteca na cena (com as notas e a vida cheia). */
-export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPreset, x: number, y: number) {
-  const r = await rpc<string>("add_map_token", {
+/** Põe uma ficha da biblioteca: as chamadas em sequência e uma recarga só no fim. */
+export async function addPreset(api: Pick<MapApi, "call" | "refresh">, sceneId: string, p: TokenPreset, x: number, y: number) {
+  const r = await api.call<string>("add_map_token", {
     p_scene: sceneId,
     p_label: p.label,
     p_color: p.color,
@@ -1427,15 +1440,17 @@ export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPre
     p_hidden: false,
     p_icon: p.icon,
   });
-  if ("data" in r && r.data && (p.fill || p.icon_color || p.icon_fill || p.border))
-    await rpc("style_map_token", { p_token: r.data, p_fill: p.fill, p_icon_color: p.icon_color, p_icon_fill: p.icon_fill, p_border: p.border });
-  if ("data" in r && r.data && (p.notes || p.hp_max))
-    await rpc("set_token_notes", {
+  if (!("data" in r) || !r.data) return;
+  if (p.fill || p.icon_color || p.icon_fill || p.border)
+    await api.call("style_map_token", { p_token: r.data, p_fill: p.fill, p_icon_color: p.icon_color, p_icon_fill: p.icon_fill, p_border: p.border });
+  if (p.notes || p.hp_max)
+    await api.call("set_token_notes", {
       p_token: r.data,
       p_notes: p.notes,
       p_hp: p.hp_max,
       p_hp_max: p.hp_max,
     });
+  await api.refresh();
 }
 
 // Ponto do tabuleiro (em px do mapa, sem zoom) → px da tela, pelas variáveis que o paint escreve no viewport. Assim o
@@ -1449,7 +1464,19 @@ const scaled = (px: number) => `calc(${px}px * var(--z))`;
  * `below` soma px de tela embaixo (o nome da ficha). Em cima ou embaixo decide-se pela vista de quando o gesto parou.
  */
 function barPosition(v: View, x: number, top: number, bottom: number, below = 0): React.CSSProperties {
+  // Centrada na peça, mas sem sair pelos lados da Mesa (a largura vem de `measureBar`).
+  const left = `clamp(calc(var(--bar-w, 0px) / 2 + 8px), ${screenX(x)}, calc(100% - var(--bar-w, 0px) / 2 - 8px))`;
   return v.y + top * v.z > 64
-    ? { left: screenX(x), top: screenY(top, -10), transform: "translate(-50%, -100%)" }
-    : { left: screenX(x), top: screenY(bottom, below + 10), transform: "translate(-50%, 0)" };
+    ? { left, top: screenY(top, -10), transform: "translate(-50%, -100%)" }
+    : { left, top: screenY(bottom, below + 10), transform: "translate(-50%, 0)" };
+}
+
+/** Guarda a largura da barrinha numa variável, para `barPosition` não deixá-la sair pela borda. */
+function measureBar(el: HTMLDivElement | null) {
+  if (!el) return;
+  const write = () => el.style.setProperty("--bar-w", `${el.offsetWidth}px`);
+  write();
+  const ro = new ResizeObserver(write);
+  ro.observe(el);
+  return () => ro.disconnect();
 }

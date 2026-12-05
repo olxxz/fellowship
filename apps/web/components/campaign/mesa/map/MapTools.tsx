@@ -208,8 +208,9 @@ export function useMapTools({
     const { error } = await getBrowserClient().rpc("remove_map_drawings", { p_ids: ids });
     if (error) {
       api.patch((d) => ({ ...d, drawings: [...d.drawings, ...rows.filter((r) => !d.drawings.some((x) => x.id === r.id))] }));
-      toast.error("Não foi possível apagar.");
+      return void toast.error("Não foi possível apagar.");
     }
+    api.announceRemoved("map_drawings", ids);
   }, []);
 
   const saveFog = useCallback(async (op: MapFogOp) => {
@@ -438,13 +439,14 @@ export function useMapTools({
     const { api, scene, isMaster } = live.current;
     if (tool === "nevoa" && isMaster) {
       const last = [...api.data.fog].reverse().find((x) => x.scene_id === scene.id);
-      if (!last) return;
+      // Pincelada ainda guardando (id provisório): o banco apagaria a anterior. Espera ela chegar.
+      if (!last || last.id < 0) return;
       api.patch((d) => ({ ...d, fog: d.fog.filter((x) => x.id !== last.id) }));
       const { error } = await getBrowserClient().rpc("undo_fog", { p_scene: scene.id });
       if (error) {
         toast.error("Não foi possível desfazer.");
         void api.reload();
-      }
+      } else api.announceRemoved("map_fog", [last.id]);
       return;
     }
     while (undoStack.current.length) {
@@ -676,7 +678,8 @@ function EraserOptions({ api, scene, isMaster }: { api: MapApi; scene: MapScene;
     if (everyone && !confirm("Apagar todos os desenhos e áreas desta cena, de todo mundo?")) return;
     const { error } = await getBrowserClient().rpc("clear_map_drawings", { p_scene: scene.id, p_everyone: everyone });
     if (error) return void toast.error(error.message);
-    void api.reload();
+    await api.reload();
+    api.sync();
   };
   return (
     <>
@@ -699,7 +702,8 @@ function FogActions({ api, scene, onUndo }: { api: MapApi; scene: MapScene; onUn
     if (!scene.fog) await client.rpc("set_scene_fog", { p_scene: scene.id, p_on: true });
     const { error } = await client.rpc("add_fog", { p_scene: scene.id, p_mode: mode, p_shape: "tudo", p_points: null, p_radius: 0 });
     if (error) return void toast.error(error.message);
-    void api.reload();
+    await api.reload();
+    api.sync();
   };
   return (
     <>

@@ -133,3 +133,10 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
   - um celular na mesa ouve e transcreve a sessão;
   - depois alguém refina a transcrição;
   - durante a sessão dá para escrever notas, e as transcrições são editáveis.
+
+## Como o tempo real funciona (para quem mexe no código)
+
+- Tudo do mapa passa por um canal por campanha (`mapa:<campanha>`): mudanças do banco (`postgres_changes`) e avisos entre as telas (`broadcast`: régua, ping, `sync`, `apagou`).
+- O Supabase **não entrega DELETE** numa assinatura com filtro. Por isso quem apaga desenhos ou névoa avisa os ids pelo `apagou`, e quem recebe confere no banco antes de tirar (um aviso forjado não esconde nada). Mudanças que fazem perder acesso (cena trocada, ficha escondida) usam o `sync`, que recarrega.
+- Várias RPCs seguidas (criar uma ficha e estilizar, por exemplo) usam `api.call` e um `api.refresh()` no fim: cada recarga também faz todas as outras telas recarregarem.
+- Canais de tópico fixo (o do mapa e o de presença na Mesa) abrem por `joinRealtime` (`lib/supabase/realtime.ts`): o supabase-js reaproveita o canal de mesmo nome, então reabrir antes de a saída terminar quebrava. A presença na Mesa é um canal só por aba, dividido entre a barra lateral e a Mesa.
