@@ -369,6 +369,14 @@ export interface Reaction {
 }
 
 /** Figurinha do Cenário (imagem pública no bucket "cenarios"). */
+/** Emoji próprio do Cenário: `:name:` no chat vira a imagem. */
+export interface SpaceEmoji {
+  id: string;
+  space_id: string;
+  name: string;
+  url: string;
+}
+
 export interface Sticker {
   id: string;
   space_id: string;

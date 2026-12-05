@@ -9,6 +9,8 @@ import { SettingsTabs } from "@/components/account/SettingsTabs";
 import styles from "@/components/account/Settings.module.sass";
 import { SpaceSettingsForm } from "@/components/account/SpaceSettingsForm";
 import { StickerManager } from "@/components/account/StickerManager";
+import { EmojiManager } from "@/components/account/EmojiManager";
+import type { SpaceEmoji } from "@fellowship/db";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { getSpaceView, getStickers, requireAccount } from "@/lib/app/queries";
 import { listInvitesAction } from "@/lib/app/space-actions";
@@ -28,9 +30,18 @@ export default async function SpaceSettingsPage({ params, searchParams }: { para
   const memberCounts: Record<string, number> = {};
   for (const m of view.members) for (const id of m.roleIds) memberCounts[id] = (memberCounts[id] ?? 0) + 1;
 
-  const [invites, stickers] = await Promise.all([
+  const [invites, stickers, emojis] = await Promise.all([
     has(Permission.CREATE_INVITES) || has(Permission.MANAGE_THEME) ? listInvitesAction(spaceId) : [],
     has(Permission.MANAGE_THEME) ? getStickers(supabase, spaceId) : [],
+    // Sem a tabela (migração chegando), a aba abre vazia.
+    has(Permission.MANAGE_THEME)
+      ? supabase
+          .from("space_emojis")
+          .select("id, space_id, name, url")
+          .eq("space_id", spaceId)
+          .order("name")
+          .then(({ data }) => (data ?? []) as SpaceEmoji[])
+      : ([] as SpaceEmoji[]),
   ]);
 
   const tabs = [
@@ -69,6 +80,11 @@ export default async function SpaceSettingsPage({ params, searchParams }: { para
       id: "figurinhas",
       label: "Figurinhas",
       content: <StickerManager spaceId={spaceId} meId={profile.id} initial={stickers} />,
+    },
+    has(Permission.MANAGE_THEME) && {
+      id: "emojis",
+      label: "Emojis",
+      content: <EmojiManager spaceId={spaceId} initial={emojis} />,
     },
     (has(Permission.CREATE_INVITES) || has(Permission.MANAGE_THEME)) && {
       id: "convites",

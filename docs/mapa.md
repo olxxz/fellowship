@@ -130,6 +130,20 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
 - 🔜 Arrastar e reposicionar câmeras, botões e painéis (salvo por pessoa).
 - 💭 Temas de HUD por campanha.
 
+## Próximos passos da Mesa (pedidos de 05/12)
+
+Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas bordas, e dados com visual caprichado.
+
+- 🔜 **Cartão do personagem no HUD:** um canto mostra o seu personagem com retrato, vida, mana/estamina (os recursos da ficha) e as rolagens rápidas. Para o mestre, mostra a ficha selecionada (NPC ou token) até selecionar outra; rolagens e ações rápidas saem como esse personagem, a não ser que ele escolha outro.
+- 🔜 **Reorganizar a tela:** arrastar câmeras, barras e painéis para outra borda ou canto; salvo por pessoa (e um "voltar ao padrão").
+- 🔜 **O campo de chat para tudo:** comandos com `/`, com sugestões enquanto digita:
+  - `/r 2d6+3` rolagem rápida (como o personagem do cartão do HUD);
+  - `/add <recurso> <quantidade> <quem>` muda um recurso da ficha (`/add vida -5 &Lira,&Bjørn` ou `&grupo`); só o mestre mexe nos outros;
+  - os que já existem continuam (`/o`, `/i`, `/s`).
+- 🔜 **Grupos e instituições:** grupos de personagens (o grupo, uma guilda, uma facção) para mirar comandos (`&grupo`) e organizar o compêndio; instituições como entradas do compêndio com membros.
+- 🔜 **Ficha ↔ compêndio:** criar a ficha de um personagem do compêndio, ou criar o personagem no compêndio a partir da ficha, com os dois lados ligados (mudou um, muda o outro).
+- 💭 **Gravar a sessão e clipes:** um atalho grava a sessão (voz e mapa) e outro salva os últimos X minutos como clipe. Por enquanto só anotado.
+
 ## Integrações (ideias)
 
 - **Assets globais do app:** biblioteca compartilhada de criaturas e objetos. Ao pôr um "lobo" numa campanha que não tem um, ele busca um lobo compatível com a ficha do sistema da campanha, ou oferece:

@@ -10,7 +10,9 @@ import { QUICK_REACTIONS } from "@/lib/chat/emoji";
 import { getLinkPreview, type LinkPreview } from "@/lib/chat/link-preview";
 import { URL_RE, type ChatAuthor, type ChatMsg } from "@/lib/chat/source";
 import { MessageAttachments } from "./Attachments";
+import { EmojiGlyph } from "./EmojiGlyph";
 import { EmojiPicker } from "./EmojiPicker";
+import { useSpaceEmojis } from "@/lib/chat/space-emojis";
 import styles from "./ChatRoom.module.sass";
 import { AuthorLink } from "@/components/account/AuthorLink";
 
@@ -26,7 +28,8 @@ function formatTime(iso: string) {
   return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
-const TOKEN = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|((?:^|(?<=\s))@[a-z0-9_.]{3,20}\b)|((?:^|(?<=[\s(]))&\d{1,5}\b)/g;
+// Link · @menção · &número do Cenário · :emoji: do Cenário.
+const TOKEN = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|((?:^|(?<=\s))@[a-z0-9_.]{3,20}\b)|((?:^|(?<=[\s(]))&\d{1,5}\b)|((?<![\w:]):[a-z0-9_]{2,32}:(?![\w:]))/g;
 
 /** Texto com links clicáveis, @menções destacadas (a sua, mais forte) e ||spoilers|| tampados. */
 export function RichText({ text, authors, meId }: { text: string; authors: Record<string, ChatAuthor>; meId: string }) {
@@ -34,6 +37,7 @@ export function RichText({ text, authors, meId }: { text: string; authors: Recor
   const { space } = useParams<{ space?: string }>();
   const assets = useAssetIndex(text.includes("&") ? space : undefined);
   const byNumber = new Map(assets.map((a) => [a.number, a]));
+  const emojis = useSpaceEmojis(/:[a-z0-9_]{2,32}:/.test(text) ? space : undefined);
 
   function tokens(chunk: string, key: string): ReactNode[] {
     const parts: ReactNode[] = [];
@@ -48,6 +52,8 @@ export function RichText({ text, authors, meId }: { text: string; authors: Recor
             {m[1]}
           </a>,
         );
+      } else if (m[4]) {
+        parts.push(<EmojiGlyph key={k} value={m[4]} emojis={emojis} />);
       } else if (m[3]) {
         // &12: algo do Cenário pelo número (entrada do compêndio ou personagem).
         const a = byNumber.get(Number(m[3].slice(1)));
@@ -199,6 +205,8 @@ export function MessageItem(props: MessageItemProps) {
   const mentionsMe = msg.mentions.includes(meId);
   const firstUrl = msg.kind === "texto" ? msg.content.match(URL_RE)?.[0] : undefined;
   const [confirming, setConfirming] = useState(false);
+  const { space } = useParams<{ space?: string }>();
+  const emojis = useSpaceEmojis(reactions.some((r) => r.emoji.startsWith(":")) ? space : undefined);
 
   const [askDelete, setAskDelete] = useState(false);
   const canCopy = msg.kind === "texto" && !!msg.content;
@@ -256,7 +264,9 @@ export function MessageItem(props: MessageItemProps) {
                 disabled={!canReact}
                 onClick={() => props.onToggleReaction(r.emoji)}
               >
-                <span>{r.emoji}</span>
+                <span>
+                  <EmojiGlyph value={r.emoji} emojis={emojis} />
+                </span>
                 <span className={styles.reactionCount}>{r.count}</span>
               </button>
             ))}
