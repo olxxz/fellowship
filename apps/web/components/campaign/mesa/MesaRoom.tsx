@@ -41,6 +41,7 @@ import { createNpc } from "@/lib/npc";
 import { useTranscriber } from "@/lib/useTranscriber";
 import { useHotkey } from "@/lib/hotkeys";
 import { PauseBanner, PauseButton } from "./Pause";
+import { SafetyButton, useXCard, XCardNotice } from "./Safety";
 import { useCampaignLive, type MesaPause } from "./useCampaignLive";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
@@ -127,6 +128,7 @@ export function MesaRoom(props: {
   // Combate: o da cena aberta (ou o conjunto, de várias cenas).
   const combat = useCombats(campaign.id);
   const { pause, setPause } = useCampaignLive(campaign);
+  const xCard = useXCard(campaign.id);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
   const currentCombatant = activeCombat ? (ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null) : null;
   const grid: GridSpec = gridPreview ?? { cell: scene?.grid_cell ?? null, x: 0, y: 0, show: scene?.grid_show ?? true };
@@ -589,6 +591,7 @@ export function MesaRoom(props: {
       <Button className={styles.hideMobile} icon="sheet" onClick={openSheet}>
         Ficha
       </Button>
+      <SafetyButton campaignId={campaign.id} isMaster={isMaster} onTapX={xCard.tap} />
     </>
   );
   // No mapa, voz, sessão e sair ficam na barra de cima (cabeçalho, ou a barra que aparece no modo imersivo).
@@ -911,6 +914,7 @@ export function MesaRoom(props: {
 
           <DiceStage ref={dice} campaignId={campaign.id} meId={me.id} />
           <PauseBanner campaignId={campaign.id} pause={pause} isMaster={isMaster} onChange={setPause} />
+          {xCard.shown && <XCardNotice onClose={xCard.dismiss} />}
           {activeCombat && (
             <InitiativeBar
               combat={activeCombat}

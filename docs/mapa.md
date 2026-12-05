@@ -121,6 +121,9 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
 - ✅ Dicas ao passar o mouse em todos os botões de ícone.
 - ✅ Encerrar sessão em vermelho, com confirmação; reabrir a última sessão.
 - ✅ Pausa com cronômetro: o mestre escolhe 5, 10, 15 minutos (ou outro tempo, até 120) e um motivo; todos veem o tempo correr no alto do palco. O mestre dá mais 5 minutos ou volta antes; encerrar a sessão encerra a pausa.
+- ✅ Segurança da mesa (escudo na barra de baixo, para todos):
+  - cartão X: um toque e todos veem um aviso para pular ou mudar a cena, sem saber quem tocou (nem o mestre);
+  - linhas (não aparece no jogo) e véus (acontece fora da cena): qualquer um da campanha põe, anônimo por padrão; quem escreveu tira o seu, o mestre tira qualquer um.
 - ✅ A Mesa acompanha a campanha ao vivo: abrir ou encerrar a sessão, trocar o fundo ou chamar o grupo aparece para todos sem recarregar.
 - 🔜 Arrastar e reposicionar câmeras, botões e painéis (salvo por pessoa).
 - 💭 Temas de HUD por campanha.
