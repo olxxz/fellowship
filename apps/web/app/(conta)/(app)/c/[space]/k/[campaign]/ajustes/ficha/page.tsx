@@ -1,15 +1,17 @@
+import type { CustomSheetTemplate } from "@fellowship/db";
 import { EmptyState } from "@/components/common/EmptyState";
-import { SheetBuilder } from "@/components/campaign/SheetBuilder";
+import { CampaignSheetEditor } from "@/components/campaign/sheet-editor/CampaignSheetEditor";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { loadCampaign } from "@/lib/app/campaign-context";
-import { PRESETS, type BlockConfig } from "@/lib/sheets/blocks";
+import { presetById } from "@/lib/sheets/ficha/presets";
+import { sheetModel } from "@/lib/sheets/template";
+import { campaignAppHref } from "@/lib/routes";
 
 /**
- * Editor da ficha em blocos (só o mestre): monta o modelo da campanha a partir de um modelo pronto ou do zero.
- * `?de=` escolhe o ponto de partida (zero, simples, homebrew, dnd); sem ele, edita o modelo em blocos atual ou
- * parte do sistema que a campanha usa hoje.
+ * Editor da ficha da campanha (só o mestre). `?de=` escolhe o ponto de partida (zero, simples, homebrew, dnd); sem
+ * ele, edita o modelo atual (se for seu) ou uma cópia dele. Tudo é a mesma ficha em árvore.
  */
-export default async function SheetBuilderPage({ params, searchParams }: { params: Promise<{ space: string; campaign: string }>; searchParams: Promise<{ de?: string }> }) {
+export default async function SheetEditorPage({ params, searchParams }: { params: Promise<{ space: string; campaign: string }>; searchParams: Promise<{ de?: string }> }) {
   const { space, campaign } = await params;
   const { de } = await searchParams;
   const c = await loadCampaign(space, campaign, `/c/${space}/k/${campaign}/ajustes/ficha`);
@@ -21,19 +23,17 @@ export default async function SheetBuilderPage({ params, searchParams }: { param
         <EmptyState icon="lock" title="Só o mestre monta a ficha da campanha" />
       </>
     );
-  const src = c.model.source;
-  const own = src.base === "blocos" && !!c.template && c.template.owner_id === c.profile.id;
-  const preset = de && PRESETS[de] ? de : null;
-  let initial: { id: string | null; name: string; config: BlockConfig };
-  if (!preset && src.base === "blocos") initial = { id: own ? c.model.templateId : null, name: own ? c.model.name : `${c.model.name} (cópia)`, config: src.config };
-  else {
-    const key = preset ?? (src.base === "dnd2024" ? "dnd" : src.base === "arvore" ? "simples" : "homebrew");
-    initial = { id: null, name: key === "zero" ? "Meu sistema" : `${PRESETS[key]!.nome} (meu)`, config: PRESETS[key]!.make() };
-  }
+  const { data } = await c.supabase.from("sheet_templates").select("id, owner_id, name, base, config, updated_at").eq("owner_id", c.profile.id).order("updated_at", { ascending: false });
+  const mine = ((data ?? []) as CustomSheetTemplate[]).map((t) => ({ id: t.id, name: t.name, config: sheetModel(t.base, t).config }));
+  const preset = de ? presetById(de) : undefined;
+  const own = !!c.template && c.template.owner_id === c.profile.id;
+  const initial = preset
+    ? { id: null, name: preset.id === "zero" ? "Meu sistema" : `${preset.nome} (meu)`, config: preset.make() }
+    : { id: own ? c.model.templateId : null, name: own ? c.model.name : `${c.model.name} (meu)`, config: c.model.config };
   return (
     <>
       {header}
-      <SheetBuilder spaceId={space} campaignId={campaign} initial={initial} automation={c.campaign.sheet_automation ?? true} />
+      <CampaignSheetEditor spaceId={space} campaignId={campaign} meId={c.profile.id} initial={initial} automation={c.campaign.sheet_automation ?? true} backHref={campaignAppHref(space, campaign, "ajustes")} mine={mine} />
     </>
   );
 }

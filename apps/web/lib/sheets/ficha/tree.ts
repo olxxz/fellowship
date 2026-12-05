@@ -128,12 +128,13 @@ export function moveSibling(t: SheetTemplate, id: string, delta: number): SheetT
 /** Cópia com ids novos (e chaves novas, para não repetir variáveis). */
 export function cloneNode(n: AnyNode, takenKeys: Set<string>): AnyNode {
   const copy = structuredClone(n) as AnyNode;
-  const fix = (x: AnyNode) => {
+  // Dentro de uma lista repetível o escopo é outro: as chaves de lá não colidem com as de fora.
+  const fix = (x: AnyNode, taken: Set<string> | null) => {
     x.id = newId();
-    if (hasKey(x)) x.key = uniqueKey(x.key, takenKeys);
-    childrenOf(x).forEach(fix);
+    if (hasKey(x) && taken) x.key = uniqueKey(x.key, taken);
+    childrenOf(x).forEach((c) => fix(c, x.tipo === "repetidor" ? null : taken));
   };
-  fix(copy);
+  fix(copy, takenKeys);
   return copy;
 }
 

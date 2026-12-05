@@ -4,6 +4,8 @@
 .backdrop
   position: fixed
   inset: 0
+  // Acima das gavetas do app (44/45) e de barras fixas das páginas; abaixo de menus e popovers (50), que abrem de dentro.
+  z-index: 46
   background: var(--bg-overlay)
   transition: opacity 160ms ease-out
   &[data-starting-style], &[data-ending-style]
@@ -13,6 +15,7 @@
 
 .popup
   position: fixed
+  z-index: 47
   top: 50%
   left: 50%
   display: flex

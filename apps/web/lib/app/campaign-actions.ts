@@ -205,7 +205,7 @@ export async function saveTemplateAction(
     if (own?.owner_id !== profile.id) id = null;
   }
   if (id) {
-    const { error } = await supabase.from("sheet_templates").update({ name, config: input.config, updated_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await supabase.from("sheet_templates").update({ name, base: input.base, config: input.config, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) return { error: message(error, "Não foi possível salvar o modelo.") };
   } else {
     const { data, error } = await supabase.from("sheet_templates").insert({ name, base: input.base, config: input.config }).select("id").single<{ id: string }>();

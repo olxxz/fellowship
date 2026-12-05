@@ -372,6 +372,49 @@ export const icons = {
       <path d="M3 20a7 7 0 0 1 14 0M19 8v6M16 11h6" />
     </>
   ),
+  // Tipos de elemento da ficha (editor de modelos).
+  hash: <path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16" />,
+  function: (
+    <>
+      <path d="M14 4h-1.5a2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2H7" />
+      <path d="M7 10h7M15 13l5 6M20 13l-5 6" />
+    </>
+  ),
+  list: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
+  dots: (
+    <>
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </>
+  ),
+  plusMinus: <path d="M8 4v8M4 8h8M13 18h7M16 14l-8 6" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="2" />
+      <path d="m21 16-5-5-9 9" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7.5h.01" />
+    </>
+  ),
   minus: <path d="M5 12h14" />,
   back: <path d="M15 18l-6-6 6-6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
