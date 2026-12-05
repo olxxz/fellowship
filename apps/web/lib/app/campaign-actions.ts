@@ -1,11 +1,14 @@
 "use server";
 
-import type { CampaignRole, CampaignSystem, SheetTemplate } from "@fellowship/db";
+import type { CampaignRole, CampaignSystem, CustomSheetTemplate, SheetTemplate } from "@fellowship/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAccount } from "@/lib/app/queries";
 import { writeTemplate } from "@/lib/app/sheet-templates";
 import { campaignAppHref, characterHref, templatesHref } from "@/lib/routes";
+import { loadValues } from "@/lib/sheets/ficha/load";
+import { grant, grantableNodes, rawNumber } from "@/lib/sheets/ficha/values";
+import { sheetModel } from "@/lib/sheets/template";
 
 type Result = { error?: string };
 
@@ -310,4 +313,66 @@ export async function setCampaignAutomationAction(spaceId: string, campaignId: s
   const { error } = await supabase.rpc("set_campaign_automation", { p_campaign: campaignId, p_on: on });
   revalidatePath(`/c/${spaceId}`, "layout");
   return error ? { error: message(error, "Não foi possível mudar a automação.") } : {};
+}
+
+// ── Mestre dá valores (XP, pontos, dinheiro escrito como número) ──
+
+export interface GrantChange {
+  id: string;
+  name: string;
+  /** O que mudou por causa das regras (o nível que subiu…), fora o valor dado. */
+  efeitos: Array<{ label: string; antes: number; depois: number }>;
+}
+
+/**
+ * Soma `delta` na variável `key` de cada personagem escolhido, com as regras do modelo (XP no máximo sobe o nível
+ * e guarda a sobra). Só o mestre. Fichas sem a variável ficam como estão.
+ */
+export async function grantAction(
+  spaceId: string,
+  campaignId: string,
+  input: { characterIds: string[]; key: string; delta: number },
+): Promise<Result & { changed?: GrantChange[]; skipped?: number }> {
+  const { supabase, profile } = await requireAccount();
+  const ids = [...new Set(input.characterIds)].slice(0, 100);
+  if (!ids.length) return { error: "Escolha ao menos um personagem." };
+  if (!Number.isFinite(input.delta) || input.delta === 0 || Math.abs(input.delta) > 1e9) return { error: "Escreva um valor diferente de zero." };
+  const [{ data: role }, { data: camp }] = await Promise.all([
+    supabase.from("campaign_members").select("role").eq("campaign_id", campaignId).eq("user_id", profile.id).maybeSingle<{ role: string }>(),
+    supabase.from("campaigns").select("system, template_id, sheet_automation").eq("id", campaignId).maybeSingle<{ system: CampaignSystem; template_id: string | null; sheet_automation: boolean | null }>(),
+  ]);
+  if (role?.role !== "mestre" || !camp) return { error: "Só o mestre dá valores às fichas." };
+  const { data: tpl } = camp.template_id
+    ? await supabase.from("sheet_templates").select("id, owner_id, name, base, config, updated_at").eq("id", camp.template_id).maybeSingle<CustomSheetTemplate>()
+    : { data: null };
+  const config = sheetModel(camp.system, tpl).config;
+  const automation = camp.sheet_automation ?? true;
+  const countables = grantableNodes(config);
+  const target = countables.find((n) => n.key === input.key);
+  if (!target) return { error: "Esta ficha não tem essa variável." };
+
+  const { data: chars } = await supabase.from("characters").select("id, name, template, sheet").eq("campaign_id", campaignId).in("id", ids);
+  const changed: GrantChange[] = [];
+  let skipped = 0;
+  for (const c of (chars ?? []) as Array<{ id: string; name: string; template: CampaignSystem; sheet: unknown }>) {
+    const before = loadValues(config, c.sheet, c.template);
+    const after = grant(config, before, input.key, input.delta, automation);
+    if (!after) {
+      skipped++;
+      continue;
+    }
+    const { error } = await supabase.from("characters").update({ template: "blocos", sheet: after }).eq("id", c.id);
+    if (error) {
+      console.error("dar valores", error);
+      skipped++;
+      continue;
+    }
+    const efeitos = countables
+      .filter((n) => n.key !== input.key)
+      .map((n) => ({ label: n.label, antes: rawNumber(n, before.valores[n.id]), depois: rawNumber(n, after.valores[n.id]) }))
+      .filter((e) => e.antes !== e.depois);
+    changed.push({ id: c.id, name: c.name, efeitos });
+  }
+  revalidatePath(campaignAppHref(spaceId, campaignId, "personagens"));
+  return { changed, skipped: skipped + (ids.length - (chars?.length ?? 0)) };
 }

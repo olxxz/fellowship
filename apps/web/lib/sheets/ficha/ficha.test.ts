@@ -4,6 +4,7 @@ import { defaultDndConfig, defaultHbConfig } from "../template";
 import { computeSheet } from "./compute";
 import { dndTemplate, dndValues, homebrewTemplate, homebrewValues, templateFromBlocks, valuesFromV2 } from "./convert";
 import type { SheetTemplate, SheetValues } from "./model";
+import { loadValues } from "./load";
 import { normalizeTemplate } from "./normalize";
 import { presetById } from "./presets";
 import { allNodes, cloneNode, findNode, insertNode, keysInScope, moveSibling, removeNode } from "./tree";
@@ -183,6 +184,19 @@ describe("ficha em árvore: conversões", () => {
     expect(up.valores.nivel).toBe(3);
     expect(up.valores.xp).toMatchObject({ atual: 10 });
     expect(t.raiz.every((n) => n.tipo === "aba")).toBe(true);
+  });
+
+  it("lê a ficha guardada em qualquer formato e dá XP por cima (o caminho do mestre)", () => {
+    const t = homebrewTemplate(defaultHbConfig());
+    const legacy = { classe: "Ladino", nivel: 1, xp: { atual: 90, max: 100 } };
+    const v = loadValues(t, legacy, "homebrew");
+    expect(v.legado?.template).toBe("homebrew");
+    const up = grant(t, v, "xp", 30, true)!;
+    expect(up.valores.nivel).toBe(2);
+    // Gravada como v3, volta igual.
+    expect(loadValues(t, JSON.parse(JSON.stringify(up)), "blocos")).toEqual(up);
+    // Sem a variável, nada muda.
+    expect(grant(t, v, "nao_existe", 10, true)).toBeNull();
   });
 
   it("D&D antigo → árvore: proficiências, perícias e moedas", () => {

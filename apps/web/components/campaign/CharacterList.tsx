@@ -6,11 +6,15 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import settings from "@/components/account/Settings.module.sass";
 import { createCharacterAction } from "@/lib/app/campaign-actions";
+import { loadValues } from "@/lib/sheets/ficha/load";
+import { scopeNodes } from "@/lib/sheets/ficha/tree";
+import { grantableNodes, isCountable, rawNumber } from "@/lib/sheets/ficha/values";
 import { newSheet } from "@/lib/sheets/newSheet";
 import { importMarkdownSheet } from "@/lib/sheets/import-md";
 import { characterHref } from "@/lib/routes";
 import type { SheetModel } from "@/lib/sheets/template";
 import styles from "./Campaign.module.sass";
+import { GrantDialog } from "./GrantDialog";
 
 /** Personagens da campanha (os jogadores veem os PJs e os NPCs revelados; o mestre vê todos). */
 export function CharacterList({
@@ -37,6 +41,8 @@ export function CharacterList({
   players?: Array<{ id: string; name: string }>;
 }) {
   const [open, setOpen] = useState(false);
+  const [granting, setGranting] = useState(false);
+  const canGrant = isMaster && characters.length > 0 && grantableNodes(model.config).length > 0;
   const pcs = characters.filter((c) => c.kind === "pc");
   const npcs = characters.filter((c) => c.kind === "npc");
 
@@ -57,7 +63,7 @@ export function CharacterList({
           <span className={styles.cardName}>{c.name}</span>
           <span className={styles.cardSub}>
             {c.kind === "npc" ? "NPC" : c.owner_id === meId ? "Seu personagem" : (owners[c.owner_id ?? ""] ?? "Jogador")}
-            {!c.sheetHidden && sheetSummary(c)}
+            {!c.sheetHidden && sheetSummary(model, c)}
           </span>
           {c.kind === "npc" && !c.revealed && <span className={styles.badge}>Escondido dos jogadores</span>}
         </span>
@@ -70,11 +76,18 @@ export function CharacterList({
       <div className={styles.inner}>
         <div className={styles.toolbar}>
           <h2 className={styles.sectionTitle}>Personagens</h2>
-          {canCreate && (
-            <Button variant="primary" icon="plus" onClick={() => setOpen(true)}>
-              Novo personagem
-            </Button>
-          )}
+          <div className={styles.toolbarActions}>
+            {canGrant && (
+              <Button icon="plusMinus" onClick={() => setGranting(true)}>
+                Dar valores
+              </Button>
+            )}
+            {canCreate && (
+              <Button variant="primary" icon="plus" onClick={() => setOpen(true)}>
+                Novo personagem
+              </Button>
+            )}
+          </div>
         </div>
         {pcs.length === 0 ? <p className={settings.help}>Ninguém criou personagem ainda.</p> : <ul className={styles.grid}>{pcs.map(card)}</ul>}
         {(npcs.length > 0 || isMaster) && (
@@ -84,14 +97,21 @@ export function CharacterList({
           </>
         )}
       </div>
+      {granting && <GrantDialog spaceId={spaceId} campaignId={campaign.id} model={model} characters={characters.filter((c) => !c.sheetHidden)} onClose={() => setGranting(false)} />}
       {open && <NewCharacter spaceId={spaceId} campaign={campaign} isMaster={isMaster} model={model} players={players} onClose={() => setOpen(false)} />}
     </main>
   );
 }
 
-function sheetSummary(c: Character) {
-  const s = c.sheet as { classe?: string; nivel?: number };
-  const parts = [s.classe, s.nivel ? `nível ${s.nivel}` : ""].filter(Boolean);
+/** "Mago, nível 3": a classe (ou conceito) e o nível, se o modelo tiver esses campos na raiz. */
+function sheetSummary(model: SheetModel, c: Character) {
+  const values = loadValues(model.config, c.sheet, c.template);
+  const root = scopeNodes(model.config.raiz);
+  const text = root.find((n) => (n.tipo === "texto" || n.tipo === "opcoes") && ["classe", "conceito"].includes(n.key));
+  const level = root.find((n) => isCountable(n) && n.key === "nivel");
+  const cls = text ? values.valores[text.id] : undefined;
+  const lvl = level && isCountable(level) ? rawNumber(level, values.valores[level.id]) : 0;
+  const parts = [typeof cls === "string" ? cls.trim() : "", lvl ? `nível ${lvl}` : ""].filter(Boolean);
   return parts.length ? ` · ${parts.join(", ")}` : "";
 }
 

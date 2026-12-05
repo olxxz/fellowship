@@ -5,10 +5,8 @@ import type { Character } from "@fellowship/db";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ImageUploadField } from "@/components/account/ImageUploadField";
 import { deleteCharacterAction } from "@/lib/app/campaign-actions";
-import { normalizeBlockSheet } from "@/lib/sheets/blocks";
-import { dndValues, homebrewValues, valuesFromV2 } from "@/lib/sheets/ficha/convert";
+import { loadValues } from "@/lib/sheets/ficha/load";
 import type { SheetValues } from "@/lib/sheets/ficha/model";
-import { isValuesV3, normalizeValues } from "@/lib/sheets/ficha/normalize";
 import { applyOverflow } from "@/lib/sheets/ficha/values";
 import { importMarkdownSheet } from "@/lib/sheets/import-md";
 import type { InventoryItem } from "@/lib/sheets/inventory";
@@ -70,15 +68,24 @@ export function CharacterSheet({
   const slots = model.config.slots;
   const equip = useEquip(items, setItems, slots, isMaster);
 
+  // O que esta tela gravou por último (forma canônica): o eco do próprio salvamento não conta como mudança de fora.
+  const saved = useRef<string[]>([canonical(character.sheet)]);
+  const skipSave = useRef(false);
+
   // Salvamento automático, 700 ms depois da última mudança.
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
     if (!canEdit) return;
     const t = setTimeout(async () => {
       setSave("salvando");
+      saved.current = [...saved.current.slice(-4), canonical(sheet)];
       const { error } = await getBrowserClient()
         .from("characters")
         .update({ name: name.trim() || "Sem nome", color, portrait_url: portrait || null, template: "blocos", sheet, ...(isMaster ? { revealed } : {}) })
@@ -90,6 +97,39 @@ export function CharacterSheet({
     }, 700);
     return () => clearTimeout(t);
   }, [name, color, portrait, sheet, revealed, canEdit, isMaster, character.id]);
+
+  // Mudança de fora (o mestre deu XP, a mesma ficha aberta noutra tela): a ficha passa a ser a do banco. Uma edição
+  // daqui que ainda não tinha sido gravada perde para ela; sem isso, o salvamento automático apagaria o que veio.
+  useEffect(() => {
+    const supabase = getBrowserClient();
+    let disposed = false;
+    let sub: ReturnType<typeof supabase.channel> | null = null;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (disposed) return;
+      if (data.session) await supabase.realtime.setAuth(data.session.access_token);
+      sub = supabase
+        .channel(`ficha:${character.id}:${crypto.randomUUID()}`)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "characters", filter: `id=eq.${character.id}` }, (p) => {
+          const row = p.new as Partial<Character>;
+          if (!row.sheet) return;
+          const key = canonical(row.sheet);
+          if (saved.current.includes(key)) return;
+          saved.current = [...saved.current.slice(-4), key];
+          skipSave.current = true;
+          setRawSheet(loadSheet(model, { ...character, sheet: row.sheet, template: row.template ?? character.template }));
+          setSave("salvo");
+          toast.info("A ficha mudou", "Atualizada pelo mestre ou por outra tela.");
+        })
+        .subscribe();
+    })();
+    return () => {
+      disposed = true;
+      if (sub) void supabase.removeChannel(sub);
+    };
+    // A ficha e o modelo só mudam ao trocar de personagem (a página remonta).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [character.id]);
 
   async function roll(formula: string, label: string, describe?: (total: number) => string | undefined): Promise<number | null> {
     if (!mesaChannelId) {
@@ -259,9 +299,13 @@ export function CharacterSheet({
  * A ficha do personagem no formato em árvore. Fichas antigas (homebrew, D&D, em blocos) convertem ao abrir, pelo
  * modelo atual da campanha; o original fica em `legado` (salvo de novo, só no formato novo).
  */
+/** JSON com as chaves em ordem: o banco (jsonb) devolve as chaves noutra ordem que a gravada. */
+function canonical(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) =>
+    x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x,
+  );
+}
+
 function loadSheet(model: SheetModel, character: Character): SheetValues {
-  const raw = (character.sheet ?? {}) as Record<string, unknown> & { legado?: SheetValues["legado"] };
-  if (isValuesV3(raw)) return normalizeValues(raw);
-  if ((raw as { v?: number }).v === 2) return { ...valuesFromV2(model.config, normalizeBlockSheet(raw)), ...(raw.legado ? { legado: raw.legado } : {}) };
-  return character.template === "dnd2024" ? dndValues(model.config, raw) : homebrewValues(model.config, raw);
+  return loadValues(model.config, character.sheet, character.template);
 }
