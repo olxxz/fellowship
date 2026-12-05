@@ -11,6 +11,7 @@ export interface CardMeter {
   key: string;
   label: string;
   valor: number;
+  /** Sem máximo (número livre, contador sem teto): só o número, sem barra. */
   max: number | null;
   cor: string;
 }
@@ -24,20 +25,29 @@ export interface CardRoll {
   faixas: ResolvedBand[];
 }
 
-const MAX_METERS = 4;
+/** Quantas barras aparecem sem a pessoa escolher (a vida e as seguintes). */
+export const DEFAULT_METERS = 3;
 const MAX_ROLLS = 8;
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
-/** Recursos (a vida primeiro), trilhas e contadores da raiz; e os atributos, que rolam. */
+/**
+ * Tudo o que pode virar barra (recursos, trilhas, contadores e números da raiz; a vida primeiro) e os atributos,
+ * que rolam. Quem mostra escolhe quais barras aparecem (`DEFAULT_METERS` primeiras, sem escolha).
+ */
 export function cardData(t: SheetTemplate, s: SheetValues, automation: boolean): { meters: CardMeter[]; rolls: CardRoll[] } {
   const calc = computeSheet(t, s, automation);
   const nodes = scopeNodes(t.raiz);
   const hp = hpNode(t);
-  const countable = nodes.filter((n): n is Extract<SheetNode, { tipo: "recurso" | "trilha" | "contador" }> => n.tipo === "recurso" || n.tipo === "trilha" || n.tipo === "contador");
-  const ordered = hp ? [...countable.filter((n) => n.id === hp.id), ...countable.filter((n) => n.id !== hp.id)] : countable;
-  const meters = ordered.slice(0, MAX_METERS).map((n) => {
+  const countable = nodes.filter(
+    (n): n is Extract<SheetNode, { tipo: "recurso" | "trilha" | "contador" | "numero" }> => n.tipo === "recurso" || n.tipo === "trilha" || n.tipo === "contador" || n.tipo === "numero",
+  );
+  // Com barra primeiro (recurso, trilha), depois contador e número; a vida na frente de tudo.
+  const rank = (n: (typeof countable)[number]) => (hp && n.id === hp.id ? 0 : n.tipo === "recurso" ? 1 : n.tipo === "trilha" ? 2 : n.tipo === "contador" ? 3 : 4);
+  const ordered = countable.map((n, i) => ({ n, i })).sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i).map((x) => x.n);
+  const meters = ordered.map((n) => {
     const c = calc.root.nodes[n.id];
-    return { key: n.key, label: n.label, valor: c?.valor ?? 0, max: c?.max ?? null, cor: n.cor };
+    const max = c?.max !== undefined && c.max > 0 ? c.max : null;
+    return { key: n.key, label: n.label, valor: c?.valor ?? 0, max, cor: "cor" in n ? n.cor : "#8a8b96" };
   });
   const rolls: CardRoll[] = [];
   for (const n of nodes) {

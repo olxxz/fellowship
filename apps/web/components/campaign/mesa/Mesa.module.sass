@@ -1477,165 +1477,249 @@
   .headerLabel
     display: none
 
-// Cartão do personagem em cena: embaixo à esquerda, acima da barra de baixo e ao lado da coluna de ferramentas.
-.actorCard
-  @extend %hudGlass
+// HUD de jogo do personagem em cena: retrato e barras (vida, mana, balas…), sem caixa em volta. Cada peça tem o
+// próprio fundo escuro, para ler em cima de qualquer mapa. Embaixo à esquerda, acima da barra de baixo.
+.gameHud
   position: absolute
   left: calc(var(--space-3) + 64px)
   bottom: calc(var(--space-3) + 76px)
-  // Abaixo da barra de baixo (a dica dos comandos abre por cima do cartão).
+  // Abaixo da barra de baixo (a dica dos comandos abre por cima).
   z-index: 5
   display: flex
-  flex-direction: column
+  align-items: flex-start
   gap: var(--space-2)
-  width: 272px
-  max-height: calc(100% - 2 * var(--space-3) - 160px)
-  overflow-y: auto
-  padding: var(--space-2)
-  border-left: 3px solid var(--actor, var(--mesa-gold))
-  border-radius: var(--radius-lg)
+  max-width: min(360px, calc(100% - 2 * var(--space-3) - 64px))
+  pointer-events: none
+  > *
+    pointer-events: auto
 
-.actorIdle
-  flex-direction: row
-  align-items: center
-  width: auto
-  max-width: 272px
-  padding: var(--space-1) var(--space-3)
-  border-left-color: var(--mesa-gold)
-  @include text-caption
-  color: var(--text-muted)
-  strong
-    color: var(--text)
-
-.actorClosed
-  gap: 0
-
-.actorHead
-  display: flex
-  align-items: center
-  gap: var(--space-2)
-  min-width: 0
-
-.actorFace
+.ghFace
   display: grid
   flex: none
   place-items: center
-  width: 40px
-  height: 40px
+  width: 64px
+  height: 64px
+  padding: 0
   overflow: hidden
-  border: 2px solid var(--actor, var(--mesa-gold))
+  border: 3px solid var(--actor, var(--mesa-gold))
   border-radius: 50%
-  background: color-mix(in srgb, var(--actor, var(--mesa-gold)) 22%, var(--bg-raised))
-  color: var(--text)
+  background: color-mix(in srgb, var(--actor, var(--mesa-gold)) 30%, #15161b)
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45)
+  color: #fff
+  font: inherit
+  font-size: 26px
   font-weight: 700
+  cursor: pointer
+  &:disabled
+    cursor: default
+  &:focus-visible
+    outline: 2px solid var(--accent)
+    outline-offset: 2px
   img
     width: 100%
     height: 100%
     object-fit: cover
 
-.actorName
+.ghBody
   display: flex
   flex: 1
   flex-direction: column
+  gap: 4px
   min-width: 0
-  strong
-    overflow: hidden
-    @include text-label
-    color: var(--text)
-    white-space: nowrap
-    text-overflow: ellipsis
+  padding-top: 2px
 
-.actorWho
-  @include text-caption
-  color: var(--text-muted)
+.ghTop
+  display: flex
+  align-items: center
+  gap: 2px
+  min-width: 0
 
-.actorPick
-  max-width: 100%
-  padding: 0
-  border: 0
-  background: none
-  color: var(--text-muted)
-  font: inherit
-  @include text-caption
-  cursor: pointer
+.ghName
+  overflow: hidden
+  padding: 1px var(--space-2)
+  border-radius: var(--radius-sm)
+  background: rgb(14 15 19 / 0.72)
+  color: #fff
+  @include text-label
+  white-space: nowrap
+  text-overflow: ellipsis
 
-.actorMeters
+.ghIcon.ghIcon
+  width: 26px
+  min-width: 26px
+  height: 26px
+  min-height: 26px
+  border-radius: 50%
+  background: rgb(14 15 19 / 0.6)
+  color: #e8e8ee
+  &:hover
+    background: rgb(14 15 19 / 0.85)
+
+.ghBars
   display: flex
   flex-direction: column
-  gap: 2px
+  gap: 3px
   margin: 0
   padding: 0
   list-style: none
 
-.actorMeter
-  display: flex
-  flex-direction: column
-
-.actorMeterHead
-  display: flex
-  justify-content: space-between
-  padding: 0 var(--space-1)
-  @include text-caption
-  color: var(--text-muted)
-  strong
-    color: var(--text)
-    font-variant-numeric: tabular-nums
-    span
-      color: var(--text-muted)
-      font-weight: 400
-
-.actorMeterRow
+.ghBar
   display: flex
   align-items: center
   gap: 2px
 
-.actorBar
-  flex: 1
-  height: 8px
-  margin: 0 var(--space-1)
-  overflow: hidden
-  border-radius: 999px
-  background: color-mix(in srgb, var(--meter) 18%, var(--bg-raised))
-  span
-    display: block
-    height: 100%
-    border-radius: inherit
-    background: var(--meter)
-    transition: width 0.2s ease
-    @include reduced-motion
-      transition: none
-
-.actorRolls
-  display: grid
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr))
-  gap: var(--space-1)
-
-.actorRoll
+.ghTrack
+  position: relative
   display: flex
+  flex: 1
   align-items: center
   justify-content: space-between
-  gap: var(--space-1)
-  min-height: 32px
+  gap: var(--space-2)
+  min-width: 150px
+  height: 20px
   padding: 0 var(--space-2)
+  overflow: hidden
+  border-radius: 6px
+  background: rgb(14 15 19 / 0.72)
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 8px rgb(0 0 0 / 0.3)
+  color: #fff
+  font-size: 12px
+  line-height: 1
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8)
+
+.ghFill
+  position: absolute
+  inset: 0 auto 0 0
+  background: linear-gradient(180deg, color-mix(in srgb, var(--meter) 85%, #fff) 0%, var(--meter) 55%, color-mix(in srgb, var(--meter) 75%, #000) 100%)
+  transition: width 0.25s ease
+  @include reduced-motion
+    transition: none
+
+.ghLabel, .ghValue
+  position: relative
+  white-space: nowrap
+
+.ghLabel
+  overflow: hidden
+  font-weight: 600
+  text-overflow: ellipsis
+
+.ghValue
+  font-weight: 700
+  font-variant-numeric: tabular-nums
+  span
+    opacity: 0.75
+    font-weight: 500
+
+// Número sem máximo (nível, XP, balas sem teto): só a pílula com o número.
+.ghBar[data-plain] .ghTrack
+  flex: none
+  min-width: 0
+
+.ghBump.ghBump
+  width: 20px
+  min-width: 20px
+  height: 20px
+  min-height: 20px
+  border-radius: 50%
+  background: rgb(14 15 19 / 0.72)
+  color: #fff
+  opacity: 0
+  transition: opacity 0.12s ease
+  .ghBar:hover &, .ghBar:focus-within &
+    opacity: 1
+  @media (hover: none)
+    opacity: 1
+  @include reduced-motion
+    transition: none
+
+.ghRolls
+  display: flex
+  flex-wrap: wrap
+  gap: 3px
+
+.ghRoll
+  display: inline-flex
+  align-items: center
+  gap: 5px
+  height: 24px
+  padding: 0 var(--space-2)
+  border: 0
+  border-radius: 6px
+  background: rgb(14 15 19 / 0.72)
+  color: #d9d9e0
+  font: inherit
+  font-size: 12px
+  cursor: pointer
+  strong
+    color: #fff
+    font-variant-numeric: tabular-nums
+  &:hover
+    background: rgb(14 15 19 / 0.9)
+    color: #fff
+  &:focus-visible
+    outline: 2px solid var(--accent)
+
+.ghIdle
+  position: absolute
+  left: calc(var(--space-3) + 64px)
+  bottom: calc(var(--space-3) + 76px)
+  z-index: 5
+  display: inline-flex
+  align-items: center
+  gap: var(--space-2)
+  padding: 4px var(--space-3)
+  border-radius: 999px
+  background: rgb(14 15 19 / 0.72)
+  color: #d9d9e0
+  @include text-caption
+
+// Opções (popover): quais barras e se mostra as rolagens.
+.ghOptions
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+
+.ghChecks
+  display: flex
+  flex-direction: column
+  gap: var(--space-1)
+  margin: 0
+  padding: 0
+  border: 0
+
+.ghHelp
+  margin: 0 0 var(--space-1)
+  padding: 0
+  @include text-caption
+  color: var(--text-muted)
+
+.ghOption
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  min-height: 32px
+  @include text-body-sm
+  color: var(--text)
+  cursor: pointer
+  input
+    width: 16px
+    height: 16px
+    accent-color: var(--accent)
+
+.ghSwatch
+  width: 10px
+  height: 10px
+  border-radius: 3px
+
+.ghSelect
+  flex: 1
+  min-height: 32px
   border: 1px solid var(--border)
   border-radius: var(--radius-md)
   background: var(--bg-raised)
-  color: var(--text-muted)
+  color: var(--text)
   font: inherit
-  @include text-caption
-  cursor: pointer
-  span
-    overflow: hidden
-    white-space: nowrap
-    text-overflow: ellipsis
-  strong
-    color: var(--text)
-    font-variant-numeric: tabular-nums
-  &:hover
-    border-color: var(--actor, var(--mesa-gold))
-    color: var(--text)
-  &:focus-visible
-    outline: 2px solid var(--accent)
 
 // Dica dos comandos (ao começar com /) acima do campo de escrever da Mesa.
 .cmdHint
@@ -1661,15 +1745,14 @@
     color: var(--text)
     font-family: ui-monospace, monospace
 
-@container palco (max-width: 980px)
-  .actorCard
-    width: 232px
-
 @include compact
-  .actorCard
+  .gameHud, .ghIdle
     left: calc(var(--space-2) + 56px)
-    right: auto
     bottom: calc(var(--space-2) + 64px)
-    width: min(260px, calc(100% - var(--space-2) * 2 - 56px))
-  .actorRolls
+  .ghFace
+    width: 48px
+    height: 48px
+  .ghTrack
+    min-width: 120px
+  .ghRolls
     display: none

@@ -138,7 +138,7 @@ Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas 
 - grafo de conexões entre personagens, facções e lugares (combina com grupos e instituições);
 - barra de ferramentas do mapa fina e flutuante, embaixo no centro, só com ícones.
 
-- ✅ **Cartão do personagem no HUD** (embaixo à esquerda): retrato, os recursos do alto da ficha (a vida primeiro; até 4) com −/+ e as rolagens rápidas (atributos). O jogador vê o dele (com mais de um, escolhe); o mestre, a ficha que selecionou no mapa até selecionar outra (token avulso: a vida das notas). A bandeja de dados, `/r` e `/add` sem alvo agem como quem está no cartão; o × volta a narrar. Recolhe com −.
+- ✅ **HUD do personagem** (embaixo à esquerda, estilo jogo, sem caixa em volta): retrato redondo e barras coloridas com o nome e o número por dentro (vida, mana, balas…), − e + nas pontas ao passar o mouse, e as rolagens rápidas embaixo. A engrenagem escolhe quais barras aparecem (até 6, inclusive números como nível) e se as rolagens aparecem; fica guardado por pessoa, neste aparelho. O jogador vê o dele (com mais de um, escolhe na engrenagem); o mestre, a ficha que selecionou no mapa até selecionar outra (token avulso: a vida das notas). Tocar no retrato abre a ficha; o × do mestre volta a narrar.
 - 🔜 **Reorganizar a tela:** arrastar câmeras, barras e painéis para outra borda ou canto; salvo por pessoa (e um "voltar ao padrão").
 - ✅ **Comandos no campo de escrever da Mesa** (a lista aparece ao digitar `/`; `/ajuda` também):
   - `/r 2d6+3 Rótulo` rola como o personagem do cartão;
