@@ -3,7 +3,11 @@
 import type { CampaignSystem } from "@fellowship/db";
 import { ABILITIES, SKILLS } from "./dnd";
 import { DEFAULT_SLOTS, normalizeSlots, type BodySlot } from "./equipment";
-import { PRESETS, normalizeBlockConfig, type BlockConfig } from "./blocks";
+import { normalizeBlockConfig, type BlockConfig } from "./blocks";
+import { dndTemplate, homebrewTemplate, templateFromBlocks } from "./ficha/convert";
+import type { SheetTemplate } from "./ficha/model";
+import { isTemplateV3, normalizeTemplate } from "./ficha/normalize";
+import { presetById } from "./ficha/presets";
 
 export interface DndAbilityDef {
   key: string;
@@ -66,14 +70,24 @@ export interface HbConfig {
   slots: BodySlot[];
 }
 
-export type SheetModel =
-  | { system: "dnd2024"; templateId: string | null; name: string; config: DndConfig }
-  | { system: "homebrew"; templateId: string | null; name: string; config: HbConfig }
-  | { system: "blocos"; templateId: string | null; name: string; config: BlockConfig };
+/** De onde o modelo veio (o formato salvo). Fichas antigas convertem a partir daqui. */
+export type ModelSource =
+  | { base: "dnd2024"; config: DndConfig }
+  | { base: "homebrew"; config: HbConfig }
+  | { base: "blocos"; config: BlockConfig }
+  | { base: "arvore" };
+
+/** Modelo de ficha da campanha: sempre uma árvore (D&D e homebrew convertidos na hora, sem mexer no banco). */
+export interface SheetModel {
+  templateId: string | null;
+  name: string;
+  config: SheetTemplate;
+  source: ModelSource;
+}
 
 const allOn = <K extends string>(keys: Record<K, string>) => Object.fromEntries(Object.keys(keys).map((k) => [k, true])) as Record<K, boolean>;
 
-export const SYSTEM_NAMES: Record<CampaignSystem, string> = { homebrew: "Homebrew do grupo", dnd2024: "D&D 5e (2024)", blocos: "Ficha em blocos" };
+export const SYSTEM_NAMES: Record<CampaignSystem, string> = { homebrew: "Homebrew do grupo", dnd2024: "D&D 5e (2024)", blocos: "Ficha própria" };
 
 export function defaultDndConfig(): DndConfig {
   return { abilities: ABILITIES.map((a) => ({ key: a.key, nome: a.nome })), skills: SKILLS.map((s) => ({ ...s })), sections: allOn(DND_SECTIONS), slots: DEFAULT_SLOTS.map((s) => ({ ...s })) };
@@ -134,18 +148,34 @@ function pickStrings(raw: unknown): Partial<HbFormulas> {
   return Object.fromEntries(Object.entries(raw).filter(([k, v]) => ["teste", "hp", "sp", "xp"].includes(k) && typeof v === "string").map(([k, v]) => [k, (v as string).slice(0, 120)]));
 }
 
-/** Modelo da campanha a partir do sistema e (se houver) do modelo próprio escolhido pelo mestre. */
+/**
+ * Modelo da campanha a partir do sistema e (se houver) do modelo próprio escolhido pelo mestre. Tudo vira árvore:
+ * um modelo em árvore salvo, um modelo em blocos (v2) ou os sistemas prontos de antes (homebrew, D&D).
+ */
 export function sheetModel(system: CampaignSystem, template?: { id: string; name: string; base: CampaignSystem; config: unknown } | null): SheetModel {
-  if (template?.base === "blocos") return { system: "blocos", templateId: template.id, name: template.name, config: normalizeBlockConfig(template.config) };
-  if (system === "blocos") return { system: "blocos", templateId: null, name: PRESETS.simples!.nome, config: PRESETS.simples!.make() };
-  if (template) {
-    return template.base === "dnd2024"
-      ? { system: "dnd2024", templateId: template.id, name: template.name, config: normalizeConfig("dnd2024", template.config) as DndConfig }
-      : { system: "homebrew", templateId: template.id, name: template.name, config: normalizeConfig("homebrew", template.config) as HbConfig };
+  if (template?.base === "blocos") {
+    if (isTemplateV3(template.config)) return { templateId: template.id, name: template.name, config: normalizeTemplate(template.config), source: { base: "arvore" } };
+    const config = normalizeBlockConfig(template.config);
+    return { templateId: template.id, name: template.name, config: templateFromBlocks(config), source: { base: "blocos", config } };
   }
-  return system === "dnd2024"
-    ? { system: "dnd2024", templateId: null, name: SYSTEM_NAMES.dnd2024, config: defaultDndConfig() }
-    : { system: "homebrew", templateId: null, name: SYSTEM_NAMES.homebrew, config: defaultHbConfig() };
+  if (template) {
+    if (template.base === "dnd2024") {
+      const config = normalizeConfig("dnd2024", template.config) as DndConfig;
+      return { templateId: template.id, name: template.name, config: dndTemplate(config), source: { base: "dnd2024", config } };
+    }
+    const config = normalizeConfig("homebrew", template.config) as HbConfig;
+    return { templateId: template.id, name: template.name, config: homebrewTemplate(config), source: { base: "homebrew", config } };
+  }
+  if (system === "blocos") {
+    const p = presetById("simples")!;
+    return { templateId: null, name: p.nome, config: p.make(), source: { base: "arvore" } };
+  }
+  if (system === "dnd2024") {
+    const config = defaultDndConfig();
+    return { templateId: null, name: SYSTEM_NAMES.dnd2024, config: dndTemplate(config), source: { base: "dnd2024", config } };
+  }
+  const config = defaultHbConfig();
+  return { templateId: null, name: SYSTEM_NAMES.homebrew, config: homebrewTemplate(config), source: { base: "homebrew", config } };
 }
 
 export { slug as templateKey };

@@ -165,8 +165,10 @@ export function rollFor(n: SheetNode, calc: SheetCalc, s: SheetValues, path: Ent
   const scope = scopeAt(calc, path.map((p) => p.entry));
   const v = valuesAt(s, path)[n.id];
   if (n.tipo === "rolagem") {
-    if (!n.formula.trim()) return null;
-    return { formula: fillVars(n.formula, scope.expr()), label: n.label, faixas: n.faixas };
+    // Sem fórmula no modelo, cada ficha escreve a sua (o valor guardado).
+    const f = n.formula.trim() || (typeof v === "string" ? v.trim() : "");
+    if (!f) return null;
+    return { formula: fillVars(f, scope.expr()), label: n.label, faixas: n.faixas };
   }
   if (n.tipo === "atributo") {
     const c = scope.nodes[n.id];

@@ -5,9 +5,11 @@ import type { BlockConfig, BlockSheet, FieldDef, SheetBlock } from "../blocks";
 import { fromDnd, fromHomebrew } from "../blocks";
 import { DEFAULT_SLOTS } from "../equipment";
 import { normKey } from "../expr";
+import { notesOf } from "../notes";
 import type { DndConfig, HbConfig } from "../template";
 import type { Currency, ElementNode, Entry, SheetNode, SheetTemplate, SheetValues, TabNode, Value } from "./model";
 import { normalizeTemplate } from "./normalize";
+import { scopeNodes } from "./tree";
 
 const keyOf = (label: string) => normKey(label) || "campo";
 const LONG_TEXT = /descri|efeito|nota|hist[oó]ria|apar[eê]ncia/i;
@@ -127,32 +129,62 @@ export function templateFromBlocks(c: BlockConfig): SheetTemplate {
   return normalizeTemplate({ versao: 3, raiz, slots: c.slots, moedas });
 }
 
-export function valuesFromBlocks(c: BlockConfig, s: BlockSheet): SheetValues {
+/**
+ * Ficha em blocos (v2) → valores da árvore, guiado pelo modelo novo (e não pelo antigo): assim uma ficha v2 ainda
+ * abre depois que o mestre salva o modelo de novo no formato em árvore. Casa pelas chaves da raiz e pelos ids que
+ * a conversão do modelo gera (perícia "bloco-item", campo de coleção "colecao-campo").
+ */
+export function valuesFromV2(t: SheetTemplate, s: BlockSheet): SheetValues {
   const valores: Record<string, Value> = {};
-  for (const b of c.blocos) {
-    if (b.kind === "campos") for (const f of b.campos) if (s.campos[f.key] !== undefined) valores[f.id] = s.campos[f.key]!;
-    if (b.kind === "recursos") for (const r of b.recursos) if (s.recursos[r.key]) valores[r.id] = { ...s.recursos[r.key]! };
-    if (b.kind === "atributos") for (const a of b.atributos) if (s.atributos[a.key]) valores[`${b.id}-${a.id}`] = { ...s.atributos[a.key]! };
-    if (b.kind === "lista")
-      for (const it of b.itens) {
-        const l = s.listas[`${b.id}:${it.id}`];
-        if (l) valores[`${b.id}-${it.id}`] = { marca: l.marcado ?? 0, bonus: l.bonus ?? 0 };
+  for (const n of scopeNodes(t.raiz as SheetNode[])) {
+    switch (n.tipo) {
+      case "texto":
+        if (s.textos?.[n.id] !== undefined) valores[n.id] = s.textos[n.id]!;
+        else if (s.campos?.[n.key] !== undefined) valores[n.id] = s.campos[n.key]!;
+        break;
+      case "numero":
+      case "formula":
+      case "opcoes":
+      case "marcador":
+      case "rolagem":
+        if (s.campos?.[n.key] !== undefined) valores[n.id] = s.campos[n.key]!;
+        break;
+      case "recurso":
+        if (s.recursos?.[n.key]) valores[n.id] = { ...s.recursos[n.key]! };
+        break;
+      case "atributo":
+        if (s.atributos?.[n.key]) valores[n.id] = { ...s.atributos[n.key]! };
+        break;
+      case "pericia": {
+        // O id é "bloco-item"; o valor antigo ficava em "bloco:item".
+        for (let i = n.id.indexOf("-"); i > 0; i = n.id.indexOf("-", i + 1)) {
+          const l = s.listas?.[`${n.id.slice(0, i)}:${n.id.slice(i + 1)}`];
+          if (l) {
+            valores[n.id] = { marca: l.marcado ?? 0, bonus: l.bonus ?? 0 };
+            break;
+          }
+        }
+        break;
       }
-    if (b.kind === "colecao")
-      valores[b.id] = (s.colecoes[b.id] ?? []).map(
-        (e): Entry => ({
-          id: e.id,
-          valores: Object.fromEntries(b.campos.flatMap((f) => (e.valores[f.key] === undefined ? [] : [[`${b.id}-${f.key || keyOf(f.label)}`, e.valores[f.key]!]]))),
-        }),
-      );
-    if (b.kind === "texto" && s.textos[b.id] !== undefined) valores[b.id] = s.textos[b.id]!;
+      case "repetidor": {
+        const entries = s.colecoes?.[n.id];
+        if (!entries) break;
+        const prefix = `${n.id}-`;
+        const fields = n.filhos.flatMap((c) => ("key" in c ? [{ id: c.id, old: c.id.startsWith(prefix) ? c.id.slice(prefix.length) : c.key }] : []));
+        valores[n.id] = entries.map(
+          (e): Entry => ({ id: e.id, valores: Object.fromEntries(fields.flatMap((fd) => (e.valores?.[fd.old] === undefined ? [] : [[fd.id, e.valores[fd.old]!]]))) }),
+        );
+        break;
+      }
+    }
   }
   const out: SheetValues = { v: 3, valores };
   if (s.inventario) out.inventario = s.inventario;
-  if (typeof s.dinheiro === "number") out.dinheiro = { moeda: s.dinheiro };
+  if (typeof s.dinheiro === "number") {
+    const base = t.moedas.find((m) => m.id === "moeda") ?? t.moedas.find((m) => m.valor === 1) ?? t.moedas[0];
+    out.dinheiro = { [base?.id ?? "moeda"]: s.dinheiro };
+  }
   if (s.anotacoes) out.anotacoes = s.anotacoes;
-  const legado = (s as BlockSheet & { legado?: SheetValues["legado"] }).legado;
-  if (legado) out.legado = legado;
   return out;
 }
 
@@ -332,13 +364,31 @@ export function dndTemplate(cfg: DndConfig): SheetTemplate {
   ]);
 }
 
+/** Notas de fichas antigas (texto das notas, K/D e gravações de voz viram notas da lista). */
+const legacyNotes = (old: Record<string, unknown>, text: boolean) => (Array.isArray(old.anotacoes) ? undefined : notesOf(old as Parameters<typeof notesOf>[0], text));
+
 /** Ficha antiga do homebrew → árvore (o original fica em `legado`). */
-export function homebrewValues(cfg: HbConfig, old: Record<string, unknown>): SheetValues {
-  return { ...valuesFromBlocks(homebrewBlocks(cfg), fromHomebrew(old)), legado: { template: "homebrew", sheet: old } };
+export function homebrewValues(t: SheetTemplate, old: Record<string, unknown>): SheetValues {
+  const out: SheetValues = { ...valuesFromV2(t, fromHomebrew(old)), legado: { template: "homebrew", sheet: old } };
+  const notes = legacyNotes(old, true);
+  if (notes?.length) out.anotacoes = notes;
+  return out;
 }
 
-export function dndValues(cfg: DndConfig, old: Record<string, unknown>): SheetValues {
-  return { ...valuesFromBlocks(dndBlocks(cfg), fromDnd(old)), legado: { template: "dnd2024", sheet: old } };
+/** Ficha antiga de D&D → árvore, com as cinco moedas (a peça de ouro é a moeda "moeda"). */
+export function dndValues(t: SheetTemplate, old: Record<string, unknown>): SheetValues {
+  const out: SheetValues = { ...valuesFromV2(t, fromDnd(old)), legado: { template: "dnd2024", sheet: old } };
+  const coins = (old.moedas && typeof old.moedas === "object" ? old.moedas : {}) as Record<string, unknown>;
+  const ids = new Set(t.moedas.map((m) => m.id));
+  const dinheiro: Record<string, number> = {};
+  for (const [k, v] of Object.entries(coins)) {
+    const id = k === "po" ? "moeda" : k;
+    if (ids.has(id) && typeof v === "number" && v) dinheiro[id] = v;
+  }
+  if (Object.keys(dinheiro).length) out.dinheiro = dinheiro;
+  const notes = legacyNotes(old, false);
+  if (notes?.length) out.anotacoes = notes;
+  return out;
 }
 
 export const DEFAULT_BODY = () => DEFAULT_SLOTS.map((s) => ({ ...s }));

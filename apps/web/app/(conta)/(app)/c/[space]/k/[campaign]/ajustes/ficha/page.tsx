@@ -21,12 +21,13 @@ export default async function SheetBuilderPage({ params, searchParams }: { param
         <EmptyState icon="lock" title="Só o mestre monta a ficha da campanha" />
       </>
     );
-  const own = c.model.system === "blocos" && !!c.template && c.template.owner_id === c.profile.id;
+  const src = c.model.source;
+  const own = src.base === "blocos" && !!c.template && c.template.owner_id === c.profile.id;
   const preset = de && PRESETS[de] ? de : null;
   let initial: { id: string | null; name: string; config: BlockConfig };
-  if (!preset && c.model.system === "blocos") initial = { id: own ? c.model.templateId : null, name: own ? c.model.name : `${c.model.name} (cópia)`, config: c.model.config };
+  if (!preset && src.base === "blocos") initial = { id: own ? c.model.templateId : null, name: own ? c.model.name : `${c.model.name} (cópia)`, config: src.config };
   else {
-    const key = preset ?? (c.model.system === "dnd2024" ? "dnd" : "homebrew");
+    const key = preset ?? (src.base === "dnd2024" ? "dnd" : src.base === "arvore" ? "simples" : "homebrew");
     initial = { id: null, name: key === "zero" ? "Meu sistema" : `${PRESETS[key]!.nome} (meu)`, config: PRESETS[key]!.make() };
   }
   return (

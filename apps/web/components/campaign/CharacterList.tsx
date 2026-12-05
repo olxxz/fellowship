@@ -7,7 +7,7 @@ import { useState, useTransition } from "react";
 import settings from "@/components/account/Settings.module.sass";
 import { createCharacterAction } from "@/lib/app/campaign-actions";
 import { newSheet } from "@/lib/sheets/newSheet";
-import { importHomebrewMarkdown } from "@/lib/sheets/import-md";
+import { importMarkdownSheet } from "@/lib/sheets/import-md";
 import { characterHref } from "@/lib/routes";
 import type { SheetModel } from "@/lib/sheets/template";
 import styles from "./Campaign.module.sass";
@@ -115,7 +115,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, players, onClose }: 
           if (!finalName) return toast.error("Dê um nome ao personagem.");
           const sheet = imported?.sheet ?? newSheet(model);
           start(async () => {
-            const r = await createCharacterAction(spaceId, campaign.id, { name: finalName, template: model.system, kind, revealed, sheet: sheet as unknown as Record<string, unknown>, token: isMaster && token, ownerId: isMaster && owner !== "npc" ? owner : undefined });
+            const r = await createCharacterAction(spaceId, campaign.id, { name: finalName, template: "blocos", kind, revealed, sheet: sheet as unknown as Record<string, unknown>, token: isMaster && token, ownerId: isMaster && owner !== "npc" ? owner : undefined });
             if (r?.error) toast.error(r.error);
           });
         }}
@@ -127,7 +127,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, players, onClose }: 
         <p className={settings.help}>
           Ficha da campanha: <strong>{model.name}</strong>. Quem escolhe é o mestre, em Ajustes.
         </p>
-        {model.system === "homebrew" && (
+        {model.source.base === "homebrew" && (
         <label className={settings.field}>
           <span className={settings.label}>Importar ficha do Obsidian (.md)</span>
           <input
@@ -136,7 +136,7 @@ function NewCharacter({ spaceId, campaign, isMaster, model, players, onClose }: 
             onChange={async (e) => {
               const f = e.target.files?.[0];
               if (!f) return setImported(null);
-              const r = importHomebrewMarkdown(await f.text());
+              const r = importMarkdownSheet(model, await f.text());
               setImported({ name: r.name, sheet: r.sheet as unknown as Record<string, unknown> });
               toast.success(`Ficha de ${r.name} lida`);
             }}

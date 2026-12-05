@@ -218,19 +218,23 @@ export function Inventory({
   roll?: Roll;
   slots: BodySlot[];
   equip: Equip;
-  /** Dinheiro (fichas que têm), no topo do inventário. */
-  money?: { value: number; onChange: (v: number) => void };
+  /** As moedas da campanha (cada uma com a quantidade do personagem), no topo do inventário. */
+  money?: { coins: Array<{ id: string; nome: string; sigla: string; value: number }>; onChange: (id: string, v: number) => void };
 }) {
   const [adding, setAdding] = useState(false);
   const [manual, setManual] = useState("");
   return (
     <Section title="Inventário" actions={!readOnly && <IconButton icon="plus" label="Adicionar do compêndio" variant="ghost" onClick={() => setAdding(true)} />}>
-      {money && (
-        <label className={styles.money}>
-          <Icon name="coins" size={16} />
-          <span>Dinheiro</span>
-          <input type="number" inputMode="numeric" value={money.value} readOnly={readOnly} aria-label="Dinheiro" onChange={(e) => money.onChange(Number(e.target.value) || 0)} />
-        </label>
+      {money && money.coins.length > 0 && (
+        <div className={styles.coins}>
+          {money.coins.map((c) => (
+            <label key={c.id} className={styles.money} title={c.nome}>
+              <Icon name="coins" size={16} />
+              <span>{money.coins.length > 1 ? c.sigla : c.nome}</span>
+              <input type="number" value={c.value} readOnly={readOnly} aria-label={c.nome} onChange={(e) => money.onChange(c.id, Number(e.target.value) || 0)} />
+            </label>
+          ))}
+        </div>
       )}
       {items.length === 0 && <p className={styles.empty}>Nada ainda. Adicione do compêndio (o +) para os bônus, o dano e o encaixe entrarem sozinhos.</p>}
       <ul className={styles.list}>

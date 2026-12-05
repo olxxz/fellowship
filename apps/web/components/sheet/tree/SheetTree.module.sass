@@ -1,0 +1,557 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+// Ficha em árvore. Celular primeiro: grades de 3 e 4 colunas caem para 2 e depois 1 conforme a largura do
+// próprio grupo (container queries), não da tela: o mesmo grupo se ajusta na gaveta estreita da Mesa.
+
+.stack
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+  min-width: 0
+
+.tabs
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+
+.tabList
+  overflow-x: auto
+  scrollbar-width: none
+  padding: 0
+  &::-webkit-scrollbar
+    display: none
+  > *
+    flex-shrink: 0
+
+.empty
+  margin: 0
+  @include text-body-sm
+  color: var(--text-muted)
+
+.hint
+  margin: 0
+  @include text-caption
+  color: var(--text-faint)
+
+// ─────────────── Molduras ───────────────
+
+.section
+  min-width: 0
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-sidebar)
+
+.subsection
+  min-width: 0
+  .frameHead
+    padding: 0 0 var(--space-1)
+  .frameBody
+    padding: 0
+
+.frameHead
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  min-height: 40px
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4)
+
+.frameHeading, .frameToggle
+  flex: 1
+  min-width: 0
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  margin: 0
+  @include text-overline
+  text-transform: uppercase
+  color: var(--text-muted)
+
+.frameToggle
+  @include reset-interactive
+  min-height: 40px
+  svg
+    flex-shrink: 0
+    transition: transform 150ms ease-out
+  &:focus-visible
+    @include focus-ring
+
+.frameTitle
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+
+.closed
+  transform: rotate(-90deg)
+
+.frameBody
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+  padding: 0 var(--space-4) var(--space-4)
+  min-width: 0
+
+.lockIcon
+  flex-shrink: 0
+  margin-left: 4px
+  vertical-align: -1px
+  color: var(--text-faint)
+
+// ─────────────── Grade ───────────────
+
+.gridWrap
+  container-type: inline-size
+  min-width: 0
+
+.grid
+  display: grid
+  gap: var(--space-3)
+  align-items: start
+  @for $c from 1 through 4
+    &[data-cols="#{$c}"]
+      grid-template-columns: repeat($c, minmax(0, 1fr))
+  &[data-cols="auto"]
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr))
+
+.cell
+  min-width: 0
+  @for $s from 2 through 4
+    &[data-span="#{$s}"]
+      grid-column: span $s
+  &[data-span="full"]
+    grid-column: 1 / -1
+
+// Grupo estreito: 3 e 4 colunas viram 2 (o que ocupava mais de 2 ocupa a linha).
+@container (max-width: 480px)
+  .grid[data-cols="3"], .grid[data-cols="4"]
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+    > .cell[data-span="3"], > .cell[data-span="4"]
+      grid-column: 1 / -1
+
+// Recurso, perícia e rolagem pedem largura: em grupo estreito, cada um na sua linha.
+@container (max-width: 520px)
+  .grid:not([data-cols="1"]) > .cell[data-roomy]
+    grid-column: 1 / -1
+
+// Bem estreito (celular, gaveta): tudo numa coluna.
+@container (max-width: 300px)
+  .grid:not([data-cols="auto"])
+    grid-template-columns: minmax(0, 1fr)
+    > .cell
+      grid-column: auto
+
+// ─────────────── Campos ───────────────
+
+.field
+  display: flex
+  flex-direction: column
+  gap: 4px
+  min-width: 0
+
+.label
+  @include text-caption
+  font-weight: 600
+  color: var(--text-muted)
+  overflow-wrap: break-word
+  hyphens: auto
+
+.metaRow
+  display: flex
+  align-items: baseline
+  justify-content: space-between
+  gap: var(--space-2)
+
+.count
+  @include text-caption
+  font-variant-numeric: tabular-nums
+  color: var(--text-faint)
+  white-space: nowrap
+
+.input, .textarea
+  width: 100%
+  min-width: 0
+  min-height: 40px
+  padding: 0 10px
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  background: var(--bg-input)
+  color: var(--text)
+  @include text-body
+  &:focus-visible
+    @include focus-ring
+    border-color: transparent
+  &[readonly], &:disabled
+    background: transparent
+    border-color: transparent
+    opacity: 1
+
+.textarea
+  padding: 8px 10px
+  resize: vertical
+
+.number
+  text-align: center
+  font-variant-numeric: tabular-nums
+  -moz-appearance: textfield
+  &::-webkit-inner-spin-button, &::-webkit-outer-spin-button
+    -webkit-appearance: none
+
+.numberRow
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  .input
+    max-width: 120px
+
+.bonus
+  flex-shrink: 0
+  padding: 1px 6px
+  border-radius: 999px
+  background: color-mix(in srgb, var(--success, #3fb950) 18%, transparent)
+  color: var(--success, #3fb950)
+  font-size: 12px
+  font-weight: 700
+  font-variant-numeric: tabular-nums
+  cursor: help
+
+.computed
+  display: flex
+  align-items: center
+  min-height: 40px
+  padding: 0 10px
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  font-size: 16px
+  font-weight: 700
+  font-variant-numeric: tabular-nums
+  cursor: help
+  &[data-error]
+    color: var(--danger)
+    font-weight: 600
+
+.check
+  display: inline-flex
+  align-items: center
+  gap: 8px
+  min-height: 40px
+  @include text-body-sm
+  input
+    flex-shrink: 0
+    width: 18px
+    height: 18px
+    accent-color: var(--player-color, var(--accent))
+
+.rollRow
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  min-width: 0
+
+.formula
+  flex: 1
+  min-width: 0
+  padding: 8px 10px
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  font-size: 13px
+  overflow: hidden
+  text-overflow: ellipsis
+  white-space: nowrap
+
+.stepper
+  display: inline-flex
+  align-items: center
+  gap: 2px
+
+.stepValue
+  width: 64px
+  font-weight: 700
+
+// ─────────────── Recurso ───────────────
+
+.resource
+  display: flex
+  gap: var(--space-3)
+  align-items: center
+  min-width: 0
+  padding: var(--space-3)
+  border-radius: var(--radius-lg)
+  background: var(--bg-raised)
+
+.resourceMain
+  flex: 1
+  min-width: 0
+  display: flex
+  flex-direction: column
+  gap: 6px
+
+.resourceHead
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  justify-content: space-between
+  gap: 0 var(--space-2)
+
+.resourceValues
+  display: inline-flex
+  align-items: center
+  gap: 2px
+  font-variant-numeric: tabular-nums
+
+.input.resourceInput
+  width: 56px
+  min-height: 36px
+  padding: 0 2px
+  border: 0
+  background: transparent
+  text-align: center
+  font-family: var(--font-display)
+  font-size: 20px
+  font-weight: 700
+  &:focus-visible
+    background: var(--bg-input)
+
+.formulaMax
+  text-decoration: underline dotted
+  text-underline-offset: 4px
+  cursor: help
+
+// ─────────────── Atributo ───────────────
+
+// Nome em cima, total grande, valor (e bônus) e o dado embaixo: cabe em colunas estreitas.
+.attr
+  display: grid
+  grid-template-columns: minmax(0, 1fr) auto
+  grid-template-areas: "name total" "inputs roll"
+  align-items: center
+  gap: 4px var(--space-2)
+  min-width: 0
+  padding: var(--space-2) var(--space-3)
+  border-radius: var(--radius-lg)
+  background: var(--bg-raised)
+
+.attrName
+  grid-area: name
+  min-width: 0
+  @include text-body-sm
+  font-weight: 600
+  overflow-wrap: break-word
+  hyphens: auto
+
+.attrTotal
+  grid-area: total
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  font-family: var(--font-display)
+  font-size: 22px
+  font-variant-numeric: tabular-nums
+  cursor: help
+
+.attrInputs
+  grid-area: inputs
+  display: flex
+  gap: 4px
+  min-width: 0
+  .input
+    width: 60px
+    min-height: 36px
+
+.input.attrBonus
+  width: 52px
+  color: var(--text-muted)
+
+.attr > button:last-child
+  grid-area: roll
+  justify-self: end
+
+// ─────────────── Perícia ───────────────
+
+.skill
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  min-width: 0
+  min-height: 40px
+
+.mark
+  @include reset-interactive
+  flex-shrink: 0
+  width: 20px
+  height: 20px
+  border: 2px solid var(--text-faint)
+  border-radius: 50%
+  &[data-level="1"]
+    border-color: var(--player-color, var(--accent))
+    background: radial-gradient(circle, var(--player-color, var(--accent)) 45%, transparent 50%)
+  &[data-level="2"], &[data-level="3"], &[data-level="4"], &[data-level="5"]
+    border-color: var(--player-color, var(--accent))
+    background: var(--player-color, var(--accent))
+  &:focus-visible
+    @include focus-ring
+
+.skillName
+  flex: 1
+  min-width: 0
+  @include text-body-sm
+  overflow-wrap: break-word
+  hyphens: auto
+
+.skillAttr
+  margin-left: 6px
+  @include text-caption
+  text-transform: uppercase
+  color: var(--text-faint)
+
+.skillValue
+  font-weight: 700
+  font-variant-numeric: tabular-nums
+
+// ─────────────── Relógio, dado de uso, imagem, aviso ───────────────
+
+.clock
+  width: 72px
+  height: 72px
+  path
+    fill: color-mix(in srgb, var(--meter, var(--accent)) 16%, var(--bg-raised))
+    stroke: var(--bg-sidebar)
+    stroke-width: 2
+    &[data-on]
+      fill: var(--meter, var(--accent))
+    &[role="button"]
+      cursor: pointer
+      &:focus-visible
+        outline: none
+        stroke: var(--text)
+
+.usage
+  display: flex
+  align-items: center
+  gap: var(--space-1)
+
+.usageDie
+  min-width: 52px
+  padding: 6px 10px
+  border-radius: var(--radius-md)
+  background: color-mix(in srgb, var(--meter, var(--accent)) 20%, var(--bg-raised))
+  color: var(--text)
+  font-family: var(--font-display)
+  font-size: 18px
+  font-weight: 700
+  text-align: center
+  &[data-out]
+    font-family: inherit
+    font-size: 13px
+    color: var(--text-muted)
+
+.image
+  display: block
+  width: 100%
+  max-width: 220px
+  aspect-ratio: 1
+  border-radius: var(--radius-lg)
+  background: var(--bg-raised) center / cover no-repeat
+
+.notice
+  padding: var(--space-3)
+  border-left: 3px solid var(--player-color, var(--accent))
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  strong
+    display: block
+    margin-bottom: 4px
+    @include text-body-sm
+  p
+    margin: 0
+    @include text-body-sm
+    white-space: pre-wrap
+    color: var(--text-muted)
+
+// ─────────────── Listas repetíveis ───────────────
+
+.cards
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.card
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  padding: var(--space-3)
+  border-radius: var(--radius-lg)
+  background: var(--bg-raised)
+  min-width: 0
+  // Campos dentro do cartão ficam sobre o fundo do cartão.
+  .input, .textarea
+    background: var(--bg-input)
+
+.cardHead
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+
+.cardIndex
+  flex: 1
+  @include text-caption
+  font-weight: 600
+  color: var(--text-muted)
+
+.entryTitle
+  flex: 1
+  min-width: 0
+  min-height: 36px
+  padding: 0 6px
+  border: 0
+  border-radius: var(--radius-sm)
+  background: transparent
+  color: var(--text)
+  font-family: var(--font-display)
+  font-size: 17px
+  font-weight: 700
+  &:focus-visible
+    @include focus-ring
+    background: var(--bg-input)
+
+.entryMenu
+  flex-shrink: 0
+
+.flipIcon svg
+  transform: rotate(180deg)
+
+.lines
+  display: flex
+  flex-direction: column
+  gap: var(--space-1)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.line
+  display: flex
+  align-items: center
+  gap: var(--space-1)
+  min-width: 0
+
+.lineFields
+  flex: 1
+  min-width: 0
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: var(--space-1) var(--space-2)
+
+.lineCell
+  min-width: 0
+  flex: 0 1 auto
+  &[data-grow]
+    flex: 1 1 140px
+  .numberRow .input
+    width: 72px
+
+@media (prefers-reduced-motion: reduce)
+  .frameToggle svg
+    transition: none

@@ -12,7 +12,8 @@ import {
   DND_SECTIONS,
   HB_SECTIONS,
   SYSTEM_NAMES,
-  sheetModel,
+  defaultDndConfig,
+  defaultHbConfig,
   templateKey,
   type DndConfig,
   type HbConfig,
@@ -30,7 +31,8 @@ export function SheetTemplateSettings({ spaceId, campaignId, model, mine, automa
   const router = useRouter();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
-  const current = model.templateId ?? model.system;
+  const system: CampaignSystem = model.source.base === "arvore" ? "blocos" : model.source.base;
+  const current = model.templateId ?? system;
   const options: Array<{ value: string; label: string }> = [
     { value: "homebrew", label: SYSTEM_NAMES.homebrew },
     { value: "dnd2024", label: SYSTEM_NAMES.dnd2024 },
@@ -44,7 +46,7 @@ export function SheetTemplateSettings({ spaceId, campaignId, model, mine, automa
       const r = tpl
         ? await setCampaignTemplateAction(spaceId, campaignId, tpl.base, tpl.id)
         : value === model.templateId
-          ? await setCampaignTemplateAction(spaceId, campaignId, model.system, value)
+          ? await setCampaignTemplateAction(spaceId, campaignId, system, value)
           : await setCampaignTemplateAction(spaceId, campaignId, value as CampaignSystem, null);
       if (r.error) return void toast.error(r.error);
       toast.success("Ficha da campanha trocada", "As fichas dos personagens passam a usar este modelo.");
@@ -64,7 +66,7 @@ export function SheetTemplateSettings({ spaceId, campaignId, model, mine, automa
             </option>
           ))}
         </select>
-        {model.system === "blocos" ? (
+        {system === "blocos" ? (
           <Link className={styles.templateLink} href={`${campaignAppHref(spaceId, campaignId, "ajustes")}/ficha`}>
             <span aria-hidden="true">✎</span> Editar ficha
           </Link>
@@ -74,7 +76,7 @@ export function SheetTemplateSettings({ spaceId, campaignId, model, mine, automa
           </Button>
         )}
       </div>
-      {model.system !== "blocos" && (
+      {system !== "blocos" && (
         <div className={styles.templateCta}>
           <div>
             <strong>Ficha em blocos</strong>
@@ -116,13 +118,15 @@ function TemplateEditor({ spaceId, campaignId, model, own, onClose }: { spaceId:
   const router = useRouter();
   const [pending, start] = useTransition();
   const [name, setName] = useState(own ? model.name : `${model.name} (editado)`);
-  const [dnd, setDnd] = useState<DndConfig>(() => (model.system === "dnd2024" ? structuredClone(model.config) : (sheetModel("dnd2024").config as DndConfig)));
-  const [hb, setHb] = useState<HbConfig>(() => (model.system === "homebrew" ? structuredClone(model.config) : (sheetModel("homebrew").config as HbConfig)));
+  const src = model.source;
+  const [dnd, setDnd] = useState<DndConfig>(() => (src.base === "dnd2024" ? structuredClone(src.config) : defaultDndConfig()));
+  const [hb, setHb] = useState<HbConfig>(() => (src.base === "homebrew" ? structuredClone(src.config) : defaultHbConfig()));
+  const system = src.base === "dnd2024" ? "dnd2024" : "homebrew";
 
   function save() {
-    const config = model.system === "dnd2024" ? dnd : hb;
+    const config = system === "dnd2024" ? dnd : hb;
     start(async () => {
-      const r = await saveTemplateAction(spaceId, campaignId, { id: own ? model.templateId : null, name, base: model.system, config: config as unknown as Record<string, unknown> });
+      const r = await saveTemplateAction(spaceId, campaignId, { id: own ? model.templateId : null, name, base: system, config: config as unknown as Record<string, unknown> });
       if (r.error) return void toast.error(r.error);
       toast.success(own ? "Modelo salvo" : "Modelo novo criado", "Já é a ficha desta campanha.");
       onClose();
@@ -138,7 +142,7 @@ function TemplateEditor({ spaceId, campaignId, model, own, onClose }: { spaceId:
           <input className={settings.input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </label>
 
-        {model.system === "dnd2024" ? <DndEditor config={dnd} set={setDnd} /> : <HbEditor config={hb} set={setHb} />}
+        {system === "dnd2024" ? <DndEditor config={dnd} set={setDnd} /> : <HbEditor config={hb} set={setHb} />}
 
         <div className={settings.actions}>
           <Button variant="ghost" onClick={onClose}>

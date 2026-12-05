@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PRESETS as BLOCK_PRESETS, type BlockSheet } from "../blocks";
 import { defaultDndConfig, defaultHbConfig } from "../template";
 import { computeSheet } from "./compute";
-import { dndTemplate, dndValues, homebrewTemplate, homebrewValues, templateFromBlocks, valuesFromBlocks } from "./convert";
+import { dndTemplate, dndValues, homebrewTemplate, homebrewValues, templateFromBlocks, valuesFromV2 } from "./convert";
 import type { SheetTemplate, SheetValues } from "./model";
 import { normalizeTemplate } from "./normalize";
 import { presetById } from "./presets";
@@ -153,7 +153,7 @@ describe("ficha em árvore: conversões", () => {
       dinheiro: 15,
     };
     const t = templateFromBlocks(cfg);
-    const v = valuesFromBlocks(cfg, old);
+    const v = valuesFromV2(t, old);
     const c = computeSheet(t, v, true);
     expect(c.root.get("classe")).toBe("Bárbaro");
     expect(c.root.get("forca")).toBe(13);
@@ -166,7 +166,7 @@ describe("ficha em árvore: conversões", () => {
   it("homebrew antigo → árvore, com XP que sobe o nível", () => {
     const cfg = defaultHbConfig();
     const t = homebrewTemplate(cfg);
-    const v = homebrewValues(cfg, {
+    const v = homebrewValues(t, {
       classe: "Ladino",
       nivel: 2,
       hp: { atual: 20, max: 25 },
@@ -188,7 +188,7 @@ describe("ficha em árvore: conversões", () => {
   it("D&D antigo → árvore: proficiências, perícias e moedas", () => {
     const cfg = defaultDndConfig();
     const t = dndTemplate(cfg);
-    const v = dndValues(cfg, { nivel: 5, atributos: { des: 16, for: 10 }, salvaguardas: ["des"], pericias: { furtividade: 2 }, pv: { atual: 30, max: 38, temp: 0 }, moedas: { po: 12 } });
+    const v = dndValues(t, { nivel: 5, atributos: { des: 16, for: 10 }, salvaguardas: ["des"], pericias: { furtividade: 2 }, pv: { atual: 30, max: 38, temp: 0 }, moedas: { po: 12 } });
     const c = computeSheet(t, v, true);
     expect(c.root.get("proficiencia")).toBe(3);
     expect(c.root.get("desmod")).toBe(3);

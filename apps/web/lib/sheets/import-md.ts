@@ -1,5 +1,8 @@
 // Importa uma ficha do homebrew escrita em Markdown (o formato das fichas no Obsidian, como a do Bjørn).
 // Melhor esforço: o que reconhece vira campo da ficha; o resto (imagens, linhas soltas) vai para as notas.
+import { homebrewValues } from "./ficha/convert";
+import type { SheetValues } from "./ficha/model";
+import type { SheetModel } from "./template";
 import { emptyHomebrew, type HbAbility, type HbSlot, type HomebrewSheet } from "./homebrew";
 
 const num = (s: string | undefined) => {
@@ -200,4 +203,11 @@ export function importHomebrewMarkdown(md: string): ImportedSheet {
   if (!sheet.corpo.length) sheet.corpo = emptyHomebrew().corpo;
   sheet.notas = notes.filter((n) => n !== "#").join("\n");
   return { name, sheet };
+}
+
+/** A ficha do Markdown no modelo da campanha (casa pelas chaves: classe, nivel, hp, os atributos pelo nome…). */
+export function importMarkdownSheet(model: SheetModel, md: string): { name: string; sheet: SheetValues } {
+  const r = importHomebrewMarkdown(md);
+  const { legado: _, ...sheet } = homebrewValues(model.config, r.sheet as unknown as Record<string, unknown>);
+  return { name: r.name, sheet };
 }
