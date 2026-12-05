@@ -1,10 +1,11 @@
 "use client";
 
 import { Button, ColorPicker, IconButton, Menu, Modal, toast } from "@fellowship/ui";
-import type { Character } from "@fellowship/db";
+import type { Character, RollPayload } from "@fellowship/db";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ImageUploadField } from "@/components/account/ImageUploadField";
 import { deleteCharacterAction } from "@/lib/app/campaign-actions";
+import { rollResultText } from "@/lib/chat/roll";
 import { loadValues } from "@/lib/sheets/ficha/load";
 import type { SheetValues } from "@/lib/sheets/ficha/model";
 import { applyOverflow } from "@/lib/sheets/ficha/values";
@@ -15,7 +16,7 @@ import { sheetModel, type SheetModel } from "@/lib/sheets/template";
 import styles from "./CharacterSheet.module.sass";
 import { BodySection, Inventory, WeaponList, useEquip } from "./Inventory";
 import { NotesSection } from "./NotesSection";
-import { SheetTree, type SlotNode } from "./tree/SheetTree";
+import { SheetTree, type RollExtra, type SlotNode } from "./tree/SheetTree";
 
 type Save = "salvo" | "salvando" | "erro";
 
@@ -131,7 +132,7 @@ export function CharacterSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [character.id]);
 
-  async function roll(formula: string, label: string, describe?: (total: number) => string | undefined): Promise<number | null> {
+  async function roll(formula: string, label: string, extra?: RollExtra): Promise<number | null> {
     if (!mesaChannelId) {
       toast.error("Esta campanha não tem um canal de mesa para rolar.");
       return null;
@@ -139,17 +140,17 @@ export function CharacterSheet({
     const res = await fetch("/api/rolar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ channelId: mesaChannelId, formula, label, characterId: character.id }),
+      body: JSON.stringify({ channelId: mesaChannelId, formula, label, characterId: character.id, ...(extra?.faixas?.length ? { faixas: extra.faixas } : {}) }),
     });
     const data = (await res.json().catch(() => ({}))) as { message?: { content: string }; error?: string };
     if (!res.ok || !data.message) {
       toast.error(data.error ?? "Não foi possível rolar.");
       return null;
     }
-    const total = (JSON.parse(data.message.content) as { total: number }).total;
-    const extra = describe?.(total);
-    toast.success(`${label}: ${total}${extra ? ` (${extra})` : ""}`, "Rolado na mesa");
-    return total;
+    const payload = JSON.parse(data.message.content) as RollPayload;
+    const note = payload.faixa ? undefined : extra?.note?.(payload.total);
+    toast.success(`${label}: ${rollResultText(payload)}${note ? ` (${note})` : ""}`, "Rolado na mesa");
+    return payload.total;
   }
 
   async function importMd(file: File | undefined) {

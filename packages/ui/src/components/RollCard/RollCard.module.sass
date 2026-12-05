@@ -62,6 +62,27 @@ button.card
   color: var(--text-faint)
   text-decoration: line-through
 
+.exploded
+  margin-right: 1px
+  font-weight: 700
+  color: var(--warning, var(--text))
+
+.success
+  font-weight: 700
+  color: var(--success)
+
+// Faixa da ficha ("Sim, mas…"): etiqueta com a cor escolhida no modelo.
+.band
+  margin-top: 4px
+  padding: 1px 8px
+  border-radius: 999px
+  border: 1px solid color-mix(in srgb, var(--band, var(--text-muted)) 55%, transparent)
+  background: color-mix(in srgb, var(--band, var(--text-muted)) 16%, transparent)
+  @include text-caption
+  font-weight: 600
+  color: var(--text)
+  white-space: nowrap
+
 .result
   display: flex
   flex-direction: column

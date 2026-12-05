@@ -1,5 +1,6 @@
 // Mexer nos valores da ficha: ler e escrever num lugar (raiz ou dentro de entradas de listas), regras de
 // transbordo (XP sobe o nível), dar valores (o mestre dá XP) e montar as rolagens.
+import type { ResolvedBand } from "@fellowship/core";
 import { evaluateNumber, fillVars, normKey, type ExprValue } from "../expr";
 import { asAttribute, asEntries, asResource, asSkill, computeSheet, scopeAt, skillLocals, type SheetCalc } from "./compute";
 import { newId, nodeByKey, scopeNodes } from "./tree";
@@ -185,6 +186,17 @@ export function rollFor(n: SheetNode, calc: SheetCalc, s: SheetValues, path: Ent
     return { formula: fillVars(n.formula, scope.expr(local)), label: n.label, faixas: n.faixas, local };
   }
   return null;
+}
+
+/**
+ * As faixas com os limites em números, calculados no lugar da rolagem (antes de rolar). Vão para o servidor, que
+ * escolhe a faixa a partir do total sorteado e grava na mensagem.
+ */
+export function resolveBands(bands: RollBand[] | undefined, calc: SheetCalc, req?: RollRequest, path: EntryPath = []): ResolvedBand[] {
+  if (!bands?.length) return [];
+  const scope = scopeAt(calc, path.map((p) => p.entry)).expr({ ...(req?.local ?? {}) });
+  const lim = (f: string | undefined) => (f?.trim() ? evaluateNumber(f, scope) : null);
+  return bands.map((b) => ({ de: lim(b.de), ate: lim(b.ate), nome: b.nome, ...(b.cor ? { cor: b.cor } : {}) }));
 }
 
 /** A faixa em que o resultado caiu (ou nenhuma). */

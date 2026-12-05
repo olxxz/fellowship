@@ -44,6 +44,9 @@ describe("expressões", () => {
   it("rolagens: tira os dados e troca as variáveis", () => {
     expect(stripDice("1d20 + {nivel}")).toBe("0 + {nivel}");
     expect(stripDice("2d20kh1 + 5d10>=6 + 1d6!")).toBe("0 + 0 + 0");
+    expect(stripDice("{dados}d10>=8 + 4d6<3 + 3d6 > 4")).toBe("0 + 0 + 0");
+    // "d" dentro do nome de uma variável não é dado.
+    expect(stripDice("{ad2} + 1")).toBe("{ad2} + 1");
     expect(fillVars("1d20 + {nivel} + {classe}", scope)).toBe("1d20 + 8 + 0");
     expect(referencedVars("{Força} + {xp_max}")).toEqual(["forca", "xpmax"]);
   });

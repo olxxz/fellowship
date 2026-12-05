@@ -1,6 +1,7 @@
 "use client";
 
 import type { Character, RollPayload } from "@fellowship/db";
+import { rollResultText } from "@/lib/chat/roll";
 import { Avatar, cx, playerColorStyle } from "@fellowship/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMsg } from "@/lib/chat/source";
@@ -75,7 +76,7 @@ export function MesaFeed({
     if (m.kind === "rolagem") {
       try {
         const r = JSON.parse(m.content) as RollPayload;
-        return m.visibility === "mestre" ? `rolou ${r.formula} em segredo: ${r.total}` : `rolou ${r.label ?? r.formula}: ${r.total}`;
+        return m.visibility === "mestre" ? `rolou ${r.formula} em segredo: ${rollResultText(r)}` : `rolou ${r.label ?? r.formula}: ${rollResultText(r)}`;
       } catch {
         return null;
       }

@@ -105,6 +105,16 @@ function Showcase({ theme, name }: { theme: "dark" | "light"; name: string }) {
             color={1}
             critical={{ kind: "success", label: "20 natural" }}
           />
+          <RollCard
+            roller="Lyra"
+            label="Ataque em bando"
+            formula="5d10!>=8"
+            dice={[{ value: 10, success: true }, { value: 9, exploded: true, success: true }, { value: 3 }, { value: 8, success: true }, { value: 5 }, { value: 2 }]}
+            total={3}
+            successes={3}
+            color={3}
+          />
+          <RollCard roller="Doran" label="Sorte" formula="2d6 + 1" dice={[{ value: 4 }, { value: 3 }]} modifier={1} total={8} color={5} band={{ nome: "Sim, mas…", cor: "#d4a72c" }} />
           <RollCard roller="Narrador" formula="1d20 + 2" dice={[{ value: 11 }]} modifier={2} total={13} hidden />
           <RollCard roller="Narrador" formula="1d20 + 2" dice={[{ value: 11 }]} modifier={2} total={13} hidden viewerIsMaster color={4} />
         </div>

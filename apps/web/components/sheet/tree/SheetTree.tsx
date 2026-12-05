@@ -5,15 +5,22 @@ import { createContext, useContext, useMemo, useState, type CSSProperties, type 
 import { ImageUploadField } from "@/components/account/ImageUploadField";
 import { evaluateCondition, evaluateNumber, isFormula } from "@/lib/sheets/expr";
 import { asAttribute, asEntries, asResource, asSkill, computeSheet, scopeAt, type NodeCalc, type SheetCalc } from "@/lib/sheets/ficha/compute";
+import type { ResolvedBand } from "@fellowship/core";
 import type { ElementNode, GroupNode, RepeaterNode, SheetNode, SheetTemplate, SheetValues, Value } from "@/lib/sheets/ficha/model";
 import { findNode, hasTabs, nodeByKey, tabsOf } from "@/lib/sheets/ficha/tree";
-import { addEntry, bandFor, cloneEntry, moveEntry, removeEntry, rollFor, setValue, updateAt, valuesAt, type EntryPath, type RollRequest } from "@/lib/sheets/ficha/values";
+import { addEntry, cloneEntry, moveEntry, removeEntry, resolveBands, rollFor, setValue, updateAt, valuesAt, type EntryPath, type RollRequest } from "@/lib/sheets/ficha/values";
 import { RollButton } from "../fields";
 import { Meter } from "./Meter";
 import styles from "./SheetTree.module.sass";
 
-/** Rola uma fórmula na mesa. `describe`: texto extra a partir do total (a faixa: "Sim, mas"). Devolve o total. */
-export type TreeRoll = (formula: string, label: string, describe?: (total: number) => string | undefined) => Promise<number | null>;
+/** Extras de uma rolagem: as faixas (o servidor escolhe pelo total e grava na mesa) e uma nota local ("desce para d8"). */
+export interface RollExtra {
+  faixas?: ResolvedBand[];
+  note?: (total: number) => string | undefined;
+}
+
+/** Rola uma fórmula na mesa. Devolve o total (ou null se não rolou). */
+export type TreeRoll = (formula: string, label: string, extra?: RollExtra) => Promise<number | null>;
 
 export type SlotNode = Extract<SheetNode, { tipo: "inventario" | "corpo" | "armas" | "notas" }>;
 
@@ -350,7 +357,7 @@ function ElementView({ n, path, locked, compact }: { n: ElementNode; path: Entry
   const doRoll = (req: RollRequest | null) => {
     if (!req || !roll) return;
     const prefix = path.length ? entryLabel(t, sheet, path) : "";
-    void roll(req.formula, prefix ? `${prefix}: ${req.label}` : req.label, req.faixas?.length ? (total) => bandFor(total, req.faixas, calc, req, path)?.nome : undefined);
+    void roll(req.formula, prefix ? `${prefix}: ${req.label}` : req.label, req.faixas?.length ? { faixas: resolveBands(req.faixas, calc, req, path) } : undefined);
   };
   const rollButton = roll && !readOnly ? () => doRoll(rollFor(n, calc, sheet, path)) : undefined;
 
@@ -494,7 +501,7 @@ function ElementView({ n, path, locked, compact }: { n: ElementNode; path: Entry
                 label={`${n.label} (d${face})`}
                 onRoll={async () => {
                   // Dado de uso: tirou 1 ou 2, desce um dado.
-                  const total = await roll(`1d${face}`, n.label, (r) => (r <= 2 ? (n.faces[step + 1] ? `desce para d${n.faces[step + 1]}` : "acabou") : undefined));
+                  const total = await roll(`1d${face}`, n.label, { note: (r) => (r <= 2 ? (n.faces[step + 1] ? `desce para d${n.faces[step + 1]}` : "acabou") : undefined) });
                   if (total !== null && total <= 2) update((s) => setValue(s, path, n.id, step + 1));
                 }}
               />

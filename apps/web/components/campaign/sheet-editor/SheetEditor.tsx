@@ -1,5 +1,6 @@
 "use client";
 
+import { pickBand } from "@fellowship/core";
 import { Button, Icon, IconButton, Menu, Modal, cx, toast, type IconName } from "@fellowship/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -328,10 +329,11 @@ export function SheetEditor({
           readOnly={false}
           isMaster={!asPlayer}
           automation={auto}
-          roll={async (f, l, describe) => {
+          roll={async (f, l, extra) => {
+            // Teste: um número de 1 a 20 só para ver a faixa e a nota (a rolagem de verdade é no servidor).
             const total = Math.floor(Math.random() * 20) + 1;
-            const extra = describe?.(total);
-            setLastRoll(`${l}: ${f}${extra ? ` (com ${total}: ${extra})` : ""}`);
+            const note = (extra?.faixas ? pickBand(total, extra.faixas)?.nome : undefined) ?? extra?.note?.(total);
+            setLastRoll(`${l}: ${f}${note ? ` (com ${total}: ${note})` : ""}`);
             return total;
           }}
           slot={(n) => <SlotPreview n={n} />}

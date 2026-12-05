@@ -381,13 +381,15 @@ function RollMessage({ msg, author }: { msg: ChatMsg; author: ChatAuthor | undef
         roller={p.character?.name ?? author?.display_name ?? "Alguém"}
         label={p.label}
         formula={p.formula}
-        dice={p.dice.map((d) => (d.discarded ? { value: d.value, discarded: true } : { value: d.value }))}
+        dice={p.dice.map((d) => ({ value: d.value, ...(d.discarded ? { discarded: true } : {}), ...(d.exploded ? { exploded: true } : {}), ...(d.success ? { success: true } : {}) }))}
         modifier={p.modifier}
         total={p.total}
         color={(p.character?.color ?? author?.color) as never}
         hidden={msg.visibility === "mestre"}
         viewerIsMaster
         critical={p.critical}
+        successes={p.successes}
+        band={p.faixa}
       />
     </div>
   );

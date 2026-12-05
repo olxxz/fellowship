@@ -1,7 +1,7 @@
 // Rolagem de dados: o servidor sorteia (crypto) e grava a mensagem de rolagem com a chave de serviço.
 // Quem rola precisa poder escrever no canal; rolar "como" um personagem exige ser o dono ou o mestre.
 // Oculta: só o autor e o mestre do canal veem (a regra está no banco).
-import { DiceError, roll } from "@fellowship/core";
+import { DiceError, pickBand, roll, sanitizeBands } from "@fellowship/core";
 import type { RollPayload } from "@fellowship/db";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { randomInt } from "node:crypto";
@@ -18,7 +18,16 @@ export async function POST(request: Request) {
   if (!authEnabled || !url) return Response.json({ error: "Rolagens precisam do app com login." }, { status: 503 });
   if (!service) return Response.json({ error: "Falta SUPABASE_SERVICE_ROLE_KEY no servidor para gravar rolagens." }, { status: 503 });
 
-  const body = (await request.json().catch(() => ({}))) as { channelId?: string; formula?: string; label?: string; characterId?: string | null; hidden?: boolean; as?: { name?: string; color?: string } };
+  const body = (await request.json().catch(() => ({}))) as {
+    channelId?: string;
+    formula?: string;
+    label?: string;
+    characterId?: string | null;
+    hidden?: boolean;
+    as?: { name?: string; color?: string };
+    /** Faixas da ficha (limites já em números): o servidor diz em qual o total caiu. */
+    faixas?: unknown;
+  };
   if (!body.channelId || !UUID.test(body.channelId) || typeof body.formula !== "string") return Response.json({ error: "Pedido inválido." }, { status: 400 });
   const label = typeof body.label === "string" ? body.label.trim().slice(0, 80) : "";
 
@@ -77,7 +86,13 @@ export async function POST(request: Request) {
   } catch (e) {
     return Response.json({ error: e instanceof DiceError ? e.message : "Fórmula inválida." }, { status: 400 });
   }
-  const payload: RollPayload = { ...result, ...(label ? { label } : {}), ...(character ? { character } : {}) };
+  const band = pickBand(result.total, sanitizeBands(body.faixas));
+  const payload: RollPayload = {
+    ...result,
+    ...(label ? { label } : {}),
+    ...(character ? { character } : {}),
+    ...(band ? { faixa: { nome: band.nome, ...(band.cor ? { cor: band.cor } : {}) } } : {}),
+  };
 
   const admin = createServiceClient(url, service, { auth: { persistSession: false } });
   const { data, error } = await admin

@@ -284,8 +284,12 @@ export interface RollPayload {
   label?: string;
   total: number;
   modifier: number;
-  dice: Array<{ value: number; sides: number; discarded?: boolean }>;
+  dice: Array<{ value: number; sides: number; discarded?: boolean; exploded?: boolean; success?: boolean }>;
+  /** Contagem de sucessos (5d10>=8): quantos passaram. */
+  successes?: number;
   critical?: { kind: "success" | "failure"; label: string };
+  /** Faixa da ficha em que o total caiu ("Sim, mas…"), escolhida no servidor a partir do total. */
+  faixa?: { nome: string; cor?: string };
   character?: { id: string; name: string; color: string; portrait_url: string | null };
 }
 

@@ -313,7 +313,7 @@ export function referencedVars(src: string): string[] {
 }
 
 /** Tira os dados da fórmula ("1d20 + {mod}" vira "0 + {mod}"), para o valor fixo. */
-export const stripDice = (f: string) => f.replace(/\d*d(?:\d+|%)(?:k[hl]?\d+|d[hl]?\d+|!|>=?\d+)*/gi, "0");
+export const stripDice = (f: string) => f.replace(/(?:\{[^}]+\}|(?<![\w}])\d*)d(?:\d+|%)(?:k[hl]?\d+|d[hl]?\d+|!|\s*[<>]=?\s*\d+)*/gi, "0");
 
 /** Troca as variáveis da fórmula pelos números (mantém os dados) para mandar à mesa. Texto vira 0. */
 export function fillVars(formula: string, scope: ExprScope) {

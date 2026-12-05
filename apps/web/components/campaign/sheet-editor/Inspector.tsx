@@ -406,7 +406,7 @@ function TypeFields({
     case "rolagem":
       return (
         <>
-          <FormulaInput label="Fórmula" dice value={n.formula} vars={vars} placeholder="1d20 + {forca_mod}" help="Vazia: cada ficha escreve a sua. Dados: 1d20, 4d6kh3 (fica com os 3 maiores), 2d20kl1 (desvantagem)." onChange={(formula) => p({ formula })} />
+          <FormulaInput label="Fórmula" dice value={n.formula} vars={vars} placeholder="1d20 + {forca_mod}" help="Vazia: cada ficha escreve a sua. Dados: 1d20, 4d6kh3 (fica com os 3 maiores), 2d20kl1 (desvantagem), 1d6! (explode no máximo), {dados}d10>=8 (conta quantos passaram)." onChange={(formula) => p({ formula })} />
           <details className={styles.more}>
             <summary>Faixas de resultado</summary>
             <BandsEditor value={n.faixas} t={t} parentId={parentId} onChange={(faixas) => p({ faixas })} />
