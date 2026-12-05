@@ -153,7 +153,7 @@ export async function getGallery(supabase: SupabaseClient, channelId: string, li
 
 export const CAMPAIGN_COLUMNS =
   "id, space_id, name, description, color, banner_url, system, open_to_join, position, created_by, template_id, scene_name, scene_url, map_scene_id, next_session_at, calling_at, adventure_id, default_die, sheet_automation";
-export const CHARACTER_COLUMNS = "id, campaign_id, owner_id, kind, name, portrait_url, color, template, sheet, revealed, updated_at";
+export const CHARACTER_COLUMNS = "id, campaign_id, owner_id, kind, name, portrait_url, color, template, sheet, revealed, updated_at, vida_atual, vida_max, condicoes";
 
 /** Campanhas do Cenário, o papel da conta, os canais (só de quem joga) e a sessão aberta (para a barra). */
 export const getSpaceCampaigns = cache(async (supabase: SupabaseClient, spaceId: string, meId: string) => {

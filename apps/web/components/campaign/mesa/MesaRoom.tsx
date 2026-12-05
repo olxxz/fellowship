@@ -13,6 +13,8 @@ import { ContentHeader } from "@/components/shell/ContentHeader";
 import { SheetTabs } from "@/components/sheet/SheetTabs";
 import { CharacterSheet } from "@/components/sheet/CharacterSheet";
 import type { SheetModel } from "@/lib/sheets/template";
+import { loadValues } from "@/lib/sheets/ficha/load";
+import { hpNode, vitalsColumns } from "@/lib/sheets/ficha/vitals";
 import { callSessionAction, cancelCallAction, endSessionAction, reopenSessionAction, setNextSessionAction, setSceneAction, startSessionAction } from "@/lib/app/campaign-actions";
 import type { ChatAuthor, ChatMsg } from "@/lib/chat/source";
 import { useVoice } from "@/lib/livekit/VoiceProvider";
@@ -185,6 +187,25 @@ export function MesaRoom(props: {
     () => !!document.fullscreenEnabled,
     () => false,
   );
+
+  // Fichas salvas antes de a vida ir para o banco (sem vida_max): quem pode editar (mestre ou dono) calcula pelo modelo
+  // e grava uma vez, para o token já mostrar a vida. Ficha sem vida no modelo fica como está.
+  const vitalsDone = useRef(false);
+  useEffect(() => {
+    if (vitalsDone.current) return;
+    vitalsDone.current = true;
+    if (!hpNode(model.config)) return;
+    const automation = campaign.sheet_automation ?? true;
+    const todo = characters.filter((c) => c.vida_max === null && (isMaster || c.owner_id === me.id)).slice(0, 50);
+    if (!todo.length) return;
+    const client = getBrowserClient();
+    void (async () => {
+      for (const c of todo) {
+        const v = vitalsColumns(model.config, loadValues(model.config, c.sheet, c.template), automation);
+        if (v.vida_max !== null) await client.from("characters").update(v).eq("id", c.id);
+      }
+    })();
+  }, [characters, model, campaign.sheet_automation, isMaster, me.id]);
 
   const authors = useMemo(() => profiles as Record<string, ChatAuthor>, [profiles]);
   const myCharacters = characters.filter((c) => c.kind === "pc" && c.owner_id === me.id);
@@ -736,8 +757,10 @@ export function MesaRoom(props: {
                 grid={grid}
                 characters={characters}
                 meId={me.id}
+                myName={isMaster ? "Narrador" : (myCharacter?.name ?? me.display_name ?? "")}
                 myColor={isMaster ? campaign.color : (myCharacter?.color ?? me.color ?? campaign.color)}
                 isMaster={isMaster}
+                canDraw={props.canPlay}
                 uploadFolder={uploadFolder}
                 onOpenSheet={openSheetFor}
                 onPinSheet={(id) => !pinned.includes(id) && setPinned([...pinned, id])}

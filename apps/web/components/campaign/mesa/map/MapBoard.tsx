@@ -1,11 +1,18 @@
 "use client";
 
 import type { Character, MapScene, MapToken, TokenPreset } from "@fellowship/db";
-import { ContextMenu, Icon, IconButton, Menu, cx, toast } from "@fellowship/ui";
+import { ContextMenu, Icon, IconButton, Menu, Modal, Popover, cx, toast } from "@fellowship/ui";
+import { ConditionBadges, ConditionPicker } from "@/components/conditions/Conditions";
+import { getBrowserClient } from "@/lib/supabase/client";
 import { TokenFace } from "./TokenFace";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isTyping } from "@/lib/hotkeys";
+import { fogCovers, type Pt } from "@/lib/map/geometry";
 import { prepareImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
+import { MapLayer } from "./MapLayer";
+import { MapToolButtons, ToolOptionsBar, useMapTools } from "./MapTools";
+import { TokenHp } from "./TokenHp";
 import type { MapApi } from "./useMapData";
 import styles from "./MapBoard.module.sass";
 
@@ -46,8 +53,10 @@ export function MapBoard({
   grid,
   characters,
   meId,
+  myName = "",
   myColor,
   isMaster,
+  canDraw = false,
   uploadFolder,
   onOpenSheet,
   onPinSheet,
@@ -68,8 +77,12 @@ export function MapBoard({
   grid: GridSpec;
   characters: Character[];
   meId: string;
+  /** Nome que aparece na régua para os outros. */
+  myName?: string;
   myColor: string;
   isMaster: boolean;
+  /** Pode desenhar e marcar áreas (mestre e jogadores; quem só assiste usa a régua). */
+  canDraw?: boolean;
   uploadFolder: string;
   onOpenSheet: (characterId: string) => void;
   onPinSheet: (characterId: string) => void;
@@ -131,13 +144,36 @@ export function MapBoard({
   // Arrasto de uma ficha selecionada (começa só depois de andar uns pixels: um toque não a empurra). Enquanto arrasta,
   // só o elemento dela anda (style direto); os dados mudam uma vez, ao soltar.
   const tokenDrag = useRef<{ id: string; el: HTMLElement; x0: number; y0: number; dx: number; dy: number; started: boolean } | null>(null);
+  // Toque que está usando uma ferramenta (régua, desenho…); espaço apertado: arrastar move a vista com qualquer uma.
+  const toolPointer = useRef<number | null>(null);
+  const spaceDown = useRef(false);
+  // Camada PixiJS (desenhos, névoa, réguas). Carrega depois do mapa; sem WebGL, o mapa segue sem ela.
+  const layerHost = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<MapLayer | null>(null);
+  const [layer, setLayer] = useState<MapLayer | null>(null);
+  const [layerFailed, setLayerFailed] = useState(false);
 
   const byChar = new Map(characters.map((c) => [c.id, c]));
   const sceneTokens = data.tokens.filter((t) => t.scene_id === scene.id);
   const tiles = sceneTokens.filter((t) => t.kind === "mapa");
+  const sceneDrawings = useMemo(() => data.drawings.filter((d) => d.scene_id === scene.id), [data.drawings, scene.id]);
+  const sceneFog = useMemo(() => data.fog.filter((f) => f.scene_id === scene.id), [data.fog, scene.id]);
+  // Jogador com névoa na cena: as fichas e objetos debaixo dela não aparecem (as do próprio jogador, sempre).
+  const fogged = useMemo(() => {
+    const out = new Set<string>();
+    if (isMaster || !scene.fog) return out;
+    for (const t of data.tokens) {
+      if (t.scene_id !== scene.id || t.kind === "mapa") continue;
+      if (t.character_id && characters.some((c) => c.id === t.character_id && c.owner_id === meId)) continue;
+      if (fogCovers(sceneFog, [t.x, t.y])) out.add(t.id);
+    }
+    return out;
+  }, [isMaster, scene.fog, scene.id, data.tokens, sceneFog, characters, meId]);
   // Cena antiga (posições 0–1) ainda não convertida: mostra convertido usando a proporção da primeira imagem.
   const legacyAspect = scene.legacy_cols && tiles[0] ? aspects[tiles[0].id] : undefined;
-  const tokens = sceneTokens.filter((t) => t.kind !== "mapa").map((t) => (scene.legacy_cols && legacyAspect ? { ...t, x: t.x * scene.legacy_cols, y: t.y * scene.legacy_cols * legacyAspect } : t));
+  const tokens = sceneTokens
+    .filter((t) => t.kind !== "mapa" && !fogged.has(t.id))
+    .map((t) => (scene.legacy_cols && legacyAspect ? { ...t, x: t.x * scene.legacy_cols, y: t.y * scene.legacy_cols * legacyAspect } : t));
   const objects = tokens.filter((t) => t.kind === "objeto");
   const fichas = tokens.filter((t) => t.kind === "ficha");
   const tileH = (t: MapToken) => t.h ?? (t.w ?? 20) * (aspects[t.id] ?? 0.625);
@@ -179,6 +215,12 @@ export function MapBoard({
       g.style.backgroundPosition = `${v.x - 0.5}px ${v.y - 0.5}px`;
     }
     if (zoomLabel.current) zoomLabel.current.textContent = `${Math.round(v.z * 100)}%`;
+    // A camada PixiJS acompanha no mesmo quadro (sem ficar um quadro atrás das fichas).
+    const l = layerRef.current;
+    if (l) {
+      l.setView(v);
+      l.renderNow();
+    }
   }, []);
 
   /** O gesto parou: as camadas voltam a ser desenhadas nítidas no zoom novo, e o React fica sabendo da vista. */
@@ -227,6 +269,90 @@ export function MapBoard({
     [],
   );
 
+  // Cria a camada PixiJS uma vez (a biblioteca baixa só agora) e a desfaz ao sair do mapa.
+  useEffect(() => {
+    const host = layerHost.current;
+    if (!host) return;
+    let alive = true;
+    let made: MapLayer | null = null;
+    MapLayer.create(host, CELL).then(
+      (l) => {
+        if (!alive) return l.destroy();
+        made = l;
+        layerRef.current = l;
+        l.setView(viewRef.current);
+        setLayer(l);
+      },
+      (err: unknown) => {
+        console.error("Camada do mapa", err);
+        if (alive) setLayerFailed(true);
+      },
+    );
+    return () => {
+      alive = false;
+      made?.destroy();
+      layerRef.current = null;
+    };
+  }, []);
+
+  // Desenhos e névoa da cena vão para a camada quando mudam.
+  useEffect(() => {
+    if (!layer) return;
+    layer.setDrawings(sceneDrawings);
+    layer.setFog(scene.fog, sceneFog, isMaster);
+    layer.render();
+  }, [layer, sceneDrawings, sceneFog, scene.fog, isMaster]);
+
+  const tokensRef = useRef(tokens);
+  useEffect(() => {
+    tokensRef.current = tokens;
+  });
+  const tools = useMapTools({
+    api,
+    scene,
+    isMaster,
+    canDraw,
+    meId,
+    myName,
+    myColor,
+    snapToGrid: !!grid.cell,
+    zoom: useCallback(() => viewRef.current.z, []),
+    layer,
+    tokenCenter: useCallback((id: string): Pt | null => {
+      const t = tokensRef.current.find((x) => x.id === id);
+      return t ? [t.x, t.y] : null;
+    }, []),
+  });
+  const toolActive = tools.tool !== "mover";
+
+  // Espaço apertado: com qualquer ferramenta, arrastar move a vista (como nos editores de imagem).
+  useEffect(() => {
+    if (!toolActive) return;
+    const vp = viewport.current;
+    const set = (on: boolean) => {
+      spaceDown.current = on;
+      if (!vp) return;
+      if (on) vp.dataset.space = "";
+      else delete vp.dataset.space;
+    };
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || isTyping(e) || e.repeat) return;
+      e.preventDefault();
+      set(true);
+    };
+    const up = (e: KeyboardEvent) => e.code === "Space" && set(false);
+    const blur = () => set(false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+      set(false);
+    };
+  }, [toolActive]);
+
   // Encaixa o que existe na cena (imagens e fichas) na tela: ao abrir a cena e no botão.
   const fit = useCallback(() => {
     const vp = viewport.current;
@@ -249,6 +375,10 @@ export function MapBoard({
       maxY = Math.max(maxY, t.y + t.size);
     }
     if (!Number.isFinite(minX)) [minX, minY, maxX, maxY] = [0, 0, 20, 12];
+    // Pouca coisa (uma ficha só, ou o jogador vendo só a dele sob a névoa): mostra ao menos 16×9 quadrados em volta.
+    const padX = Math.max(0, 16 - (maxX - minX)) / 2;
+    const padY = Math.max(0, 9 - (maxY - minY)) / 2;
+    [minX, maxX, minY, maxY] = [minX - padX, maxX + padX, minY - padY, maxY + padY];
     const w = (maxX - minX) * CELL;
     const h = (maxY - minY) * CELL;
     const z = Math.min(MAX_Z, Math.max(MIN_Z, Math.min(r.width / w, r.height / h) * 0.92));
@@ -383,8 +513,20 @@ export function MapBoard({
 
   const canMove = (t: MapToken) => !scene.legacy_cols && (isMaster || (t.kind === "ficha" && !!t.character_id && byChar.get(t.character_id)?.owner_id === meId));
 
+  // Condições: do personagem (o dono ou o mestre), ou do token avulso (o mestre).
+  const canConditions = (t: MapToken) => t.kind === "ficha" && (isMaster || (!!t.character_id && byChar.get(t.character_id)?.owner_id === meId));
+  const [condFor, setCondFor] = useState<string | null>(null);
+  async function setConditions(t: MapToken, next: string[]) {
+    // Na hora, em todos os tokens do mesmo personagem (o banco faz o mesmo e o tempo real confirma).
+    api.patch((d) => ({ ...d, tokens: d.tokens.map((x) => (x.id === t.id || (t.character_id && x.character_id === t.character_id) ? { ...x, condicoes: next } : x)) }));
+    const { error } = await getBrowserClient().rpc("set_token_conditions", { p_token: t.id, p_conditions: next });
+    if (error) {
+      toast.error("Não foi possível mudar as condições.");
+      void api.reload();
+    }
+  }
+
   async function drop(id: string, x: number, y: number) {
-    const { getBrowserClient } = await import("@/lib/supabase/client");
     const { error } = await getBrowserClient().rpc("move_map_token", {
       p_token: id,
       p_x: x,
@@ -396,13 +538,30 @@ export function MapBoard({
   // Fundo: arrastar move a vista; dois dedos dão zoom; Alt+clique chama atenção.
   function onBackgroundDown(e: React.PointerEvent) {
     if (e.button === 2) return;
-    if (e.altKey && e.button === 0) {
+    if (e.altKey && e.button === 0 && !toolActive) {
       const p = toMap(e.clientX, e.clientY);
       ping({ ...p, color: myColor, sceneId: scene.id });
       return;
     }
+    // Botão do meio: move a vista (sem a rolagem automática do navegador).
+    if (e.button === 1) e.preventDefault();
+    const first = pointers.current.size === 0;
     viewport.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // Com uma ferramenta, o primeiro toque (botão esquerdo, sem espaço) é dela.
+    if (toolActive && first && e.button === 0 && !spaceDown.current) {
+      const target = (e.target as HTMLElement).closest<HTMLElement>("[data-token-id]")?.dataset.tokenId ?? null;
+      const p = toMap(e.clientX, e.clientY);
+      if (tools.down([p.x, p.y], { altKey: e.altKey, tokenId: target })) {
+        toolPointer.current = e.pointerId;
+        return;
+      }
+    }
+    // Segundo dedo durante uma ferramenta: vira pinça (o traço pela metade é desfeito).
+    if (toolPointer.current !== null) {
+      tools.cancel();
+      toolPointer.current = null;
+    }
     if (pointers.current.size === 1) {
       const target = (e.target as HTMLElement).closest<HTMLElement>("[data-token-id]")?.dataset.tokenId ?? null;
       press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, target, moved: false, multi: false };
@@ -422,8 +581,20 @@ export function MapBoard({
 
   function onBackgroundMove(e: React.PointerEvent) {
     const prev = pointers.current.get(e.pointerId);
-    if (!prev) return;
+    if (!prev) {
+      // Mouse passando sem apertar: o anel da borracha e do pincel acompanha.
+      if (toolActive && e.pointerType === "mouse") {
+        const p = toMap(e.clientX, e.clientY);
+        tools.move([p.x, p.y], e);
+      }
+      return;
+    }
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (toolPointer.current === e.pointerId) {
+      const p = toMap(e.clientX, e.clientY);
+      tools.move([p.x, p.y], e);
+      return;
+    }
     const pr = press.current;
     if (pr && pr.id === e.pointerId && !pr.moved && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 6) pr.moved = true;
     if (pointers.current.size === 2 && gesture.current) {
@@ -446,6 +617,11 @@ export function MapBoard({
   }
 
   function onBackgroundUp(e: React.PointerEvent) {
+    if (toolPointer.current === e.pointerId) {
+      toolPointer.current = null;
+      if (e.type === "pointerup") tools.up();
+      else tools.cancel();
+    }
     const pr = press.current;
     if (pr && pr.id === e.pointerId) {
       press.current = null;
@@ -538,7 +714,7 @@ export function MapBoard({
     return {
       onPointerDown: (e: React.PointerEvent) => {
         // Peça não selecionada: o toque é do fundo (move a vista; um toque sem arrastar seleciona a peça).
-        if (e.button !== 0 || selected !== t.id) return;
+        if (e.button !== 0 || selected !== t.id || toolActive) return;
         e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
         const p = toMap(e.clientX, e.clientY);
@@ -640,7 +816,8 @@ export function MapBoard({
       style: { left: t.x * CELL, top: t.y * CELL, width: px, height: px, ["--rot" as string]: `${t.kind === "objeto" ? t.rotation : 0}deg` },
       onPointerDown: (e: React.PointerEvent) => {
         if (e.button === 2) return e.stopPropagation();
-        if (e.button !== 0) return;
+        // Com uma ferramenta (régua, desenho…), o toque segue para o mapa.
+        if (e.button !== 0 || toolActive) return;
         if (e.altKey) {
           e.stopPropagation();
           return ping({ x: t.x, y: t.y, color: myColor, sceneId: scene.id });
@@ -714,6 +891,7 @@ export function MapBoard({
 
   const ctxToken = ctx?.kind === "token" ? (data.tokens.find((t) => t.id === ctx.token.id) ?? ctx.token) : null;
   const ctxChar = ctxToken?.character_id ? byChar.get(ctxToken.character_id) : undefined;
+  const condToken = condFor ? data.tokens.find((t) => t.id === condFor) : undefined;
 
   // Zoom: só a porcentagem; ao passar o mouse (ou focar) aparecem +, − e encaixar. Fica na coluna da esquerda.
   const zoomEl = (
@@ -744,6 +922,8 @@ export function MapBoard({
           onPointerMove={onBackgroundMove}
           onPointerUp={onBackgroundUp}
           onPointerCancel={onBackgroundUp}
+          onPointerLeave={tools.leave}
+          data-tool={toolActive ? tools.tool : undefined}
           onContextMenuCapture={(e: React.MouseEvent) => {
             if ((e.target as HTMLElement).closest("[data-token-id]")) return;
             setCtx({ kind: "map", ...toMap(e.clientX, e.clientY) });
@@ -804,8 +984,6 @@ export function MapBoard({
             {fichas.map((t) => {
               const c = t.character_id ? byChar.get(t.character_id) : undefined;
               const movable = canMove(t);
-              const note = isMaster ? data.notes[t.id] : undefined;
-              const hp = note?.hp_max ? Math.max(0, Math.min(1, (note.hp ?? note.hp_max) / note.hp_max)) : null;
               const px = tokenPx(t);
               return (
                 <button
@@ -825,11 +1003,8 @@ export function MapBoard({
                   {...tokenProps(t)}
                 >
                   <TokenFace look={t} px={px} portrait={c?.portrait_url} />
-                  {hp !== null && (
-                    <span className={styles.hp} style={{ height: Math.max(3, Math.round(px * 0.09)) }} aria-label={`Vida ${note!.hp ?? note!.hp_max} de ${note!.hp_max}`}>
-                      <span style={{ width: `${hp * 100}%` }} data-low={hp <= 0.3 ? "" : undefined} />
-                    </span>
-                  )}
+                  <TokenHp token={t} note={isMaster ? data.notes[t.id] : undefined} isMaster={isMaster} px={px} />
+                  <ConditionBadges value={t.condicoes ?? []} px={px} />
                   <span className={styles.label}>{t.label}</span>
                 </button>
               );
@@ -850,7 +1025,10 @@ export function MapBoard({
                 />
               ))}
           </div>
-          {/* Camada 4 (em pixels da tela, sem zoom): moldura e barrinha do que está selecionado. */}
+          {/* Camada 4 (PixiJS, em pixels da tela): desenhos, áreas, névoa, réguas. Não pega o toque. */}
+          <div ref={layerHost} className={styles.layer} aria-hidden="true" />
+          {layerFailed && scene.fog && !isMaster && <div className={styles.fogFallback}>Seu navegador não conseguiu desenhar a névoa desta cena.</div>}
+          {/* Camada 5 (em pixels da tela, sem zoom): moldura e barrinha do que está selecionado. */}
           {selectedTile && editTiles && isMaster && (
             <div className={styles.overlay}>
               <div
@@ -910,7 +1088,7 @@ export function MapBoard({
               </div>
             </div>
           )}
-          {selectedToken && !dragging && (
+          {selectedToken && !dragging && !toolActive && (
             <div className={styles.overlay}>
               <div
                 className={styles.actionBar}
@@ -926,6 +1104,14 @@ export function MapBoard({
                   <IconButton icon="sheet" variant="ghost" label="Abrir a ficha" onClick={() => onOpenSheet(selectedToken.character_id!)} />
                 )}
                 <IconButton icon="bell" variant="ghost" label="Chamar atenção aqui" onClick={() => ping({ x: selectedToken.x, y: selectedToken.y, color: myColor, sceneId: scene.id })} />
+                {canConditions(selectedToken) && (
+                  <Popover.Root>
+                    <Popover.Trigger render={<IconButton icon="sparkle" variant="ghost" label="Condições" />} />
+                    <Popover.Popup side="top" title={`Condições: ${selectedToken.label}`}>
+                      <ConditionPicker value={selectedToken.condicoes ?? []} onChange={(next) => void setConditions(selectedToken, next)} />
+                    </Popover.Popup>
+                  </Popover.Root>
+                )}
                 {isMaster && <IconButton icon="pencil" variant="ghost" label="Editar token" onClick={() => onEditToken(selectedToken)} />}
                 <IconButton icon="close" variant="ghost" label="Tirar a seleção" onClick={() => setSelected(null)} />
               </div>
@@ -1003,6 +1189,11 @@ export function MapBoard({
                     </Menu.Item>
                   )}
                 </>
+              )}
+              {canConditions(ctxToken) && (
+                <Menu.Item icon="sparkle" onClick={() => setCondFor(ctxToken.id)}>
+                  Condições…
+                </Menu.Item>
               )}
               {onAddToCombat && ctxToken.kind !== "objeto" && (
                 <Menu.Item icon="sword" onClick={() => onAddToCombat(ctxToken)}>
@@ -1192,7 +1383,24 @@ export function MapBoard({
         </ContextMenu.Popup>
       </ContextMenu.Root>
 
-      {zoomHost ? createPortal(zoomEl, zoomHost) : zoomEl}
+      <ToolOptionsBar tools={tools} api={api} scene={scene} isMaster={isMaster} />
+      {condToken && (
+        <Modal open onOpenChange={(o) => !o && setCondFor(null)} title={`Condições: ${condToken.label}`} description={condToken.character_id ? "Valem para o personagem (aparecem na ficha dele)." : undefined}>
+          <ConditionPicker value={condToken.condicoes ?? []} onChange={(next) => void setConditions(condToken, next)} />
+        </Modal>
+      )}
+      {zoomHost ? (
+        createPortal(
+          <>
+            <MapToolButtons tools={tools} side="right" />
+            <span className={styles.toolSep} aria-hidden="true" />
+            {zoomEl}
+          </>,
+          zoomHost,
+        )
+      ) : (
+        zoomEl
+      )}
     </div>
   );
 }

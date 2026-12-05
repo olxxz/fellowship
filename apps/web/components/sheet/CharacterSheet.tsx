@@ -9,6 +9,7 @@ import { rollResultText } from "@/lib/chat/roll";
 import { loadValues } from "@/lib/sheets/ficha/load";
 import type { SheetValues } from "@/lib/sheets/ficha/model";
 import { applyOverflow } from "@/lib/sheets/ficha/values";
+import { vitalsColumns } from "@/lib/sheets/ficha/vitals";
 import { importMarkdownSheet } from "@/lib/sheets/import-md";
 import type { InventoryItem } from "@/lib/sheets/inventory";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -17,6 +18,7 @@ import styles from "./CharacterSheet.module.sass";
 import { BodySection, Inventory, WeaponList, useEquip } from "./Inventory";
 import { NotesSection } from "./NotesSection";
 import { SheetTree, type RollExtra, type SlotNode } from "./tree/SheetTree";
+import { ConditionChips } from "@/components/conditions/Conditions";
 
 type Save = "salvo" | "salvando" | "erro";
 
@@ -64,6 +66,8 @@ export function CharacterSheet({
   const first = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const [colorOpen, setColorOpen] = useState(false);
+  // Condições (caído, envenenado…): gravadas na hora, à parte da ficha (o token no mapa mostra os ícones).
+  const [conditions, setConditions] = useState<string[]>(character.condicoes ?? []);
   const items = sheet.inventario ?? [];
   const setItems = (inventario: InventoryItem[]) => setSheet({ ...sheet, inventario });
   const slots = model.config.slots;
@@ -89,7 +93,8 @@ export function CharacterSheet({
       saved.current = [...saved.current.slice(-4), canonical(sheet)];
       const { error } = await getBrowserClient()
         .from("characters")
-        .update({ name: name.trim() || "Sem nome", color, portrait_url: portrait || null, template: "blocos", sheet, ...(isMaster ? { revealed } : {}) })
+        // A vida vai junto (calculada pelo modelo): é dela que o token no mapa mostra a barra.
+        .update({ name: name.trim() || "Sem nome", color, portrait_url: portrait || null, template: "blocos", sheet, ...vitalsColumns(model.config, sheet, automation), ...(isMaster ? { revealed } : {}) })
         .eq("id", character.id);
       if (error) {
         setSave("erro");
@@ -97,6 +102,8 @@ export function CharacterSheet({
       } else setSave("salvo");
     }, 700);
     return () => clearTimeout(t);
+    // O modelo e a automação só mudam ao trocar de campanha (a página remonta).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, color, portrait, sheet, revealed, canEdit, isMaster, character.id]);
 
   // Mudança de fora (o mestre deu XP, a mesma ficha aberta noutra tela): a ficha passa a ser a do banco. Uma edição
@@ -113,6 +120,7 @@ export function CharacterSheet({
         .channel(`ficha:${character.id}:${crypto.randomUUID()}`)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "characters", filter: `id=eq.${character.id}` }, (p) => {
           const row = p.new as Partial<Character>;
+          if (Array.isArray(row.condicoes)) setConditions(row.condicoes);
           if (!row.sheet) return;
           const key = canonical(row.sheet);
           if (saved.current.includes(key)) return;
@@ -227,6 +235,19 @@ export function CharacterSheet({
             {character.kind === "npc" ? (isMaster && !revealed ? "NPC · escondido dos jogadores" : "NPC") : ownerName && !canEdit ? `Jogado por ${ownerName}` : null}
             {canEdit && save !== "salvo" && <span className={styles.save}>{save === "erro" ? "Erro ao salvar" : "Salvando…"}</span>}
           </p>
+          <ConditionChips
+            value={conditions}
+            editable={canEdit}
+            onChange={async (next) => {
+              const before = conditions;
+              setConditions(next);
+              const { error } = await getBrowserClient().rpc("set_character_conditions", { p_character: character.id, p_conditions: next });
+              if (error) {
+                setConditions(before);
+                toast.error("Não foi possível mudar as condições.");
+              }
+            }}
+          />
         </div>
         {canEdit && (
           <Menu.Root>

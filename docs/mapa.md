@@ -18,7 +18,7 @@ O mapa é o palco da Mesa: ocupa a tela toda, e o resto (câmeras, botões) flut
 
 ## Funcionalidades
 
-Legenda: ✅ fase 1 (feita), 🔜 fase 2, 💭 depois.
+Legenda: ✅ feita, 🔜 próxima, 💭 depois.
 
 ### Mapa e cenas
 - ✅ Cenas salvas:
@@ -36,9 +36,18 @@ Legenda: ✅ fase 1 (feita), 🔜 fase 2, 💭 depois.
   - mostrar ou esconder.
 - ✅ Fichas encaixam no centro do quadrado (segure Alt para soltar livre).
 - ✅ Pingar: Alt+clique ou menu "Chamar atenção aqui" mostra um aviso no ponto, que todos veem.
-- 🔜 Régua: medir a distância em quadrados e metros (1 quadrado = 1,5 m).
-- 🔜 Desenho livre e formas (círculo, cone, linha) para áreas de efeito, com borracha.
-- 🔜 Névoa de guerra manual: o mestre pinta ou revela áreas.
+- ✅ Ferramentas na coluna da esquerda, com atalhos: mover (V), régua (R), desenho (P), área (A), borracha (E) e névoa (O, só o mestre). Esc volta a mover; Ctrl/⌘+Z desfaz; espaço ou botão do meio movem a vista com qualquer ferramenta; dois dedos dão zoom.
+- ✅ Régua: arrastar mede em quadrados e na unidade da cena ("6 quadrados · 9 m"):
+  - começa no centro da ficha ou do quadrado (Alt: ponto livre);
+  - todos veem a régua de todos, ao vivo, e ela some um instante depois de soltar;
+  - o mestre muda quanto vale um quadrado (1,5 m, 5 ft…) e a regra das diagonais (cada uma vale 1, alternam 1 e 2, ou distância real).
+- ✅ Desenho livre (cor e espessura) e áreas de efeito (círculo, cone, linha, quadrado) com a medida enquanto arrasta; encaixam na grade (Alt: livre).
+  - Borracha: passar por cima apaga (o jogador apaga os seus; o mestre, qualquer um); "Apagar os meus" e, para o mestre, "Apagar todos".
+  - O mestre pode desenhar só para ele ("Só eu vejo").
+- ✅ Névoa de guerra manual: o mestre revela ou esconde com pincel (3 tamanhos) ou retângulo, desfaz, "Revelar tudo" e "Esconder tudo".
+  - A cena começa coberta; a primeira pincelada liga a névoa.
+  - O mestre vê através (translúcida); os jogadores não veem o mapa, os desenhos nem as fichas debaixo dela (as do próprio jogador continuam visíveis).
+- ✅ Desenhos, áreas, névoa e réguas são desenhados pela placa de vídeo (PixiJS), por cima das fichas, sem pesar no arrasto e no zoom.
 - 💭 Visão das fichas:
   - paredes desenhadas pelo mestre;
   - o campo de visão de cada ficha abre a névoa;
@@ -73,9 +82,15 @@ Legenda: ✅ fase 1 (feita), 🔜 fase 2, 💭 depois.
 - ✅ Fichas escondidas: o mestre vê translúcida, e os jogadores não veem.
 - ✅ Biblioteca da campanha: salvar uma ficha avulsa e pôr de novo em qualquer cena.
 - ✅ Imagem rápida: arrastar um arquivo de imagem para cima de uma ficha troca a imagem; para o mapa, cria uma ficha ali.
-- 🔜 Barra de vida visível para os jogadores (opcional por ficha).
-- 🔜 Condições (envenenado, caído…) como ícones na ficha.
-- 🔜 Iniciativa: ordem de turno com a ficha da vez destacada.
+- ✅ Barra de vida no token. O mestre vê a real; o que os jogadores veem ele escolhe por ficha (Editar token):
+  - automático: personagens dos jogadores com barra e números; o resto, só o mestre;
+  - só o mestre; estado (ileso, ferido, muito ferido, caído), bom para inimigos; barra sem números; barra e números.
+  - Personagens: a vida vem da ficha (o recurso Vida/PV/HP do modelo), atualizada ao salvar.
+  - O banco só manda aos jogadores o que o mestre escolheu (a vida de verdade fica nas notas do mestre).
+- ✅ Condições (caído, envenenado, atordoado, sangrando…: 19 com ícone e cor) como ícones no token, até 12 por ficha.
+  - Muda pela barrinha da ficha selecionada, pelo menu de contexto ou no cabeçalho da ficha do personagem.
+  - De personagem: valem para ele (todos os tokens dele e a ficha); muda o dono ou o mestre. Token avulso: o mestre.
+- ✅ Iniciativa: ordem de turno com a ficha da vez destacada.
 - ✅ Girar objetos (45° pelo menu de contexto).
 - ✅ Símbolos para fichas e objetos sem imagem (guerreiro, fera, morto-vivo, baú, porta, fogueira…).
 - ✅ Objetos PNG sem fundo: a imagem entra sem recorte e mantém a transparência (soltar um PNG no mapa cria um objeto).

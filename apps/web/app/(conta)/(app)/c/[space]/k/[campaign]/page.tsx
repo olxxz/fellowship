@@ -1,8 +1,8 @@
 import { Permission } from "@fellowship/core";
-import type { MapScene, MapToken, MapTokenNotes, TokenPreset } from "@fellowship/db";
+import type { MapDrawing, MapFogOp, MapScene, MapToken, MapTokenNotes, TokenPreset } from "@fellowship/db";
 import type { Metadata } from "next";
 import { MesaRoom } from "@/components/campaign/mesa/MesaRoom";
-import { PRESET_COLUMNS, SCENE_COLUMNS, TOKEN_COLUMNS } from "@/components/campaign/mesa/map/columns";
+import { DRAWING_COLUMNS, FOG_COLUMNS, PRESET_COLUMNS, SCENE_COLUMNS, TOKEN_COLUMNS } from "@/components/campaign/mesa/map/columns";
 import { loadCampaign } from "@/lib/app/campaign-context";
 import { getChannelMessages, getChannelPermissions, getReactions, getStickers } from "@/lib/app/queries";
 
@@ -27,7 +27,7 @@ export default async function MesaPage({ params }: { params: Params }) {
     return { channel, messages, reactions, canSend: (perms & Permission.SEND_MESSAGES) !== 0, canManage: (perms & Permission.MANAGE_MESSAGES) !== 0 };
   };
   const none = Promise.resolve({ data: [] as never[] });
-  const [ingame, outgame, stickers, scenes, tokens, notes, presets] = await Promise.all([
+  const [ingame, outgame, stickers, scenes, tokens, notes, presets, drawings, fog] = await Promise.all([
     chat(texts[0]),
     chat(texts[1]),
     getStickers(c.supabase, space),
@@ -35,6 +35,8 @@ export default async function MesaPage({ params }: { params: Params }) {
     c.supabase.from("map_tokens").select(TOKEN_COLUMNS).eq("campaign_id", campaign),
     c.isMaster ? c.supabase.from("map_token_notes").select("token_id, campaign_id, notes, hp, hp_max").eq("campaign_id", campaign) : none,
     c.isMaster ? c.supabase.from("token_presets").select(PRESET_COLUMNS).eq("campaign_id", campaign).order("label") : none,
+    c.supabase.from("map_drawings").select(DRAWING_COLUMNS).eq("campaign_id", campaign).order("created_at").limit(6000),
+    c.supabase.from("map_fog").select(FOG_COLUMNS).eq("campaign_id", campaign).order("id").limit(20000),
   ]);
   const rollAs = c.characters.filter((ch) => c.isMaster || ch.owner_id === c.profile.id).map((ch) => ({ id: ch.id, name: ch.name }));
   return (
@@ -60,6 +62,8 @@ export default async function MesaPage({ params }: { params: Params }) {
         tokens: (tokens.data ?? []) as MapToken[],
         notes: Object.fromEntries(((notes.data ?? []) as MapTokenNotes[]).map((n) => [n.token_id, n])),
         presets: (presets.data ?? []) as TokenPreset[],
+        drawings: (drawings.data ?? []) as MapDrawing[],
+        fog: (fog.data ?? []) as MapFogOp[],
       }}
     />
   );

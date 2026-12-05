@@ -434,6 +434,40 @@ export const icons = {
       <path d="M8 11V7a4 4 0 0 1 7.5-2" />
     </>
   ),
+  // Ferramentas do mapa.
+  // Seta do cursor: selecionar e mover.
+  pointer: <path d="M5 3.5 18.5 9l-5.8 2.2-2.2 5.8z" />,
+  ruler: (
+    <>
+      <path d="m3 15.5 12.5-12.5 5.5 5.5L8.5 21z" />
+      <path d="m6.5 12 1.8 1.8M9.5 9l1.8 1.8M12.5 6l1.8 1.8" />
+    </>
+  ),
+  eraser: (
+    <>
+      <path d="m8.5 19.5-4.1-4.1a1.5 1.5 0 0 1 0-2.1l8.9-8.9a1.5 1.5 0 0 1 2.1 0l4.1 4.1a1.5 1.5 0 0 1 0 2.1l-8.9 8.9z" />
+      <path d="M8 9.5 14.5 16M8.5 19.5H20" />
+    </>
+  ),
+  // Área de efeito: círculo com o raio.
+  area: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 12h8.5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  // Névoa de guerra.
+  fog: (
+    <>
+      <path d="M7 15.5h10a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 6.8 8a3.75 3.75 0 0 0 .2 7.5z" />
+      <path d="M5 19h9M17 19h2" />
+    </>
+  ),
+  // Gota (sangrando).
+  drop: <path d="M12 3.5s6 6.4 6 10.7a6 6 0 0 1-12 0c0-4.3 6-10.7 6-10.7z" />,
+  // Caído.
+  fall: <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof icons;

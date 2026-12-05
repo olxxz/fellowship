@@ -1,5 +1,6 @@
 "use server";
 
+import { vitalsColumns } from "@/lib/sheets/ficha/vitals";
 import type { CampaignRole, CampaignSystem, CustomSheetTemplate, SheetTemplate } from "@fellowship/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -361,7 +362,8 @@ export async function grantAction(
       skipped++;
       continue;
     }
-    const { error } = await supabase.from("characters").update({ template: "blocos", sheet: after }).eq("id", c.id);
+    // A vida vai junto (o token no mapa mostra a partir dela).
+    const { error } = await supabase.from("characters").update({ template: "blocos", sheet: after, ...vitalsColumns(config, after, automation) }).eq("id", c.id);
     if (error) {
       console.error("dar valores", error);
       skipped++;

@@ -1,7 +1,7 @@
 "use client";
 
 import { detectGrid } from "@fellowship/core";
-import type { Character, CompendiumEntry, MapFloor, MapScene, MapToken, TokenPreset } from "@fellowship/db";
+import type { Character, CompendiumEntry, MapFloor, MapScene, MapToken, TokenHpVisibility, TokenPreset } from "@fellowship/db";
 import { useRouter } from "next/navigation";
 import { createNpc } from "@/lib/npc";
 import type { SheetModel } from "@/lib/sheets/template";
@@ -9,6 +9,7 @@ import { getBrowserClient } from "@/lib/supabase/client";
 import { Button, ColorPicker, Icon, IconButton, Modal, Popover, cx, toast, type IconName } from "@fellowship/ui";
 import { TOKEN_SYMBOL_GROUPS } from "@/lib/symbols";
 import { TokenFace } from "./TokenFace";
+import { HP_VISIBILITY } from "./TokenHp";
 import { useEffect, useRef, useState } from "react";
 import { prepareImage, prepareMapImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
 import type { GridSpec } from "./MapBoard";
@@ -638,12 +639,14 @@ export function TokenModal({
   const [iconFill, setIconFill] = useState(false);
   const [border, setBorder] = useState<"cor" | "fill" | "none">("cor");
   const [hpMax, setHpMax] = useState("");
+  const [hpView, setHpView] = useState<TokenHpVisibility | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [lastOpen, setLastOpen] = useState(false);
   if (open !== lastOpen) {
     setLastOpen(open);
     if (open) {
+      setHpView(token?.vida_visivel ?? null);
       setLabel(token?.label ?? "");
       setColor(token?.color ?? "#8a1a1a");
       setImage(token?.image_url ?? null);
@@ -687,6 +690,7 @@ export function TokenModal({
       if (id && Number(hpMax) > 0) await api.rpc("set_token_notes", { p_token: id, p_notes: "", p_hp: Number(hpMax), p_hp_max: Number(hpMax) });
     }
     if (id) await api.rpc("style_map_token", { p_token: id, p_fill: fillValue, p_icon_color: iconColor, p_icon_fill: iconFill, p_border: border === "cor" ? null : border });
+    if (id && k === "ficha" && hpView !== (token?.vida_visivel ?? null)) await api.rpc("set_token_vida_visivel", { p_token: id, p_mode: hpView });
     setBusy(false);
     onOpenChange(false);
   }
@@ -783,6 +787,18 @@ export function TokenModal({
             <input className={styles.input} type="number" min={0} max={99999} value={hpMax} onChange={(e) => setHpMax(e.target.value)} />
           </label>
         )}
+        {k === "ficha" && (
+          <label className={styles.field}>
+            <span>O que os jogadores veem da vida</span>
+            <select className={styles.input} value={hpView ?? ""} onChange={(e) => setHpView((e.target.value || null) as TokenHpVisibility | null)}>
+              {HP_VISIBILITY.map((o) => (
+                <option key={o.id ?? ""} value={o.id ?? ""}>
+                  {o.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={styles.check}>
           <input type="checkbox" role="switch" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Escondida dos jogadores
         </label>
@@ -850,7 +866,11 @@ export function NotesModal({ api, token, open, onOpenChange }: { api: MapApi; to
             </div>
           </>
         )}
-        {token?.character_id && <p className={styles.help}>A vida deste personagem fica na ficha dele.</p>}
+        {token?.character_id && (
+          <p className={styles.help}>
+            {note?.hp_max ? `Vida ${note.hp ?? note.hp_max} de ${note.hp_max}. ` : ""}A vida deste personagem fica na ficha dele (muda lá).
+          </p>
+        )}
         <textarea
           className={cx(styles.input, styles.textarea)}
           value={notes}

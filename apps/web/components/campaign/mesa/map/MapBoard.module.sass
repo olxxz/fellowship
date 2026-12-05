@@ -246,7 +246,7 @@
   color: var(--text)
   pointer-events: none
 
-// Vida (só o mestre vê): barrinha embaixo da ficha.
+// Vida: barrinha embaixo da ficha (o mestre vê a real; os jogadores, o que ele escolheu mostrar).
 .hp
   position: absolute
   left: 10%
@@ -259,8 +259,15 @@
     display: block
     height: 100%
     background: #3fb950
-    &[data-low]
+    &[data-tone="mid"]
+      background: #d29922
+    &[data-tone="low"]
       background: #f85149
+    &[data-tone="down"]
+      background: #6e7681
+  // Estado (inimigos): faixa inteira na cor do estado, sem dizer quanto falta.
+  &[data-state] span
+    opacity: 0.9
 
 // Chamar atenção: anel que some (só opacidade, sem crescer).
 .ping
@@ -423,3 +430,185 @@
   padding: 0 var(--space-2)
   @include text-caption
   color: var(--text-muted)
+
+// Camada PixiJS: acima das fichas, abaixo da moldura e das barrinhas. Não pega o toque (o mapa embaixo recebe).
+.layer
+  position: absolute
+  inset: 0
+  z-index: 3
+  pointer-events: none
+  overflow: hidden
+  canvas
+    position: absolute
+    top: 0
+    left: 0
+    display: block
+
+// Sem WebGL, o jogador não vê o mapa de uma cena com névoa (melhor que ver o que estava escondido).
+.fogFallback
+  position: absolute
+  inset: 0
+  z-index: 3
+  display: grid
+  place-items: center
+  padding: var(--space-4)
+  background: #0b0b0f
+  color: var(--text-muted)
+  text-align: center
+  @include text-body-sm
+
+// Ferramentas: a mira em vez da seta; com espaço apertado, a mão (arrastar move a vista).
+.viewport[data-tool]
+  cursor: crosshair
+  .token, .object, .movable
+    cursor: inherit
+.viewport[data-tool="borracha"]
+  cursor: cell
+.viewport[data-tool][data-space]
+  cursor: grab
+.viewport[data-tool].panning
+  cursor: grabbing
+
+// Botões das ferramentas, na coluna da esquerda (acima do zoom).
+.toolButtons
+  display: flex
+  flex-direction: column
+  gap: 2px
+
+.toolSep
+  display: block
+  height: 1px
+  margin: 2px 4px
+  background: var(--border)
+
+// Opções da ferramenta: barrinha acima das ações do jogo, no centro.
+.toolOptions
+  position: absolute
+  left: 50%
+  bottom: calc(var(--space-3) + 72px)
+  transform: translateX(-50%)
+  z-index: 6
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  justify-content: center
+  gap: var(--space-2)
+  width: max-content
+  max-width: calc(100% - 2 * var(--space-3) - 120px)
+  padding: 4px var(--space-2)
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent)
+  border-radius: var(--radius-lg)
+  background: color-mix(in srgb, var(--bg-content) 95%, transparent)
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.3)
+  @include text-body-sm
+  @include mobile
+    left: var(--space-2)
+    right: var(--space-2)
+    transform: none
+    width: auto
+    max-width: none
+    bottom: calc(var(--space-2) + 64px + env(safe-area-inset-bottom))
+    flex-wrap: nowrap
+    justify-content: flex-start
+    overflow-x: auto
+    scrollbar-width: none
+
+.optSep
+  align-self: stretch
+  width: 1px
+  margin: 4px 0
+  background: var(--border)
+  flex: none
+
+.optText
+  color: var(--text-muted)
+  @include text-caption
+  max-width: 42ch
+
+.optCheck
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  min-height: 36px
+  white-space: nowrap
+  cursor: pointer
+  input
+    accent-color: var(--accent)
+    width: 16px
+    height: 16px
+
+.swatches
+  display: flex
+  gap: 4px
+  flex: none
+
+.swatch
+  @include reset-interactive
+  width: 24px
+  height: 24px
+  border-radius: 50%
+  border: 2px solid color-mix(in srgb, var(--text) 25%, transparent)
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25)
+  cursor: pointer
+  &[aria-pressed="true"]
+    border-color: var(--text)
+    box-shadow: 0 0 0 2px var(--accent)
+  &:focus-visible
+    @include focus-ring
+
+// Grupo de opções em que só uma vale (espessura, forma, revelar/esconder).
+.segment
+  display: flex
+  flex: none
+  padding: 2px
+  border-radius: var(--radius-md)
+  background: color-mix(in srgb, var(--text) 8%, transparent)
+  button
+    @include reset-interactive
+    display: inline-grid
+    place-items: center
+    min-width: 36px
+    min-height: 32px
+    padding: 0 var(--space-2)
+    border-radius: calc(var(--radius-md) - 2px)
+    color: var(--text-muted)
+    white-space: nowrap
+    cursor: pointer
+    &:hover
+      color: var(--text)
+    &[aria-pressed="true"]
+      background: var(--bg-content)
+      color: var(--text)
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.3)
+    &:focus-visible
+      @include focus-ring
+
+.widthDot
+  display: block
+  border-radius: 50%
+  background: currentColor
+
+.measureForm
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+  width: min(300px, 80vw)
+  label
+    display: flex
+    flex-direction: column
+    gap: 4px
+    @include text-caption
+    color: var(--text-muted)
+  input, select
+    min-height: 36px
+    padding: 0 var(--space-2)
+    border: 1px solid var(--border)
+    border-radius: var(--radius-md)
+    background: var(--bg-input, var(--bg-content))
+    color: var(--text)
+    @include text-body-sm
+
+.measureRow
+  display: grid
+  grid-template-columns: 1fr 1fr
+  gap: var(--space-2)

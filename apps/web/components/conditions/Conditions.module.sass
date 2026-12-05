@@ -1,0 +1,115 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.picker
+  display: grid
+  grid-template-columns: repeat(2, minmax(0, 1fr))
+  gap: 4px
+  width: min(320px, 80vw)
+  max-height: min(60vh, 420px)
+  overflow-y: auto
+
+.option
+  @include reset-interactive
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  min-height: 36px
+  padding: 0 var(--space-2)
+  border-radius: var(--radius-md)
+  @include text-body-sm
+  color: var(--text)
+  text-align: left
+  cursor: pointer
+  &:hover
+    background: color-mix(in srgb, var(--text) 8%, transparent)
+  &[aria-pressed="true"]
+    background: color-mix(in srgb, var(--cond) 22%, transparent)
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cond) 60%, transparent)
+  &:disabled
+    opacity: 0.45
+    cursor: not-allowed
+  &:focus-visible
+    @include focus-ring
+
+.optionIcon
+  display: grid
+  place-items: center
+  width: 24px
+  height: 24px
+  flex: none
+  border-radius: 50%
+  background: color-mix(in srgb, var(--cond) 30%, transparent)
+  color: var(--cond)
+
+.full
+  grid-column: 1 / -1
+  margin: var(--space-1) 0 0
+  @include text-caption
+  color: var(--text-muted)
+
+.chips
+  display: flex
+  flex-wrap: wrap
+  gap: 4px
+  margin-top: 4px
+
+.chip
+  @include reset-interactive
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  min-height: 26px
+  padding: 0 8px
+  border-radius: 99px
+  background: color-mix(in srgb, var(--cond, var(--text-muted)) 20%, transparent)
+  color: var(--text)
+  @include text-caption
+  white-space: nowrap
+  svg
+    color: var(--cond, currentColor)
+  &:is(button)
+    cursor: pointer
+    &:hover .chipX
+      opacity: 1
+  &:focus-visible
+    @include focus-ring
+
+.chip .chipX
+  opacity: 0.5
+  color: var(--text-muted)
+
+.chipAdd
+  background: none
+  box-shadow: inset 0 0 0 1px var(--border)
+  color: var(--text-muted)
+  svg
+    color: currentColor
+  &:hover
+    color: var(--text)
+
+// No token: fileira no alto, à direita, por cima da borda. Tamanho em px do mapa (acompanha o zoom).
+.badges
+  position: absolute
+  top: calc(var(--badge) * -0.3)
+  right: calc(var(--badge) * -0.3)
+  display: flex
+  pointer-events: none
+
+.badge
+  display: grid
+  place-items: center
+  width: var(--badge)
+  height: var(--badge)
+  margin-left: calc(var(--badge) * -0.22)
+  border-radius: 50%
+  background: var(--cond, #3a3a42)
+  color: #fff
+  box-shadow: 0 0 0 calc(var(--badge) * 0.08) var(--bg-content), 0 1px 3px rgb(0 0 0 / 0.5)
+  &:first-child
+    margin-left: 0
+
+.badgeMore
+  font-size: calc(var(--badge) * 0.42)
+  font-weight: 700
+  line-height: 1

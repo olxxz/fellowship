@@ -168,7 +168,51 @@ export interface MapScene {
   floor: MapFloor | null;
   /** Cena antiga ainda não convertida (posições 0–1): a largura dela em quadrados. */
   legacy_cols?: number | null;
+  /** Névoa de guerra ligada (a cena começa coberta e o mestre revela). */
+  fog: boolean;
+  /** Quanto vale um quadrado na régua (1,5 m; 5 ft…). */
+  square_size: number;
+  square_unit: string;
+  /** Diagonal: cada passo vale um quadrado, alterna 1 e 2, ou distância real. */
+  diagonal: MapDiagonal;
 }
+
+export type MapDiagonal = "igual" | "alternada" | "real";
+
+/** Desenho no mapa: traço livre ou área de efeito ([origem, ponta]). Pontos em quadrados. */
+export type MapDrawingKind = "traco" | "linha" | "circulo" | "cone" | "quadrado";
+export interface MapDrawing {
+  id: string;
+  campaign_id: string;
+  scene_id: string;
+  author_id: string | null;
+  kind: MapDrawingKind;
+  points: Array<[number, number]>;
+  color: string;
+  /** Em quadrados: espessura do traço ou largura da área em linha. */
+  width: number;
+  /** Só o mestre vê. */
+  mestre: boolean;
+  created_at: string;
+}
+
+/** Pincelada da névoa, em ordem: a cena começa coberta; cada uma revela ou esconde. */
+export interface MapFogOp {
+  id: number;
+  campaign_id: string;
+  scene_id: string;
+  mode: "revelar" | "esconder";
+  shape: "pincel" | "retangulo" | "tudo";
+  points: Array<[number, number]>;
+  /** Pincel: raio em quadrados. */
+  radius: number;
+}
+
+/** Quanto da vida do token os jogadores veem (null = automático: personagem de jogador, números; o resto, só o mestre). */
+export type TokenHpVisibility = "mestre" | "estado" | "barra" | "numeros";
+
+/** A vida que chega a quem não é mestre, já filtrada pelo banco. Estado: 0 ileso, 1 ferido, 2 muito ferido, 3 caído. */
+export type TokenHpPublic = { estado: 0 | 1 | 2 | 3 } | { pct: number; atual?: number; max?: number };
 
 export type MapFloor = "grama" | "terra" | "pedra" | "madeira" | "lajota" | "areia" | "neve" | "agua" | "masmorra";
 
@@ -231,6 +275,11 @@ export interface MapToken {
   border: "none" | "fill" | null;
   x: number;
   y: number;
+  vida_visivel: TokenHpVisibility | null;
+  /** O que os jogadores veem da vida (o mestre lê as notas). */
+  vida: TokenHpPublic | null;
+  /** Condições (caído, envenenado…): do personagem, se o token for de um; senão, do token. */
+  condicoes: string[];
 }
 
 export interface CampaignSession {
@@ -276,6 +325,11 @@ export interface Character {
   sheetHidden?: boolean;
   /** Nº único no Cenário (como na Pokédex), o mesmo espaço de números do compêndio. */
   number?: number | null;
+  /** Vida lida da ficha (gravada junto com ela); vai para os tokens do personagem. */
+  vida_atual?: number | null;
+  vida_max?: number | null;
+  /** Condições do personagem (aparecem nos tokens dele e na ficha). */
+  condicoes?: string[];
 }
 
 /** Conteúdo de uma mensagem de rolagem (JSON em messages.content, gravado pelo servidor). */
