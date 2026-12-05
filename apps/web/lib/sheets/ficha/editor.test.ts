@@ -143,3 +143,29 @@ describe("arquivo de modelo", () => {
     expect(parseTemplateFile("null")).toBeNull();
   });
 });
+
+describe("compêndio → lista da ficha", () => {
+  it("cada campo pega o dado de mesmo nome, ou um parecido", async () => {
+    const { entryFromCompendium } = await import("./compendium");
+    const rep = {
+      tipo: "repetidor" as const,
+      id: "hab",
+      key: "habilidades",
+      label: "Habilidades",
+      item: "Habilidade",
+      exibir: "cartoes" as const,
+      filhos: [
+        { tipo: "texto" as const, id: "t", key: "titulo_da_hab", label: "Título" },
+        { tipo: "numero" as const, id: "c", key: "custo", label: "Custo" },
+        { tipo: "numero" as const, id: "n", key: "nivel", label: "Nível" },
+        { tipo: "rolagem" as const, id: "r", key: "formula", label: "Rolar", formula: "" },
+        { tipo: "texto" as const, id: "d", key: "descricao", label: "Descrição", varias: true },
+      ],
+    };
+    const v = entryFromCompendium(rep, { name: "Sombra", summary: "Some nas sombras.", data: { custo: "2 SP", nivel: 1, rolagem: "1d20 + {destreza}" } });
+    expect(v).toEqual({ t: "Sombra", c: 2, n: 1, r: "1d20 + {destreza}", d: "Some nas sombras." });
+    // Rolagem com fórmula no modelo não guarda a do compêndio.
+    const fixed = { ...rep, filhos: [{ tipo: "rolagem" as const, id: "r", key: "formula", label: "Rolar", formula: "1d20" }] };
+    expect(entryFromCompendium(fixed, { name: "X", data: { rolagem: "1d6" } })).toEqual({});
+  });
+});

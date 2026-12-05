@@ -7,7 +7,7 @@ import { DEFAULT_SLOTS } from "../equipment";
 import { normKey } from "../expr";
 import { notesOf } from "../notes";
 import type { DndConfig, HbConfig } from "../template";
-import type { Currency, ElementNode, Entry, SheetNode, SheetTemplate, SheetValues, TabNode, Value } from "./model";
+import type { CompendiumSource, Currency, ElementNode, Entry, SheetNode, SheetTemplate, SheetValues, TabNode, Value } from "./model";
 import { normalizeTemplate } from "./normalize";
 import { scopeNodes } from "./tree";
 
@@ -100,6 +100,7 @@ function blockNode(b: SheetBlock, moedas: Currency[]): SheetNode | null {
         label: b.titulo,
         item: b.item,
         exibir: b.campos.length <= 1 ? "linhas" : "cartoes",
+        ...sourceOf(b.titulo),
         ...soMestre,
         filhos: b.campos.map((f) => fieldNode(f, `${b.id}-${f.key || keyOf(f.label)}`)),
       };
@@ -121,6 +122,16 @@ function siglaOf(nome: string) {
   const words = nome.split(/\s+/).filter(Boolean);
   if (/pe[cç]as? de ouro/i.test(nome)) return "PO";
   return (words.length > 1 ? words.map((w) => w[0]).join("") : nome.slice(0, 3)).toUpperCase().slice(0, 4);
+}
+
+/** Listas com nome conhecido já puxam do compêndio ("Habilidades" puxa habilidades; "Magias", magias). */
+function sourceOf(title: string): { fonte?: CompendiumSource[] } {
+  const k = normKey(title);
+  if (/magia|feitic|truque/.test(k)) return { fonte: ["magia"] };
+  if (/habilidade|talento|poder|tecnica/.test(k)) return { fonte: ["habilidade"] };
+  if (/vantage|desvantage/.test(k)) return { fonte: ["vantagem"] };
+  if (/pericia/.test(k)) return { fonte: ["pericia"] };
+  return {};
 }
 
 export function templateFromBlocks(c: BlockConfig): SheetTemplate {

@@ -9,6 +9,8 @@ import type { ResolvedBand } from "@fellowship/core";
 import type { ElementNode, GroupNode, RepeaterNode, SheetNode, SheetTemplate, SheetValues, Value } from "@/lib/sheets/ficha/model";
 import { findNode, hasTabs, nodeByKey, tabsOf } from "@/lib/sheets/ficha/tree";
 import { addEntry, cloneEntry, moveEntry, removeEntry, resolveBands, rollFor, setValue, updateAt, valuesAt, type EntryPath, type RollRequest } from "@/lib/sheets/ficha/values";
+import { CompendiumPicker } from "@/components/compendium/CompendiumPicker";
+import { entryFromCompendium } from "@/lib/sheets/ficha/compendium";
 import { RollButton } from "../fields";
 import { Meter } from "./Meter";
 import styles from "./SheetTree.module.sass";
@@ -35,6 +37,7 @@ interface Ctx {
   roll?: TreeRoll;
   slot: (n: SlotNode) => ReactNode;
   folder?: string;
+  spaceId?: string;
 }
 
 const TreeCtx = createContext<Ctx | null>(null);
@@ -58,6 +61,7 @@ export function SheetTree({
   roll,
   slot,
   folder,
+  spaceId,
 }: {
   template: SheetTemplate;
   sheet: SheetValues;
@@ -69,9 +73,11 @@ export function SheetTree({
   slot: (n: SlotNode) => ReactNode;
   /** Pasta dos envios (imagens que cada ficha põe). Sem ela, não dá para enviar. */
   folder?: string;
+  /** Cenário do compêndio: com ele, listas ligadas a tipos do compêndio ganham "Do compêndio". */
+  spaceId?: string;
 }) {
   const calc = useMemo(() => computeSheet(template, sheet, automation), [template, sheet, automation]);
-  const ctx: Ctx = { t: template, sheet, calc, update: (fn) => set(fn(sheet)), readOnly, isMaster, automation, roll, slot, folder };
+  const ctx: Ctx = { t: template, sheet, calc, update: (fn) => set(fn(sheet)), readOnly, isMaster, automation, roll, slot, folder, spaceId };
   const tabs = tabsOf(template).filter((tab) => evaluateCondition(tab.visivelSe, calc.root.expr()));
   const [active, setActive] = useState(tabs[0]?.id ?? "");
   const current = tabs.find((t) => t.id === active) ?? tabs[0];
@@ -184,8 +190,10 @@ function GroupView({ n, path, depth, locked }: { n: GroupNode; path: EntryPath; 
 }
 
 function RepeaterView({ n, path, depth, locked }: { n: RepeaterNode; path: EntryPath; depth: number; locked: boolean }) {
-  const { sheet, update, readOnly, isMaster } = useTree();
+  const { sheet, update, readOnly, isMaster, spaceId } = useTree();
+  const [picking, setPicking] = useState(false);
   const ro = readOnly || (locked && !isMaster);
+  const fromCompendium = !ro && !!spaceId && !!n.fonte?.length;
   const entries = asEntries(valuesAt(sheet, path)[n.id]);
   const item = n.item.toLowerCase() || "entrada";
   const [head, ...rest] = n.filhos;
@@ -196,8 +204,28 @@ function RepeaterView({ n, path, depth, locked }: { n: RepeaterNode; path: Entry
       title={n.label}
       depth={depth}
       lockedIcon={!!n.soMestre && !isMaster}
-      actions={!ro && <IconButton icon="plus" variant="ghost" label={`Acrescentar ${item}`} onClick={() => update((s) => addEntry(s, path, n.id).sheet)} />}
+      actions={
+        !ro && (
+          <>
+            {fromCompendium && <IconButton icon="book" variant="ghost" label={`${n.item || "Entrada"} do compêndio`} tooltip="Do compêndio" onClick={() => setPicking(true)} />}
+            <IconButton icon="plus" variant="ghost" label={`Acrescentar ${item}`} onClick={() => update((s) => addEntry(s, path, n.id).sheet)} />
+          </>
+        )
+      }
     >
+      {picking && spaceId && n.fonte && (
+        <CompendiumPicker
+          spaceId={spaceId}
+          kinds={n.fonte}
+          title={`${n.label}: do compêndio`}
+          description="Vira uma entrada desta lista, com o que o compêndio tem (dá para mudar depois)."
+          onClose={() => setPicking(false)}
+          onPick={(e) => {
+            update((s) => addEntry(s, path, n.id, entryFromCompendium(n, e)).sheet);
+            setPicking(false);
+          }}
+        />
+      )}
       {n.dica && <p className={styles.hint}>{n.dica}</p>}
       {entries.length === 0 && <p className={styles.empty}>Nada ainda{!ro ? ` (o + acrescenta ${item})` : ""}.</p>}
       {entries.length > 0 && (

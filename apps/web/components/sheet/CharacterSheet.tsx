@@ -290,7 +290,7 @@ export function CharacterSheet({
           </div>
         </Modal>
       )}
-      <SheetTree template={model.config} sheet={sheet} set={setSheet} readOnly={!canEdit} isMaster={isMaster} automation={automation} roll={canRoll ? roll : undefined} slot={slot} folder={canEdit ? folder : undefined} />
+      <SheetTree template={model.config} sheet={sheet} set={setSheet} readOnly={!canEdit} isMaster={isMaster} automation={automation} roll={canRoll ? roll : undefined} slot={slot} folder={canEdit ? folder : undefined} spaceId={spaceId} />
       {equip.dialog}
     </div>
   );

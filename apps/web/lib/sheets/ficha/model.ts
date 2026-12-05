@@ -126,7 +126,13 @@ export interface RepeaterNode extends NodeBase {
   filhos: SheetNode[];
   /** Cartões (um por entrada) ou linhas (compacto, como uma tabela). */
   exibir: "cartoes" | "linhas";
+  /** Tipos do compêndio que podem virar entradas desta lista (a lista "Habilidades" puxa habilidades). */
+  fonte?: CompendiumSource[];
 }
+
+/** Tipos do compêndio que uma lista da ficha pode puxar. */
+export const COMPENDIUM_SOURCES = ["habilidade", "pericia", "vantagem", "magia", "item", "arma", "armadura", "criatura", "personagem"] as const;
+export type CompendiumSource = (typeof COMPENDIUM_SOURCES)[number];
 
 export interface TabNode {
   tipo: "aba";

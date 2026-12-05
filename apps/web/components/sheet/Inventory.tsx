@@ -2,13 +2,13 @@
 
 import type { CompendiumEntry } from "@fellowship/db";
 import { Button, Icon, IconButton, Menu, Modal, cx, type IconName } from "@fellowship/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState } from "react";
+import { CompendiumPicker } from "@/components/compendium/CompendiumPicker";
 import { describeEffect, type Effect } from "@/components/compendium/effects";
 import { kindInfo } from "@/lib/compendium";
 import { applyEquip, planEquip, slotUsage, slotsOf, suggestedSlot, unequip, TWO_HANDS, type BodySlot } from "@/lib/sheets/equipment";
 import { normKey } from "@/lib/sheets/formula";
 import { rollAttack, type InventoryItem } from "@/lib/sheets/inventory";
-import { getBrowserClient } from "@/lib/supabase/client";
 import { Section } from "./fields";
 import styles from "./Inventory.module.sass";
 
@@ -363,61 +363,18 @@ export function BodySection({
 }
 
 function AddFromCompendium({ spaceId, onClose, onPick }: { spaceId: string; onClose: () => void; onPick: (it: InventoryItem) => void }) {
-  const [entries, setEntries] = useState<CompendiumEntry[] | null>(null);
-  const [q, setQ] = useState("");
-  useEffect(() => {
-    void getBrowserClient()
-      .from("compendium_entries")
-      .select("id, number, kind, name, summary, data, icon, color, image_url")
-      .eq("space_id", spaceId)
-      .in("kind", ["item", "arma", "armadura", "magia"])
-      .order("number")
-      .then(({ data }) => setEntries((data ?? []) as unknown as CompendiumEntry[]));
-  }, [spaceId]);
-  const list = (entries ?? []).filter((e) => !q || String(e.number) === q.replace("&", "") || e.name.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title="Adicionar do compêndio" description="Itens, armas, armaduras e magias do Cenário (os que você pode ver).">
-      <input className={styles.addInput} autoFocus value={q} placeholder="Nome ou nº" aria-label="Buscar" onChange={(e) => setQ(e.target.value)} />
-      {entries === null ? (
-        <p className={styles.empty}>Carregando…</p>
-      ) : list.length === 0 ? (
-        <p className={styles.empty}>Nada encontrado. Peça ao mestre para revelar no compêndio.</p>
-      ) : (
-        <ul className={styles.list}>
-          {list.map((e) => (
-            <PickRow key={e.id} entry={e}>
-              <Button
-                onClick={() => {
-                  const d = e.data as { dano?: string; tipoDano?: string; efeitos?: Effect[]; encaixe?: string; ocupa?: number | string };
-                  const ocupa = Math.max(1, Math.round(Number(d.ocupa) || 1));
-                  onPick({ id: crypto.randomUUID(), entryId: e.id, numero: e.number, nome: e.name, kind: e.kind, equipado: false, qtd: 1, dano: d.dano, tipoDano: d.tipoDano, efeitos: d.efeitos ?? [], encaixe: d.encaixe || undefined, ocupa: ocupa > 1 ? ocupa : undefined });
-                  onClose();
-                }}
-              >
-                Adicionar
-              </Button>
-            </PickRow>
-          ))}
-        </ul>
-      )}
-    </Modal>
-  );
-}
-
-function PickRow({ entry, children }: { entry: CompendiumEntry; children: ReactNode }) {
-  return (
-    <li className={styles.item}>
-      <span className={styles.icon} aria-hidden="true">
-        <Icon name={kindIcon(entry.kind)} size={16} />
-      </span>
-      <span className={styles.main}>
-        <span className={styles.name}>
-          <span className={styles.nameText}>{entry.name}</span>
-          <span className={styles.num}>nº{entry.number}</span>
-        </span>
-        {entry.summary && <span className={styles.meta}>{entry.summary}</span>}
-      </span>
-      <span className={styles.actions}>{children}</span>
-    </li>
+    <CompendiumPicker
+      spaceId={spaceId}
+      kinds={["item", "arma", "armadura", "magia"]}
+      description="Itens, armas, armaduras e magias do Cenário (os que você pode ver)."
+      onClose={onClose}
+      onPick={(e) => {
+        const d = e.data as { dano?: string; tipoDano?: string; efeitos?: Effect[]; encaixe?: string; ocupa?: number | string };
+        const ocupa = Math.max(1, Math.round(Number(d.ocupa) || 1));
+        onPick({ id: crypto.randomUUID(), entryId: e.id, numero: e.number, nome: e.name, kind: e.kind, equipado: false, qtd: 1, dano: d.dano, tipoDano: d.tipoDano, efeitos: d.efeitos ?? [], encaixe: d.encaixe || undefined, ocupa: ocupa > 1 ? ocupa : undefined });
+        onClose();
+      }}
+    />
   );
 }

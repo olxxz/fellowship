@@ -2,8 +2,9 @@
 
 import { IconButton, cx, toast } from "@fellowship/ui";
 import { useRef, useState, type ReactNode } from "react";
+import { kindInfo } from "@/lib/compendium";
 import { normKey } from "@/lib/sheets/expr";
-import { NODE_TYPES, hasKey, type AnyNode, type Appearance, type ElementNode, type IconRef, type Overflow, type RollBand, type SheetNode, type SheetTemplate } from "@/lib/sheets/ficha/model";
+import { COMPENDIUM_SOURCES, NODE_TYPES, hasKey, type AnyNode, type Appearance, type ElementNode, type IconRef, type Overflow, type RollBand, type SheetNode, type SheetTemplate } from "@/lib/sheets/ficha/model";
 import { findNode, keysInScope, scopeNodes } from "@/lib/sheets/ficha/tree";
 import { LOCALS, numericRootKeys, variablesAt } from "@/lib/sheets/ficha/variables";
 import { prepareObjectImage, uploadPublic } from "@/lib/upload";
@@ -367,6 +368,22 @@ function TypeFields({
           <span className={styles.fieldHelp}>
             Dentro da lista, as variáveis valem só na entrada. Fora, use <code>{`soma(${n.key}.campo)`}</code> ou <code>{`contar(${n.key})`}</code>.
           </span>
+          <Field label="Puxa do compêndio" help="Quem joga acrescenta uma entrada a partir do compêndio do Cenário. Cada campo pega o dado de mesmo nome (nome, custo, nível, rolagem, descrição…).">
+            <div className={styles.checkGrid}>
+              {COMPENDIUM_SOURCES.map((k) => (
+                <Check
+                  key={k}
+                  checked={!!n.fonte?.includes(k)}
+                  onChange={(on) => {
+                    const next = on ? [...(n.fonte ?? []), k] : (n.fonte ?? []).filter((x) => x !== k);
+                    p({ fonte: next.length ? next : undefined });
+                  }}
+                >
+                  {kindInfo(k).plural}
+                </Check>
+              ))}
+            </div>
+          </Field>
         </>
       );
     case "texto":

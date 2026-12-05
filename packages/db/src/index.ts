@@ -352,7 +352,7 @@ export interface InvitePreview {
 }
 
 /** Tipos de entrada do compêndio. */
-export type CompendiumKind = "personagem" | "criatura" | "item" | "arma" | "armadura" | "magia" | "local" | "faccao" | "nota" | "documento";
+export type CompendiumKind = "personagem" | "criatura" | "item" | "arma" | "armadura" | "magia" | "habilidade" | "pericia" | "vantagem" | "local" | "faccao" | "nota" | "documento";
 
 /** Entrada do compêndio (num Cenário ou num pacote). `number` é o nº único no Cenário (ou no pacote). */
 export interface CompendiumEntry {

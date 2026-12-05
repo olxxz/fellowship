@@ -3,7 +3,7 @@
 import { normalizeSlots } from "../equipment";
 import { normKey } from "../expr";
 import { newId } from "./tree";
-import { NODE_TYPES, SINGLETONS, type Appearance, type Currency, type IconRef, type Overflow, type RollBand, type SheetNode, type SheetTemplate, type SheetValues, type TabNode } from "./model";
+import { COMPENDIUM_SOURCES, NODE_TYPES, SINGLETONS, type Appearance, type CompendiumSource, type Currency, type IconRef, type Overflow, type RollBand, type SheetNode, type SheetTemplate, type SheetValues, type TabNode } from "./model";
 
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : undefined);
 const nb = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -97,7 +97,8 @@ export function normalizeTemplate(raw: unknown): SheetTemplate {
         return { ...base, tipo, colunas: clampInt(o.colunas, 1, 4, 1), filhos: children(o.filhos, keys), ...(o.recolhivel === true ? { recolhivel: true } : {}), ...(o.semMoldura === true ? { semMoldura: true } : {}) };
       case "repetidor": {
         const k = keyed();
-        return { ...k, tipo, item: str(o.item, 40) || "Entrada", exibir: o.exibir === "linhas" ? "linhas" : "cartoes", filhos: children(o.filhos, new Set()) };
+        const fonte = Array.isArray(o.fonte) ? [...new Set(o.fonte.filter((x): x is CompendiumSource => (COMPENDIUM_SOURCES as readonly unknown[]).includes(x)))] : [];
+        return { ...k, tipo, item: str(o.item, 40) || "Entrada", exibir: o.exibir === "linhas" ? "linhas" : "cartoes", filhos: children(o.filhos, new Set()), ...(fonte.length ? { fonte } : {}) };
       }
       case "texto":
         return { ...keyed(), tipo, ...(o.varias === true ? { varias: true } : {}), ...(str(o.placeholder, 120) ? { placeholder: str(o.placeholder, 120) } : {}) };

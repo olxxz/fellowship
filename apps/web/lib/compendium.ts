@@ -11,6 +11,9 @@ export const KINDS: Array<{ id: CompendiumKind; label: string; plural: string; i
   { id: "arma", label: "Arma", plural: "Armas", icon: "sword" },
   { id: "armadura", label: "Armadura", plural: "Armaduras", icon: "shield" },
   { id: "magia", label: "Magia", plural: "Magias", icon: "sparkle" },
+  { id: "habilidade", label: "Habilidade", plural: "Habilidades", icon: "star" },
+  { id: "pericia", label: "Perícia", plural: "Perícias", icon: "target" },
+  { id: "vantagem", label: "Vantagem", plural: "Vantagens", icon: "plusMinus" },
   { id: "local", label: "Local", plural: "Locais", icon: "map" },
   { id: "faccao", label: "Facção", plural: "Facções", icon: "flag" },
   { id: "nota", label: "Nota", plural: "Notas", icon: "book" },
@@ -50,6 +53,20 @@ export const KIND_FIELDS: Partial<Record<CompendiumKind, Array<{ key: string; la
   personagem: [
     { key: "papel", label: "Papel", placeholder: "taberneiro, rival…" },
     { key: "vida", label: "Vida", type: "number" },
+  ],
+  habilidade: [
+    { key: "nivel", label: "Nível", placeholder: "1", type: "number" },
+    { key: "custo", label: "Custo", placeholder: "2 SP" },
+    { key: "rolagem", label: "Rolagem", placeholder: "1d20 + {destreza}", type: "formula" },
+    { key: "requisito", label: "Requisito", placeholder: "Nível 3, Destreza 4" },
+  ],
+  pericia: [
+    { key: "atributo", label: "Atributo", placeholder: "Destreza" },
+    { key: "rolagem", label: "Rolagem", placeholder: "1d20 + {destreza}", type: "formula" },
+  ],
+  vantagem: [
+    { key: "tipo", label: "Tipo", placeholder: "Vantagem ou desvantagem" },
+    { key: "custo", label: "Custo em pontos", placeholder: "2", type: "number" },
   ],
   magia: [
     { key: "nivel", label: "Nível / círculo", placeholder: "2" },
