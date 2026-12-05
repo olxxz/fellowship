@@ -121,6 +121,7 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
 - ✅ Dicas ao passar o mouse em todos os botões de ícone.
 - ✅ Encerrar sessão em vermelho, com confirmação; reabrir a última sessão.
 - ✅ Pausa com cronômetro: o mestre escolhe 5, 10, 15 minutos (ou outro tempo, até 120) e um motivo; todos veem o tempo correr no alto do palco. O mestre dá mais 5 minutos ou volta antes; encerrar a sessão encerra a pausa.
+- ✅ "Anteriormente em…": o mestre escreve o resumo ao abrir a sessão (ou reescreve depois); todos veem um card no palco ao entrar, que cada um fecha ("Vamos jogar") e volta se o texto mudar. Fica na lista de Sessões.
 - ✅ Segurança da mesa (escudo na barra de baixo, para todos):
   - cartão X: um toque e todos veem um aviso para pular ou mudar a cena, sem saber quem tocou (nem o mestre);
   - linhas (não aparece no jogo) e véus (acontece fora da cena): qualquer um da campanha põe, anônimo por padrão; quem escreveu tira o seu, o mestre tira qualquer um.

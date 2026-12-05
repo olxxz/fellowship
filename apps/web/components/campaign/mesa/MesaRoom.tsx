@@ -42,6 +42,7 @@ import { useTranscriber } from "@/lib/useTranscriber";
 import { useHotkey } from "@/lib/hotkeys";
 import { PauseBanner, PauseButton } from "./Pause";
 import { SafetyButton, useXCard, XCardNotice } from "./Safety";
+import { RecapCard, RecapField, useSessionRecap } from "./Recap";
 import { useCampaignLive, type MesaPause } from "./useCampaignLive";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
@@ -127,7 +128,8 @@ export function MesaRoom(props: {
   const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
   // Combate: o da cena aberta (ou o conjunto, de várias cenas).
   const combat = useCombats(campaign.id);
-  const { pause, setPause } = useCampaignLive(campaign);
+  const { pause, setPause, sessionsVersion } = useCampaignLive(campaign);
+  const recap = useSessionRecap(session?.id ?? null, sessionsVersion);
   const xCard = useXCard(campaign.id);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
   const currentCombatant = activeCombat ? (ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null) : null;
@@ -915,6 +917,7 @@ export function MesaRoom(props: {
           <DiceStage ref={dice} campaignId={campaign.id} meId={me.id} />
           <PauseBanner campaignId={campaign.id} pause={pause} isMaster={isMaster} onChange={setPause} />
           {xCard.shown && <XCardNotice onClose={xCard.dismiss} />}
+          {session && recap.text && <RecapCard campaignId={campaign.id} campaignName={campaign.name} sessionId={session.id} text={recap.text} isMaster={isMaster} onSaved={recap.set} />}
           {activeCombat && (
             <InitiativeBar
               combat={activeCombat}
@@ -1290,6 +1293,7 @@ function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { 
   const router = useRouter();
   const [pending, start] = useTransition();
   const [title, setTitle] = useState("");
+  const [recapDraft, setRecapDraft] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [now] = useState(() => Date.now());
   const calling = !!campaign.calling_at && now - new Date(campaign.calling_at).getTime() < 3 * 3600_000;
@@ -1349,15 +1353,18 @@ function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { 
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await startSessionAction(spaceId, campaign.id, title);
+              const r = await startSessionAction(spaceId, campaign.id, title, recapDraft);
               if (r.error) return void toast.error(r.error);
-              toast.success(`Sessão ${r.number} aberta`, "Tudo o que acontecer fica guardado nela.");
+              if (r.warning) toast.error(r.warning);
+              else toast.success(`Sessão ${r.number} aberta`, "Tudo o que acontecer fica guardado nela.");
               setTitle("");
+              setRecapDraft("");
               router.refresh();
             });
           }}
         >
           <input className={styles.sceneInput} value={title} maxLength={80} placeholder="Título (opcional)" aria-label="Título da sessão" onChange={(e) => setTitle(e.target.value)} />
+          <RecapField value={recapDraft} onChange={setRecapDraft} />
           <Button type="submit" variant="primary" loading={pending} loadingLabel="Abrindo…">
             Abrir nova sessão
           </Button>

@@ -13,10 +13,13 @@ export default async function SessionsPage({ params, searchParams }: { params: P
   const c = await loadCampaign(space, campaign, `/c/${space}/k/${campaign}/sessoes`);
   const texts = c.channels.filter((ch) => ch.kind === "texto");
   const { data: sessions } = await c.supabase.from("campaign_sessions").select("id, campaign_id, number, title, started_at, ended_at").eq("campaign_id", campaign).order("number", { ascending: false });
-  const [{ data: markers }, { data: lines }] = await Promise.all([
+  const [{ data: markers }, { data: lines }, { data: recapRows }] = await Promise.all([
     c.supabase.from("session_markers").select("id, session_id, kind, note, at, created_by").eq("campaign_id", campaign).order("at"),
     c.supabase.from("session_transcripts").select("id, session_id, user_id, text, at").eq("campaign_id", campaign).order("at").limit(3000),
+    // À parte: sem a coluna (migração ainda chegando), a página segue sem os resumos.
+    c.supabase.from("campaign_sessions").select("id, recap").eq("campaign_id", campaign).not("recap", "is", null),
   ]);
+  const recaps = Object.fromEntries(((recapRows ?? []) as Array<{ id: string; recap: string }>).map((r) => [r.id, r.recap]));
   const term = q.trim().slice(0, 80);
   let results: Array<{ id: string; content: string; created_at: string; author_id: string; channel_id: string; session_id: string | null }> = [];
   if (term && texts.length) {
@@ -44,6 +47,7 @@ export default async function SessionsPage({ params, searchParams }: { params: P
         spaceId={space}
         campaignId={campaign}
         sessions={(sessions ?? []) as CampaignSession[]}
+        recaps={recaps}
         query={term}
         results={results.map((r) => ({
           ...r,

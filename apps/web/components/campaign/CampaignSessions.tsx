@@ -20,7 +20,20 @@ interface Result {
 }
 
 /** Lista das sessões (aberta e encerradas) e busca no chat da campanha, mostrando em que sessão foi dito. */
-export function CampaignSessions({ sessions, query, results }: { spaceId: string; campaignId: string; sessions: CampaignSession[]; query: string; results: Result[] }) {
+export function CampaignSessions({
+  sessions,
+  recaps,
+  query,
+  results,
+}: {
+  spaceId: string;
+  campaignId: string;
+  sessions: CampaignSession[];
+  /** "Anteriormente em…" de cada sessão (id → texto). */
+  recaps: Record<string, string>;
+  query: string;
+  results: Result[];
+}) {
   const router = useRouter();
   const path = usePathname();
   const [q, setQ] = useState(query);
@@ -83,6 +96,11 @@ export function CampaignSessions({ sessions, query, results }: { spaceId: string
                       {date(s.started_at)}, {time(s.started_at)}
                       {s.ended_at ? ` – ${time(s.ended_at)}` : " · ao vivo"}
                     </span>
+                    {recaps[s.id] && (
+                      <span className={styles.sessionRecap}>
+                        <em>Anteriormente…</em> {recaps[s.id]}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}

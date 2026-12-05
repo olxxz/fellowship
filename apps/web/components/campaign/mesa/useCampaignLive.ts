@@ -23,6 +23,8 @@ const WATCHED: Array<keyof Campaign> = ["name", "color", "banner_url", "system",
 export function useCampaignLive(campaign: Campaign) {
   const router = useRouter();
   const [pause, setPause] = useState<MesaPause | null>(null);
+  // Sobe a cada mudança nas sessões (quem lê algo da sessão à parte, como o "Anteriormente em…", lê de novo).
+  const [sessionsVersion, setSessionsVersion] = useState(0);
   const current = useRef(campaign);
   useEffect(() => {
     current.current = campaign;
@@ -60,7 +62,10 @@ export function useCampaignLive(campaign: Campaign) {
           readPause(row);
           if (WATCHED.some((k) => k in row && row[k] !== current.current[k])) refresh();
         })
-        .on("postgres_changes", { event: "*", schema: "public", table: "campaign_sessions", filter: `campaign_id=eq.${campaign.id}` }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "campaign_sessions", filter: `campaign_id=eq.${campaign.id}` }, () => {
+          setSessionsVersion((v) => v + 1);
+          refresh();
+        })
         .subscribe((status) => {
           const was = live;
           live = status === "SUBSCRIBED";
@@ -81,5 +86,5 @@ export function useCampaignLive(campaign: Campaign) {
     };
   }, [campaign.id, router]);
 
-  return { pause, setPause };
+  return { pause, setPause, sessionsVersion };
 }

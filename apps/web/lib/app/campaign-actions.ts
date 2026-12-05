@@ -152,11 +152,18 @@ export async function setSceneAction(spaceId: string, campaignId: string, name: 
   return error ? { error: message(error, "Não foi possível mudar a cena.") } : {};
 }
 
-export async function startSessionAction(spaceId: string, campaignId: string, title: string): Promise<Result & { number?: number }> {
+export async function startSessionAction(spaceId: string, campaignId: string, title: string, recap = ""): Promise<Result & { number?: number; warning?: string }> {
   const { supabase } = await requireAccount();
   const { data, error } = await supabase.rpc("start_session", { p_campaign: campaignId, p_title: title });
+  if (error) return { error: message(error, "Não foi possível abrir a sessão.") };
+  // O "Anteriormente em…" vai na sessão que acabou de abrir. Se falhar, a sessão segue aberta (avisa).
+  let warning: string | undefined;
+  if (recap.trim()) {
+    const r = await supabase.rpc("set_session_recap", { p_campaign: campaignId, p_recap: recap });
+    if (r.error) warning = `Sessão ${data as number} aberta, mas o "Anteriormente em…" não foi salvo: ${message(r.error, "tente de novo.")}`;
+  }
   revalidatePath(`/c/${spaceId}`, "layout");
-  return error ? { error: message(error, "Não foi possível abrir a sessão.") } : { number: data as number };
+  return { number: data as number, warning };
 }
 
 export async function endSessionAction(spaceId: string, campaignId: string): Promise<Result> {

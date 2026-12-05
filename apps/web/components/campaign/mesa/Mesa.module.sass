@@ -1378,3 +1378,57 @@
     width: 16px
     height: 16px
     accent-color: var(--accent)
+
+// "Anteriormente em…": card no palco ao entrar na sessão. Só aparece (opacidade).
+.recap
+  position: absolute
+  top: calc(var(--space-4) + 72px)
+  left: 50%
+  z-index: 7
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+  width: min(560px, calc(100% - 2 * var(--space-4)))
+  max-height: calc(100% - 2 * var(--space-4) - 144px)
+  padding: var(--space-4) var(--space-5)
+  border: 1px solid color-mix(in srgb, var(--mesa-gold) 45%, var(--border))
+  border-radius: var(--radius-xl)
+  background: var(--bg-content)
+  box-shadow: var(--shadow-popover)
+  translate: -50% 0
+  animation: bubble-in 200ms ease-out both
+  @include reduced-motion
+    animation: none
+
+.recapTitle
+  margin: 0
+  @include text-title
+  color: var(--mesa-gold)
+  font-style: italic
+
+.recapText
+  margin: 0
+  overflow-y: auto
+  @include text-body
+  color: var(--text)
+  white-space: pre-line
+  overflow-wrap: anywhere
+
+.recapInput
+  width: 100%
+  min-height: 96px
+  padding: var(--space-2) var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  background: var(--bg-input, var(--bg-raised))
+  color: var(--text)
+  font: inherit
+  resize: vertical
+  &:focus-visible
+    outline: 2px solid var(--accent)
+    outline-offset: 1px
+
+.recapActions
+  display: flex
+  justify-content: flex-end
+  gap: var(--space-2)

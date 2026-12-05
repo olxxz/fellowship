@@ -75,6 +75,19 @@ describe("mesa: cena, sessões e modelos de ficha", () => {
     expect((await one<{ pausa_ate: string | null }>(db, "select pausa_ate from public.campaigns where id = $1", [campaign])).pausa_ate).toBeNull();
   });
 
+  it("anteriormente em: o mestre escreve na sessão aberta; quem joga lê; quem está fora, não", async () => {
+    await expect(as(db, ana, () => db.query("select public.set_session_recap($1, 'x')", [campaign]))).rejects.toThrow(/Abra a sessão/);
+    await as(db, ana, () => db.query("select public.start_session($1)", [campaign]));
+    await as(db, ana, () => db.query("select public.set_session_recap($1, '  O grupo chegou a Vel.  ')", [campaign]));
+    expect(await as(db, bruno, () => one(db, "select recap from public.campaign_sessions where campaign_id = $1 and ended_at is null", [campaign]))).toEqual({ recap: "O grupo chegou a Vel." });
+    expect(await as(db, carla, () => all(db, "select recap from public.campaign_sessions where campaign_id = $1", [campaign]))).toHaveLength(0);
+    await expect(as(db, bruno, () => db.query("select public.set_session_recap($1, 'y')", [campaign]))).rejects.toThrow(/Só o mestre/);
+    await expect(as(db, ana, () => db.query("select public.set_session_recap($1, $2)", [campaign, "x".repeat(2001)]))).rejects.toThrow(/2000/);
+    await as(db, ana, () => db.query("select public.set_session_recap($1, '   ')", [campaign]));
+    expect(await one(db, "select recap from public.campaign_sessions where campaign_id = $1 and ended_at is null", [campaign])).toEqual({ recap: null });
+    await as(db, ana, () => db.query("select public.end_session($1)", [campaign]));
+  });
+
   it("modelos de ficha: do dono; o mestre usa o dele na campanha e quem joga passa a ler", async () => {
     const tpl = await as(db, ana, async () => (await one<{ id: string }>(db, "insert into public.sheet_templates (name, base, config) values ('Minha ficha', 'dnd2024', '{}') returning id")).id);
     expect(await as(db, bruno, () => all(db, "select 1 from public.sheet_templates"))).toHaveLength(0);
