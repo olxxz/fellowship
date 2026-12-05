@@ -1,5 +1,6 @@
 "use client";
 
+import { hideSpoilers } from "@fellowship/core";
 import { ChatMessage, Icon, toast } from "@fellowship/ui";
 import type { Reaction, Sticker } from "@fellowship/db";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -459,7 +460,7 @@ export function ChatRoom({ source, me, authors, initialMessages, initialReaction
             reply
               ? {
                   name: allAuthors[reply.author_id]?.display_name ?? "Alguém",
-                  text: reply.kind === "figurinha" ? "figurinha" : reply.content.slice(0, 80) || "anexo",
+                  text: reply.kind === "figurinha" ? "figurinha" : hideSpoilers(reply.content).slice(0, 80) || "anexo",
                 }
               : null
           }

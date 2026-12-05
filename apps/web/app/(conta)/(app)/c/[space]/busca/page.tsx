@@ -1,3 +1,4 @@
+import { hideSpoilers } from "@fellowship/core";
 import type { Channel, CompendiumEntry } from "@fellowship/db";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -77,7 +78,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
                               #{ch?.name ?? "canal"} · <LocalTime iso={m.created_at} />
                             </span>
                           </span>
-                          <span className={page.cardSummary}>{m.content}</span>
+                          <span className={page.cardSummary}>{hideSpoilers(m.content)}</span>
                         </span>
                       </Link>
                     </li>

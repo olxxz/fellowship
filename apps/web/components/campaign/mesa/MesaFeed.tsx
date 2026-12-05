@@ -1,5 +1,6 @@
 "use client";
 
+import { hideSpoilers } from "@fellowship/core";
 import type { Character, RollPayload } from "@fellowship/db";
 import { rollResultText } from "@/lib/chat/roll";
 import { Avatar, cx, playerColorStyle } from "@fellowship/ui";
@@ -82,7 +83,7 @@ export function MesaFeed({
       }
     }
     if (m.kind === "figurinha") return "mandou uma figurinha";
-    return m.content || (m.attachments.length ? "mandou um anexo" : null);
+    return hideSpoilers(m.content) || (m.attachments.length ? "mandou um anexo" : null);
   }
 
   if (!visible.length) return null;

@@ -87,6 +87,9 @@ describe("notificações", () => {
     await as(db, bruno, () => db.query("update public.space_notifications set level = 'todas' where user_id = $1", [bruno]));
     const plain = await as(db, ana, async () => (await one<{ id: string }>(db, "insert into public.messages (space_id, channel_id, author_id, content) values ($1, $2, $3, 'sem menção') returning id", [space, channel, ana])).id);
     expect((await db.query<{ endpoint: string }>("select endpoint from public.push_targets('canal', $1)", [plain])).rows.map((r) => r.endpoint)).toEqual(["https://push/bruno"]);
+    // ||Spoiler|| não aparece no aviso.
+    const secret = await as(db, ana, async () => (await one<{ id: string }>(db, "insert into public.messages (space_id, channel_id, author_id, content) values ($1, $2, $3, 'o vilão é ||o padre||!') returning id", [space, channel, ana])).id);
+    expect((await one<{ body: string }>(db, "select body from public.push_targets('canal', $1)", [secret])).body).toBe("o vilão é [spoiler]!");
     // Ninguém mexe no aviso dos outros.
     await as(db, ana, () => db.query("update public.space_notifications set level = 'nada' where user_id = $1", [bruno]));
     expect((await one<{ level: string }>(db, "select level from public.space_notifications where user_id = $1", [bruno])).level).toBe("todas");
@@ -104,5 +107,23 @@ describe("galeria", () => {
     );
     await as(db, ana, () => db.query("insert into public.messages (space_id, channel_id, author_id, content, reply_to) values ($1, $2, $3, 'Lindo', $4)", [space, gal, ana, post]));
     expect((await one<{ n: number }>(db, "select count(*)::int as n from public.messages where channel_id = $1", [gal])).n).toBe(2);
+  });
+});
+
+describe("spoiler nos avisos", () => {
+  it("segue a mesma regra do app (packages/core/src/spoiler.ts)", async () => {
+    const db = await createTestDb();
+    const cases: Array<[string, string]> = [
+      ["o vilão é ||o padre|| e ||a irmã||!", "o vilão é [spoiler] e [spoiler]!"],
+      ["nada aqui", "nada aqui"],
+      ["", ""],
+      ["a || b", "a || b"],
+      ["|| || x", "|| || x"],
+      ["||a|| b || c", "[spoiler] b || c"],
+      ["||||x||", "[spoiler]"],
+      ["||||", "||||"],
+      ["||linha 1\nlinha 2||", "[spoiler]"],
+    ];
+    for (const [input, out] of cases) expect((await one<{ t: string }>(db, "select private.hide_spoilers($1) as t", [input])).t).toBe(out);
   });
 });

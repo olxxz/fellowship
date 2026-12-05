@@ -19,3 +19,4 @@ export * from "./permissions";
 export * from "./dice";
 export * from "./adventure";
 export * from "./grid";
+export * from "./spoiler";

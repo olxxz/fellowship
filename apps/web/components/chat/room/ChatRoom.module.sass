@@ -114,6 +114,36 @@
   color: var(--accent-text)
   font-weight: 600
 
+// ||spoiler||: tampado na cor do texto até tocar. Só muda a cor (sem movimento).
+.spoiler,
+.spoilerShown
+  border-radius: var(--radius-sm)
+  padding: 0 2px
+  box-decoration-break: clone
+  -webkit-box-decoration-break: clone
+
+.spoiler
+  background: var(--text)
+  color: transparent
+  cursor: pointer
+  transition: background-color 0.15s ease
+  // Links e menções lá dentro também somem (e não pegam o clique).
+  > span
+    pointer-events: none
+  *
+    color: transparent !important
+    background: none !important
+  &:hover
+    background: color-mix(in srgb, var(--text) 85%, transparent)
+  &:focus-visible
+    outline: 2px solid var(--accent)
+    outline-offset: 1px
+  @include reduced-motion
+    transition: none
+
+.spoilerShown
+  background: color-mix(in srgb, var(--text) 10%, transparent)
+
 .mentionMe
   background: color-mix(in srgb, var(--mesa-gold) 28%, transparent)
   color: var(--text)

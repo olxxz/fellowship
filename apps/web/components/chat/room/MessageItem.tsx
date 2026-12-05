@@ -3,8 +3,9 @@
 import { ChatMessage, cx, Icon, Popover, RollCard, ContextMenu, Menu, Modal, Button, toast, HoverCard, type IconName } from "@fellowship/ui";
 import { useParams } from "next/navigation";
 import { useAssetIndex, type AssetRef } from "@/lib/useAssetIndex";
+import { hideSpoilers, splitSpoilers } from "@fellowship/core";
 import type { RollPayload } from "@fellowship/db";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { QUICK_REACTIONS } from "@/lib/chat/emoji";
 import { getLinkPreview, type LinkPreview } from "@/lib/chat/link-preview";
 import { URL_RE, type ChatAuthor, type ChatMsg } from "@/lib/chat/source";
@@ -27,43 +28,85 @@ function formatTime(iso: string) {
 
 const TOKEN = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|((?:^|(?<=\s))@[a-z0-9_.]{3,20}\b)|((?:^|(?<=[\s(]))&\d{1,5}\b)/g;
 
-/** Texto com links clicáveis e @menções destacadas (a sua, mais forte). */
+/** Texto com links clicáveis, @menções destacadas (a sua, mais forte) e ||spoilers|| tampados. */
 export function RichText({ text, authors, meId }: { text: string; authors: Record<string, ChatAuthor>; meId: string }) {
   const byNick = new Map(Object.values(authors).map((a) => [a.username, a]));
   const { space } = useParams<{ space?: string }>();
   const assets = useAssetIndex(text.includes("&") ? space : undefined);
   const byNumber = new Map(assets.map((a) => [a.number, a]));
-  const parts: ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(TOKEN)) {
-    const i = m.index ?? 0;
-    if (i > last) parts.push(text.slice(last, i));
-    if (m[1]) {
-      parts.push(
-        <a key={i} href={m[1]} target="_blank" rel="noreferrer noopener" className={styles.link}>
-          {m[1]}
-        </a>,
-      );
-    } else if (m[3]) {
-      // &12: algo do Cenário pelo número (entrada do compêndio ou personagem).
-      const a = byNumber.get(Number(m[3].slice(1)));
-      parts.push(a ? <AssetChip key={i} asset={a} spaceId={space!} /> : m[3]);
-    } else {
-      const who = byNick.get(m[2]!.slice(1));
-      parts.push(
-        who ? (
-          <span key={i} className={cx(styles.mention, who.id === meId && styles.mentionMe)}>
-            @{who.display_name}
-          </span>
-        ) : (
-          m[2]
-        ),
-      );
+
+  function tokens(chunk: string, key: string): ReactNode[] {
+    const parts: ReactNode[] = [];
+    let last = 0;
+    for (const m of chunk.matchAll(TOKEN)) {
+      const i = m.index ?? 0;
+      if (i > last) parts.push(chunk.slice(last, i));
+      const k = `${key}:${i}`;
+      if (m[1]) {
+        parts.push(
+          <a key={k} href={m[1]} target="_blank" rel="noreferrer noopener" className={styles.link}>
+            {m[1]}
+          </a>,
+        );
+      } else if (m[3]) {
+        // &12: algo do Cenário pelo número (entrada do compêndio ou personagem).
+        const a = byNumber.get(Number(m[3].slice(1)));
+        parts.push(a ? <AssetChip key={k} asset={a} spaceId={space!} /> : m[3]);
+      } else {
+        const who = byNick.get(m[2]!.slice(1));
+        parts.push(
+          who ? (
+            <span key={k} className={cx(styles.mention, who.id === meId && styles.mentionMe)}>
+              @{who.display_name}
+            </span>
+          ) : (
+            m[2]
+          ),
+        );
+      }
+      last = i + m[0].length;
     }
-    last = i + m[0].length;
+    if (last < chunk.length) parts.push(chunk.slice(last));
+    return parts;
   }
-  if (last < text.length) parts.push(text.slice(last));
-  return <>{parts}</>;
+
+  return (
+    <>
+      {splitSpoilers(text).map((p, i) =>
+        p.spoiler ? (
+          <Spoiler key={i}>{tokens(p.text, String(i))}</Spoiler>
+        ) : (
+          <Fragment key={i}>{tokens(p.text, String(i))}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+/** Trecho tampado: um toque (ou Enter) mostra, e fica à mostra. Tampado, não dá para clicar nos links nem ler pelo leitor de tela. */
+function Spoiler({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  if (shown) return <span className={styles.spoilerShown}>{children}</span>;
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      className={styles.spoiler}
+      aria-label="Spoiler: toque para mostrar"
+      title="Spoiler: toque para mostrar"
+      onClick={(e) => {
+        e.stopPropagation();
+        setShown(true);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        setShown(true);
+      }}
+    >
+      <span aria-hidden="true">{children}</span>
+    </span>
+  );
 }
 
 /** Menção a algo do Cenário (&12): nome com o nº; ao passar o mouse, imagem e resumo. */
@@ -168,7 +211,7 @@ export function MessageItem(props: MessageItemProps) {
         <button type="button" className={styles.replyQuote} onClick={() => reply.msg && props.onJumpTo(reply.msg.id)}>
           <Icon name="reply" size={14} />
           <strong>{reply.author?.display_name ?? "Alguém"}</strong>
-          <span>{reply.msg ? (reply.msg.kind === "figurinha" ? "figurinha" : reply.msg.content || "anexo") : "mensagem apagada"}</span>
+          <span>{reply.msg ? (reply.msg.kind === "figurinha" ? "figurinha" : hideSpoilers(reply.msg.content) || "anexo") : "mensagem apagada"}</span>
         </button>
       )}
       <ChatMessage

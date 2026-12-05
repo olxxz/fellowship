@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Icon, IconButton, Menu, Modal, Popover, Sheet, Tabs, cx, playerColorStyle, toast } from "@fellowship/ui";
-import { roll as parseRoll } from "@fellowship/core";
+import { hideSpoilers, roll as parseRoll } from "@fellowship/core";
 import type { Campaign, CampaignMember, CampaignSession, Channel, Character, MapToken, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -305,11 +305,12 @@ export function MesaRoom(props: {
       return;
     }
     if (chatVisible.current || m.kind !== "texto" || !m.content) return;
+    const text = hideSpoilers(m.content);
     bubble({
       id: m.id,
       name: author?.display_name ?? "Alguém",
       color: author?.color ?? campaign.color,
-      text: m.content.length > 180 ? `${m.content.slice(0, 180)}…` : m.content,
+      text: text.length > 180 ? `${text.slice(0, 180)}…` : text,
     });
   });
 

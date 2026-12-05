@@ -323,7 +323,7 @@ export function Composer({ placeholder, authors, meId, stickers, replyTo, onCanc
         />
       </div>
       <p className={styles.hint} id={hintId}>
-        Enter envia · Shift+Enter quebra a linha · @ menciona · cole ou arraste arquivos
+        Enter envia · Shift+Enter quebra a linha · @ menciona · ||texto|| esconde · cole ou arraste arquivos
       </p>
     </div>
   );
