@@ -515,12 +515,15 @@
   height: 10px
   display: flex
   justify-content: center
-  &:hover, &:focus-within
+  // Mouse em cima, ou navegando pelo teclado dentro dela. Foco deixado por um clique (o botão que abriu um popup)
+  // não segura a barra: tirou o mouse, ela sai.
+  &:hover, &:has(:focus-visible)
     height: auto
     .immersiveBar
       opacity: 1
+      translate: 0 0
       pointer-events: auto
-      transition: none
+      transition-delay: 0s
 
 .immersiveBar
   @extend %hudGlass
@@ -532,11 +535,13 @@
   padding: 4px 4px 4px var(--space-4)
   border-radius: var(--radius-lg)
   opacity: 0
+  translate: 0 -12px
   pointer-events: none
-  // Aparece na hora (sem meio-termo translúcido); ao sair, espera um instante antes de sumir.
-  transition: opacity 120ms ease-out 250ms
+  // Entra e sai deslizando do alto (sem pulo nem escala); ao sair, espera um instante (o mouse pode voltar).
+  transition: opacity 160ms ease-out 220ms, translate 160ms ease-out 220ms
   @include reduced-motion
-    transition: none
+    translate: 0 0
+    transition: opacity 0.01ms linear 220ms
 
 .immersiveTitle
   max-width: 40vw
@@ -558,7 +563,7 @@
   gap: 4px
   opacity: 0.6
   transition: opacity 140ms ease-out
-  &:hover, &:focus-within
+  &:hover, &:has(:focus-visible)
     opacity: 1
   .leave
     margin-left: 0
@@ -580,7 +585,7 @@
 .hudDim
   opacity: 0.55
   transition: opacity 140ms ease-out
-  &:hover, &:focus-within
+  &:hover, &:has(:focus-visible), &:has(input:focus)
     opacity: 1
   @media (hover: none)
     opacity: 1
@@ -681,7 +686,7 @@
   background: var(--text-muted)
   opacity: 0.45
   pointer-events: none
-.immersiveZone:hover::before, .immersiveZone:focus-within::before
+.immersiveZone:hover::before, .immersiveZone:has(:focus-visible)::before
   opacity: 0
 
 // Ações destrutivas na barra: cinzas; vermelhas só ao passar o mouse ou pressionar.
@@ -988,10 +993,15 @@
       @include focus-ring
 
 // Modo imersivo: a barra de cima (ao passar o mouse) empurra a iniciativa e as câmeras para baixo.
-.immersiveZone:hover ~ .mesa .initiative, .immersiveZone:focus-within ~ .mesa .initiative
+.immersiveZone:hover ~ .mesa .initiative, .immersiveZone:has(:focus-visible) ~ .mesa .initiative
   top: calc(var(--space-3) + 60px)
-.immersiveZone:hover ~ .mesa .hudTop, .immersiveZone:focus-within ~ .mesa .hudTop
+.immersiveZone:hover ~ .mesa .hudTop, .immersiveZone:has(:focus-visible) ~ .mesa .hudTop
   top: calc(var(--space-3) + 60px)
+// Descem e sobem junto com a barra (sem pular de lugar).
+.mesaImmersive .initiative, .mesaImmersive .hudTop
+  transition: top 160ms ease-out
+  @include reduced-motion
+    transition: none
 
 .helpLink
   font-size: 12px
@@ -1910,3 +1920,53 @@
   @include text-caption
   text-decoration: underline
   cursor: pointer
+
+// Arrastando as peças: contorno tracejado com o nome; o toque não chega ao que está dentro (nem ao mapa).
+.stageMap[data-editando] [data-peca]
+  outline: 2px dashed var(--accent)
+  outline-offset: 3px
+  cursor: grab
+  opacity: 1 !important
+  pointer-events: auto !important
+  touch-action: none
+  user-select: none
+  *
+    pointer-events: none !important
+  // O nome por dentro do contorno (fora, cortaria na borda do palco).
+  &::after
+    content: attr(data-peca-nome)
+    position: absolute
+    top: 4px
+    left: 4px
+    z-index: 1
+    padding: 2px 8px
+    border-radius: var(--radius-sm)
+    background: var(--accent)
+    color: var(--on-accent)
+    font-size: 12px
+    font-weight: 600
+    white-space: nowrap
+    pointer-events: none
+  &[data-arrastando]
+    cursor: grabbing
+    outline-style: solid
+    z-index: 30 !important
+
+// No meio do palco: o alto e as bordas são onde as peças costumam ficar.
+.layoutEditBar
+  position: absolute
+  top: 50%
+  left: 50%
+  z-index: 31
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-lg)
+  background: var(--bg-content)
+  box-shadow: var(--shadow-popover)
+  translate: -50% -50%
+  @include text-body-sm
+  color: var(--text-muted)
+  white-space: nowrap

@@ -89,7 +89,7 @@ export function MesaFeed({
 
   if (!visible.length) return null;
   return (
-    <ol ref={list} className={cx(styles.feed, open && styles.feedOpen)} aria-live="polite" aria-label="Chat da Mesa">
+    <ol ref={list} className={cx(styles.feed, open && styles.feedOpen)} aria-live="polite" aria-label="Chat da Mesa" data-peca="chat" data-peca-nome="Chat">
       {visible.map((m) => {
         const t = text(m);
         if (!t) return null;

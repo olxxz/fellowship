@@ -44,7 +44,7 @@ import { PauseBanner, PauseButton } from "./Pause";
 import { SafetyButton, useXCard, XCardNotice } from "./Safety";
 import { RecapCard, RecapField, useSessionRecap } from "./Recap";
 import { ActorCard, type MesaActor } from "./ActorCard";
-import { LayoutButton, layoutAttrs, useMesaLayout } from "./Layout";
+import { freeLayoutCss, LayoutButton, layoutAttrs, LayoutEditor, useMesaLayout } from "./Layout";
 import { EmojiText } from "@/components/chat/room/EmojiGlyph";
 import { COMMAND_HELP, parseCommand, resolveTargets, type MesaCommand } from "@/lib/mesa/commands";
 import type { CardRoll } from "@/lib/mesa/actor";
@@ -139,6 +139,8 @@ export function MesaRoom(props: {
   const recap = useSessionRecap(session?.id ?? null, sessionsVersion);
   const xCard = useXCard(campaign.id);
   const [layout, setLayout] = useMesaLayout();
+  const [arranging, setArranging] = useState(false);
+  const stageRef = useRef<HTMLElement>(null);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
   const currentCombatant = activeCombat ? (ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null) : null;
   const grid: GridSpec = gridPreview ?? { cell: scene?.grid_cell ?? null, x: 0, y: 0, show: scene?.grid_show ?? true };
@@ -553,7 +555,7 @@ export function MesaRoom(props: {
 
   const appActions = (
     <span className={styles.dim}>
-      {mapMode && <LayoutButton layout={layout} onChange={setLayout} />}
+      {mapMode && <LayoutButton layout={layout} onChange={setLayout} onEdit={() => setArranging(true)} />}
       <IconButton variant="ghost" icon="grid" label={portraits ? "Mostrar cards completos" : "Mostrar só os retratos"} aria-pressed={portraits} onClick={() => setPortraits(!portraits)} />
       <IconButton
         className={styles.hideMobile}
@@ -791,7 +793,7 @@ export function MesaRoom(props: {
 
   const controls = mapMode ? (
     <>
-      <div className={cx(styles.controls, styles.hudControls, styles.hudDim)} role="toolbar" aria-label="Jogo">
+      <div className={cx(styles.controls, styles.hudControls, styles.hudDim)} role="toolbar" aria-label="Jogo" data-peca="barra" data-peca-nome="Barra do jogo">
         {tableControls}
       </div>
     </>
@@ -854,7 +856,9 @@ export function MesaRoom(props: {
           ))}
         </div>
 
-        <section className={cx(styles.stage, mapMode && styles.stageMap)} aria-label={mapMode ? "Mapa" : "Participantes"} style={playerColorStyle(campaign.color)} {...layoutAttrs(layout)}>
+        <section className={cx(styles.stage, mapMode && styles.stageMap)} aria-label={mapMode ? "Mapa" : "Participantes"} style={playerColorStyle(campaign.color)} {...layoutAttrs(layout, arranging && mapMode)} ref={stageRef}>
+          {mapMode && Object.keys(layout.pos).length > 0 && <style>{freeLayoutCss(layout.pos)}</style>}
+          {mapMode && arranging && <LayoutEditor stage={stageRef} layout={layout} onChange={setLayout} onDone={() => setArranging(false)} />}
           {mapMode && scene ? (
             <>
               <MapBoard
@@ -913,7 +917,7 @@ export function MesaRoom(props: {
                     : undefined
                 }
               />
-              <div className={styles.hudTop}>
+              <div className={styles.hudTop} data-peca="retratos" data-peca-nome="Retratos e câmeras">
                 <div className={styles.hudSeats}>{seatCards}</div>
               </div>
               {isMaster && editTiles && (
@@ -945,7 +949,7 @@ export function MesaRoom(props: {
                   </Button>
                 </div>
               )}
-              {!isMaster && <div ref={setZoomHost} className={cx(styles.hudTools, styles.hudDim)} />}
+              {!isMaster && <div ref={setZoomHost} className={cx(styles.hudTools, styles.hudDim)} data-peca="ferramentas" data-peca-nome="Ferramentas" />}
               {isMaster && (
                 <MapToolbar
                   zoomRef={setZoomHost}
@@ -1350,7 +1354,7 @@ function MapToolbar({
   onEditToken: (t: MapToken) => void;
 }) {
   return (
-    <div className={cx(styles.hudTools, styles.hudDim)} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
+    <div className={cx(styles.hudTools, styles.hudDim)} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical" data-peca="ferramentas" data-peca-nome="Ferramentas">
       <Popover.Root>
         <Popover.Trigger render={<IconButton icon="layers" label="Cenas" tooltipSide="right" />} />
         <Popover.Popup side="right" align="start" title="Cenas">

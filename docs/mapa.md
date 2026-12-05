@@ -111,7 +111,7 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
   - Mesa em modo imersivo.
 
 ### HUD
-- ✅ Modo imersivo com barra no topo ao passar o mouse e a barra lateral ao encostar na borda esquerda.
+- ✅ Modo imersivo com barra no topo ao passar o mouse e a barra lateral ao encostar na borda esquerda. A barra entra e sai deslizando do alto e some ao tirar o mouse, mesmo com um popup aberto.
 - ✅ Tela cheia da página inteira (menus, fichas e avisos continuam aparecendo).
 - ✅ Ações do app (voz, sessão, sair) no canto inferior esquerdo e ações do jogo (dados, falar, ficha) embaixo no centro. As do app ficam apagadas até passar o mouse.
 - ✅ Zoom compacto: só a porcentagem; ao passar o mouse aparecem +, − e encaixar. Fundo pontilhado seguindo a grade.
@@ -140,7 +140,8 @@ Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas 
 
 - ✅ **HUD do personagem** (embaixo à esquerda, estilo jogo, sem caixa em volta): retrato redondo e barras coloridas com o nome e o número por dentro (vida, mana, balas…), − e + nas pontas ao passar o mouse, e as rolagens rápidas embaixo. A engrenagem escolhe quais barras aparecem (até 6, inclusive números como nível) e se as rolagens aparecem; fica guardado por pessoa, neste aparelho. O jogador vê o dele (com mais de um, escolhe na engrenagem); o mestre, a ficha que selecionou no mapa até selecionar outra (token avulso: a vida das notas). Tocar no retrato abre a ficha; o × do mestre volta a narrar.
 - ✅ **Organizar a tela** (botão de mover no alto, no mapa): arranjos prontos (padrão, espelhado, chat à esquerda), com miniatura de cada um, e o que mostrar (retratos e câmeras, seu personagem, chat flutuante). Guardado neste aparelho; "Voltar ao padrão".
-- 💭 Arrastar livre cada peça (e guardar na conta, para valer em todo aparelho).
+- ✅ **Arrastar as peças** (em Organizar a tela): ferramentas, retratos e câmeras, seu personagem, chat e a barra do jogo vão para onde a pessoa quiser. Ao soltar, a peça prende ao canto mais perto, então fica no lugar quando a janela muda e nunca sai da tela. Setas movem a última tocada (Shift: mais longe); Esc ou "Pronto" sai. Vale no computador (no celular o arranjo é fixo).
+- 💭 Guardar a organização na conta (para valer em todo aparelho).
 - ✅ **Comandos no campo de escrever da Mesa** (a lista aparece ao digitar `/`; `/ajuda` também):
   - `/r 2d6+3 Rótulo` rola como o personagem do cartão;
   - `/add vida -5`, `/add vida +3 &Lira,&Bjørn`, `/add xp 350 &grupo` (os personagens dos jogadores), `/add vida =10` (troca). O recurso vale pela chave ou pelo nome, sem acento. As regras do modelo valem (XP sobe o nível; curar não passa do máximo). O jogador só muda as fichas dele;

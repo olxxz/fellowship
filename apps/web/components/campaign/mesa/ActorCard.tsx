@@ -162,7 +162,7 @@ export function ActorCard({
   if (!actor || (actor.type === "character" && !row) || (actor.type === "token" && !token)) {
     if (!isMaster) return null;
     return (
-      <div className={styles.ghIdle} role="status">
+      <div className={styles.ghIdle} role="status" data-peca="personagem" data-peca-nome="Seu personagem">
         <Icon name="quote" size={14} />
         Narrador · selecione uma ficha no mapa para agir como ela
       </div>
@@ -179,7 +179,7 @@ export function ActorCard({
   const onBump = (m: CardMeter, d: number) => (token && !row ? void bumpToken(d) : void bump(m.key, d));
 
   return (
-    <section className={styles.gameHud} aria-label={`Em cena: ${name}`} style={{ ["--actor" as string]: color }}>
+    <section className={styles.gameHud} aria-label={`Em cena: ${name}`} style={{ ["--actor" as string]: color }} data-peca="personagem" data-peca-nome="Seu personagem">
       <button type="button" className={styles.ghFace} onClick={() => row && onOpenSheet(row.id)} disabled={!row} title={row ? `Abrir a ficha de ${name}` : name} aria-label={row ? `Abrir a ficha de ${name}` : name}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {portrait ? <img src={portrait} alt="" /> : <span aria-hidden="true">{name.charAt(0).toUpperCase()}</span>}
