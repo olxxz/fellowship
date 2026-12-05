@@ -148,7 +148,7 @@ Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas 
   - `/o`, `/i` e `/s` continuam.
 - ✅ Os mesmos comandos no chat ao lado da Mesa. Alvos também pelo nº (`&12`, o que a sugestão do chat põe); na barra de baixo, depois de `&` no `/add` aparecem os nomes (Tab completa).
 - ✅ Emojis do Cenário também no feed e nos balões da Mesa.
-- 🔜 **Grupos e instituições:** grupos de personagens (o grupo, uma guilda, uma facção) para mirar comandos (`&grupo`) e organizar o compêndio; instituições como entradas do compêndio com membros.
+- ✅ **Grupos e instituições** (no compêndio): o tipo "Grupo" (o grupo de aventureiros, uma tripulação) e "Facção ou instituição" (guilda, igreja, reino) têm **membros**: personagens das campanhas do Cenário ou entradas do compêndio (NPCs, criaturas, outros grupos), com papel opcional ("líder"). Quem cuida do compêndio põe, muda o papel e tira; NPC escondido não aparece para os jogadores nem como "alguém". Na Mesa, `/add vida +2 &Os Lanternas` mira os personagens do grupo nesta campanha (inclusive os de grupos dentro dele), e os nomes aparecem nas sugestões.
 - 🔜 **Ficha ↔ compêndio:** criar a ficha de um personagem do compêndio, ou criar o personagem no compêndio a partir da ficha, com os dois lados ligados (mudou um, muda o outro).
 - 💭 **Gravar a sessão e clipes:** um atalho grava a sessão (voz e mapa) e outro salva os últimos X minutos como clipe. Por enquanto só anotado.
 

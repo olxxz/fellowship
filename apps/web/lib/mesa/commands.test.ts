@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCommand, resolveTargets } from "./commands";
+import { expandGroups, parseCommand, resolveTargets } from "./commands";
 
 describe("parseCommand", () => {
   it("texto e comandos de fala não são daqui", () => {
@@ -33,6 +33,35 @@ describe("parseCommand", () => {
     expect(parseCommand("/add vida 0")).toMatchObject({ kind: "error" });
     expect(parseCommand("/add vida =0")).toMatchObject({ kind: "add", mode: "set", amount: 0 });
     expect(parseCommand("/add vida 5 &")).toMatchObject({ kind: "error" });
+  });
+});
+
+describe("grupos", () => {
+  it("expande grupos dentro de grupos, sem ciclo, e mira só os personagens desta campanha", () => {
+    const groups = expandGroups(
+      [
+        { id: "g", name: "Os Lanternas" },
+        { id: "f", name: "Guilda do Farol" },
+      ],
+      [
+        { entry_id: "g", character_id: "1", member_entry_id: null },
+        { entry_id: "f", character_id: "9", member_entry_id: null },
+        { entry_id: "f", character_id: null, member_entry_id: "g" },
+        { entry_id: "g", character_id: null, member_entry_id: "f" },
+      ],
+    );
+    expect(groups.map((g) => [g.name, g.ids.sort()])).toEqual([
+      ["Os Lanternas", ["1", "9"]],
+      ["Guilda do Farol", ["1", "9"]],
+    ]);
+    const chars = [
+      { id: "1", name: "Lira", kind: "pc" as const },
+      { id: "2", name: "Lobo", kind: "npc" as const },
+    ];
+    expect(resolveTargets(["os lanternas"], chars, groups)).toEqual({ ids: ["1"], unknown: [], ambiguous: [] });
+    expect(resolveTargets(["Guilda"], chars, groups).ids).toEqual(["1"]);
+    expect(resolveTargets(["Lira"], chars, [{ name: "Lira", ids: ["2"] }]).ids).toEqual(["1"]);
+    expect(resolveTargets(["Vazio"], chars, [{ name: "Vazio", ids: ["99"] }]).unknown).toEqual(["Vazio"]);
   });
 });
 

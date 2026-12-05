@@ -47,6 +47,7 @@ import { ActorCard, type MesaActor } from "./ActorCard";
 import { freeLayoutCss, LayoutButton, layoutAttrs, LayoutEditor, useMesaLayout } from "./Layout";
 import { EmojiText } from "@/components/chat/room/EmojiGlyph";
 import { COMMAND_HELP, parseCommand, resolveTargets, type MesaCommand } from "@/lib/mesa/commands";
+import { useSpaceGroups } from "@/lib/mesa/groups";
 import type { CardRoll } from "@/lib/mesa/actor";
 import { findCountable, grantableNodes } from "@/lib/sheets/ficha/values";
 import { grantAction } from "@/lib/app/campaign-actions";
@@ -139,6 +140,7 @@ export function MesaRoom(props: {
   const recap = useSessionRecap(session?.id ?? null, sessionsVersion);
   const xCard = useXCard(campaign.id);
   const [layout, setLayout] = useMesaLayout();
+  const groups = useSpaceGroups(spaceId);
   const [arranging, setArranging] = useState(false);
   const stageRef = useRef<HTMLElement>(null);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
@@ -415,7 +417,7 @@ export function MesaRoom(props: {
     if (!node) return fail(`A ficha não tem "${cmd.resource}".`, `Tem: ${grantableNodes(model.config).map((n) => n.key).join(", ") || "nenhuma"}.`);
     let ids: string[];
     if (cmd.targets) {
-      const r = resolveTargets(cmd.targets, characters);
+      const r = resolveTargets(cmd.targets, characters, groups);
       if (r.unknown.length) return fail(`Não achei: ${r.unknown.join(", ")}.`);
       if (r.ambiguous.length) return fail(`Mais de um personagem começa com: ${r.ambiguous.join(", ")}. Escreva mais do nome.`);
       ids = r.ids;
@@ -684,7 +686,7 @@ export function MesaRoom(props: {
             })}
           compact={!mapMode}
           onCommand={runCommand}
-          targetNames={characters.filter((c) => !c.sheetHidden).map((c) => c.name)}
+          targetNames={[...characters.filter((c) => !c.sheetHidden).map((c) => c.name), ...groups.map((g) => g.name)]}
         />
       )}
       <Button className={styles.hideMobile} icon="sheet" aria-label="Ficha" onClick={openSheet}>

@@ -12,7 +12,7 @@ export type MesaCommand =
 export const COMMAND_HELP: Array<[string, string]> = [
   ["/r 1d20+5 Percepção", "rola como o personagem em cena"],
   ["/add vida -5", "muda a ficha do personagem em cena"],
-  ["/add vida +3 &Lira,&Bjørn", "em outros personagens (ou &grupo: os dos jogadores)"],
+  ["/add vida +3 &Lira,&Bjørn", "em outros personagens; &grupo: os dos jogadores; &Nome do grupo ou facção do compêndio"],
   ["/add vida =10", "troca o valor"],
   ["/o texto · /i texto", "fala fora ou dentro do jogo"],
   ["/s nome texto", "sussurro"],
@@ -83,11 +83,43 @@ export interface TargetCharacter {
   number?: number | null;
 }
 
+/** Um grupo ou facção do compêndio e os personagens dele (já com os de grupos dentro dele). */
+export interface TargetGroup {
+  name: string;
+  ids: string[];
+}
+
 /**
- * Os personagens pelos nomes digitados (ou pelo nº, &12): igual ao nome (sem acento nem maiúscula) ou, se só um começar assim, pelo
+ * Junta os membros: um grupo dentro de outro (os Lanternas dentro da Guilda) conta os personagens dele também.
+ * `rows`: cada linha de membro (a entrada dona, e um personagem ou outra entrada).
+ */
+export function expandGroups(entries: Array<{ id: string; name: string }>, rows: Array<{ entry_id: string; character_id: string | null; member_entry_id: string | null }>): TargetGroup[] {
+  const direct = new Map<string, { chars: Set<string>; subs: Set<string> }>();
+  for (const e of entries) direct.set(e.id, { chars: new Set(), subs: new Set() });
+  for (const r of rows) {
+    const d = direct.get(r.entry_id);
+    if (!d) continue;
+    if (r.character_id) d.chars.add(r.character_id);
+    if (r.member_entry_id) d.subs.add(r.member_entry_id);
+  }
+  const collect = (id: string, seen: Set<string>): Set<string> => {
+    const out = new Set<string>();
+    if (seen.has(id)) return out; // ciclo (A dentro de B dentro de A): para
+    seen.add(id);
+    const d = direct.get(id);
+    if (!d) return out;
+    d.chars.forEach((c) => out.add(c));
+    d.subs.forEach((s) => collect(s, seen).forEach((c) => out.add(c)));
+    return out;
+  };
+  return entries.map((e) => ({ name: e.name, ids: [...collect(e.id, new Set())] }));
+}
+
+/**
+ * Os personagens pelos nomes digitados (ou pelo nº, &12), ou um grupo/facção do compêndio pelo nome: igual ao nome (sem acento nem maiúscula) ou, se só um começar assim, pelo
  * começo. "grupo" (ou "todos") são os personagens dos jogadores. Devolve os achados e os nomes que não deram.
  */
-export function resolveTargets(names: string[], characters: TargetCharacter[]): { ids: string[]; unknown: string[]; ambiguous: string[] } {
+export function resolveTargets(names: string[], characters: TargetCharacter[], groups: TargetGroup[] = []): { ids: string[]; unknown: string[]; ambiguous: string[] } {
   const ids = new Set<string>();
   const unknown: string[] = [];
   const ambiguous: string[] = [];
@@ -103,10 +135,20 @@ export function resolveTargets(names: string[], characters: TargetCharacter[]): 
       for (const c of characters) if (c.kind === "pc") ids.add(c.id);
       continue;
     }
+    // Nome igual (personagem antes de grupo); senão, o começo, se só um (personagem ou grupo) começar assim.
     const exact = characters.filter((c) => fold(c.name) === want);
-    const hits = exact.length ? exact : characters.filter((c) => fold(c.name).startsWith(want));
-    if (hits.length === 1) ids.add(hits[0]!.id);
-    else if (hits.length === 0) unknown.push(raw);
+    const exactGroup = exact.length ? [] : groups.filter((g) => fold(g.name) === want);
+    const prefix = exact.length || exactGroup.length ? [] : [...characters.filter((c) => fold(c.name).startsWith(want)), ...groups.filter((g) => fold(g.name).startsWith(want))];
+    const hits: Array<TargetCharacter | TargetGroup> = exact.length ? exact : exactGroup.length ? exactGroup : prefix;
+    if (hits.length === 1) {
+      const hit = hits[0]!;
+      if ("ids" in hit) {
+        // Do grupo, só os personagens desta campanha.
+        const here = hit.ids.filter((id) => characters.some((c) => c.id === id));
+        if (here.length) here.forEach((id) => ids.add(id));
+        else unknown.push(raw);
+      } else ids.add(hit.id);
+    } else if (hits.length === 0) unknown.push(raw);
     else ambiguous.push(raw);
   }
   return { ids: [...ids], unknown, ambiguous };

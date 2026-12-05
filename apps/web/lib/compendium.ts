@@ -15,7 +15,8 @@ export const KINDS: Array<{ id: CompendiumKind; label: string; plural: string; i
   { id: "pericia", label: "Perícia", plural: "Perícias", icon: "target" },
   { id: "vantagem", label: "Vantagem", plural: "Vantagens", icon: "plusMinus" },
   { id: "local", label: "Local", plural: "Locais", icon: "map" },
-  { id: "faccao", label: "Facção", plural: "Facções", icon: "flag" },
+  { id: "faccao", label: "Facção ou instituição", plural: "Facções e instituições", icon: "flag" },
+  { id: "grupo", label: "Grupo", plural: "Grupos", icon: "users" },
   { id: "nota", label: "Nota", plural: "Notas", icon: "book" },
   { id: "documento", label: "Documento", plural: "Documentos", icon: "sheet" },
 ];
