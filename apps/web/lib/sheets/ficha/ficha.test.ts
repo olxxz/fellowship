@@ -65,7 +65,8 @@ describe("ficha em árvore: cálculo", () => {
     expect(c.root.get("dinheiro")).toBe(3.5);
     expect(c.root.nodes.xp!.max).toBe(300);
     expect(c.root.nodes.atl!.valor).toBe(5); // 2 + 1*2 + 1
-    const entries = Object.values(c.entries);
+    // Na ordem da lista (as chaves de c.entries são ids aleatórios: um id só de dígitos mudaria a ordem do objeto).
+    const entries = (s.valores.itens as Array<{ id: string }>).map((e) => c.entries[e.id]!);
     expect(entries.map((e) => e.get("dobro"))).toEqual([7, 9]); // a entrada enxerga {nivel} da raiz
   });
 
