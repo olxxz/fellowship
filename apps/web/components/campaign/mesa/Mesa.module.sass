@@ -380,6 +380,8 @@
       grid-template-areas: "stage"
 
 .stageMap
+  // O HUD se ajusta à largura do palco (a barra lateral e o chat comem espaço), não à da tela.
+  container: palco / inline-size
   overflow: hidden
   padding: 0
   gap: 0
@@ -492,7 +494,9 @@
   transform: translateX(-50%)
   z-index: 6
   width: max-content
-  max-width: calc(100% - 2 * var(--space-3) - 200px)
+  // Folga para a coluna de ferramentas (esquerda) e o chat flutuante (direita).
+  max-width: calc(100% - 2 * var(--space-3) - 128px)
+  flex-wrap: nowrap
   padding: var(--space-2)
   border-radius: var(--radius-xl)
   @include mobile
@@ -1432,3 +1436,42 @@
   display: flex
   justify-content: flex-end
   gap: var(--space-2)
+
+// Palco estreito (notebook pequeno, chat aberto): a barra de baixo segue numa linha só; o campo encolhe e os
+// botões ficam só com o ícone (o nome continua na dica e no leitor de tela).
+@container palco (max-width: 980px)
+  .hudControls
+    max-width: calc(100% - 2 * var(--space-3) - 112px)
+    gap: 6px
+  .hudControls .quickWrite
+    flex: 1 1 auto
+    min-width: 0
+    input
+      flex: 1 1 auto
+      width: auto
+      min-width: 0
+  .diceLabel, .narrowLabel
+    display: none
+
+// Botões da barra de baixo nunca encolhem (só o campo de texto).
+.hudControls > button, .hudControls .quickWrite > button
+  flex: none
+
+// Cards no alto do palco (pausa, "Anteriormente em…"): no celular, ao lado da coluna de ferramentas.
+@include compact
+  // A regra do palco estreito (acima) não vale no celular: a barra ocupa a largura toda.
+  .hudControls.hudControls
+    max-width: none
+  .pause, .recap
+    left: calc(var(--space-2) + 56px)
+    right: var(--space-2)
+    width: auto
+    max-width: none
+    translate: none
+  .recap
+    top: calc(var(--space-2) + 64px)
+
+// Cabeçalho da Mesa em tela média: os botões de texto viram só ícone, e o título fica legível.
+@media (max-width: 1180px)
+  .headerLabel
+    display: none

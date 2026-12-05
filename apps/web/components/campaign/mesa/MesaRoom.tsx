@@ -590,8 +590,8 @@ export function MesaRoom(props: {
           compact={!mapMode}
         />
       )}
-      <Button className={styles.hideMobile} icon="sheet" onClick={openSheet}>
-        Ficha
+      <Button className={styles.hideMobile} icon="sheet" aria-label="Ficha" onClick={openSheet}>
+        <span className={styles.narrowLabel}>Ficha</span>
       </Button>
       <SafetyButton campaignId={campaign.id} isMaster={isMaster} onTapX={xCard.tap} />
     </>
@@ -1326,12 +1326,13 @@ function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { 
         icon="flag"
         className={cx(styles.dangerHover, confirming && styles.confirming)}
         loading={pending}
-        loadingLabel="Encerrando…"
+        loadingLabel={compact ? undefined : "Encerrando…"}
         aria-label={confirming ? "Clique de novo para encerrar a sessão para todos" : `Encerrar a sessão ${session.number} (para todos)`}
         title={confirming ? "Clique de novo para encerrar. Se não clicar, nada acontece." : "Encerra a sessão para todos. Dá para reabrir depois."}
         onClick={end}
       >
-        {confirming ? "Encerrar mesmo?" : compact ? "Encerrar sessão" : "Encerrar sessão"}
+        {/* No cabeçalho apertado, só o ícone (o nome fica na dica); a confirmação sempre aparece. */}
+        {confirming ? "Encerrar mesmo?" : compact ? <span className={styles.headerLabel}>Encerrar sessão</span> : "Encerrar sessão"}
       </Button>
     );
   return (

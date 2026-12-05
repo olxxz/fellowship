@@ -6,7 +6,12 @@
   outline: none
 
 .popup
+  box-sizing: border-box
   width: min(360px, calc(100vw - 2 * var(--space-4)))
+  // Nunca maior que o espaço que sobra na tela (o Base UI mede): o resto rola dentro.
+  max-height: min(85dvh, var(--available-height, 85dvh))
+  overflow-y: auto
+  overscroll-behavior: contain
   padding: var(--space-4)
   border: 1px solid var(--border)
   border-radius: var(--radius-xl)

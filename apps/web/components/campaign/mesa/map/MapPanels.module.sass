@@ -5,7 +5,9 @@
   display: flex
   flex-direction: column
   gap: var(--space-3)
-  width: min(360px, calc(100vw - 48px))
+  // A largura vem do popover (ou do modal): o painel só ocupa o que tem.
+  box-sizing: border-box
+  width: 100%
   max-height: min(70vh, 640px)
   overflow-y: auto
   // Folga para o anel de foco dos campos não ser cortado pela rolagem.
