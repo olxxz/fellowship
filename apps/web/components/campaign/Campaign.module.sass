@@ -324,7 +324,6 @@
   strong
     @include text-label
     color: var(--text)
-    text-transform: capitalize
 
 .pollFaces
   display: flex
@@ -382,6 +381,7 @@
 // A enquete fica no alto da página de Sessões, com o mesmo respiro da lista.
 .pollWrap
   padding: var(--space-5) var(--space-5) 0
-  max-width: calc(960px + 2 * var(--space-5))
+  // Mesma largura da lista de sessões logo abaixo.
+  max-width: calc(760px + 2 * var(--space-5))
   &:empty
     display: none

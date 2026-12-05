@@ -37,8 +37,13 @@ const ANSWERS: Array<{ id: Answer; label: string }> = [
 ];
 const MAX_OPTIONS = 8;
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).replace(/\.,?/g, "").replace(/\s+/g, " ");
+/** "Ter, 9 dez · 20:00" (no fuso de quem vê). */
+function when(iso: string) {
+  const d = new Date(iso);
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", o).format(d).replace(".", "");
+  const day = part({ weekday: "short" });
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${d.getDate()} ${part({ month: "short" })} · ${part({ hour: "2-digit", minute: "2-digit" })}`;
+}
 const errorText = (e: { message?: string } | null, fallback: string) => (e?.message && !/^(JWT|permission)/i.test(e.message) ? e.message : fallback);
 
 /**
