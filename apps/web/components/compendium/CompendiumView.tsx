@@ -1,6 +1,7 @@
 "use client";
 
 import { EntryMembers } from "./EntryMembers";
+import { EntrySheets } from "./EntrySheets";
 import type { CompendiumEntry, CompendiumKind, Pack } from "@fellowship/db";
 import { Button, ColorPicker, Icon, IconButton, Modal, Sheet, cx, toast, type IconName } from "@fellowship/ui";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -301,6 +302,7 @@ function EntryDetail({
         entry.body && <div className={styles.body}>{entry.body}</div>
       )}
       {(entry.kind === "grupo" || entry.kind === "faccao") && inSpace && <EntryMembers entry={entry} all={all} canEdit={canEdit} onOpen={onOpen} />}
+      {(entry.kind === "personagem" || entry.kind === "criatura") && inSpace && <EntrySheets entry={entry} campaignId={campaignId} canEdit={canEdit} />}
       {base && (
         <p className={styles.help}>
           Versão específica de{" "}

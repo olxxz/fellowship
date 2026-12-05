@@ -5,6 +5,9 @@ import type { Character, RollPayload } from "@fellowship/db";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ImageUploadField } from "@/components/account/ImageUploadField";
 import { deleteCharacterAction } from "@/lib/app/campaign-actions";
+import { putCharacterInCompendiumAction } from "@/lib/app/compendium-link-actions";
+import { compendiumHref } from "@/lib/routes";
+import { useRouter } from "next/navigation";
 import { rollResultText } from "@/lib/chat/roll";
 import { loadValues } from "@/lib/sheets/ficha/load";
 import type { SheetValues } from "@/lib/sheets/ficha/model";
@@ -72,6 +75,25 @@ export function CharacterSheet({
   const setItems = (inventario: InventoryItem[]) => setSheet({ ...sheet, inventario });
   const slots = model.config.slots;
   const equip = useEquip(items, setItems, slots, isMaster);
+  const router = useRouter();
+  // A entrada do compêndio ligada a esta ficha (undefined: lendo; null: nenhuma). Lida à parte: sem a coluna, nada.
+  const [link, setLink] = useState<{ number: number } | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    void getBrowserClient()
+      .from("characters")
+      .select("entry:compendium_entries(number)")
+      .eq("id", character.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive || error) return;
+        const e = (data as { entry: { number: number } | null } | null)?.entry ?? null;
+        setLink(e ? { number: e.number } : null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [character.id]);
 
   // O que esta tela gravou por último (forma canônica): o eco do próprio salvamento não conta como mudança de fora.
   const saved = useRef<string[]>([canonical(character.sheet)]);
@@ -273,6 +295,26 @@ export function CharacterSheet({
               <Menu.Item icon="sparkle" onClick={() => setColorOpen(true)}>
                 Cor do personagem
               </Menu.Item>
+              {link ? (
+                <Menu.Item icon="book" onClick={() => router.push(compendiumHref(spaceId, link.number))}>
+                  Abrir no compêndio (&amp;{link.number})
+                </Menu.Item>
+              ) : (
+                isMaster &&
+                link === null && (
+                  <Menu.Item
+                    icon="book"
+                    onClick={async () => {
+                      const r = await putCharacterInCompendiumAction(spaceId, character.id);
+                      if (r.error !== undefined) return void toast.error(r.error);
+                      setLink({ number: r.number });
+                      toast.success(`${name} está no compêndio (&${r.number})`, "Nome, imagem e cor agora andam juntos nos dois lados.");
+                    }}
+                  >
+                    Pôr no compêndio
+                  </Menu.Item>
+                )
+              )}
               {model.source.base === "homebrew" && (
                 <Menu.Item icon="sheet" onClick={() => fileRef.current?.click()}>
                   Importar de um .md

@@ -391,6 +391,8 @@ export function TokensPanel({
     if (withSheet) {
       try {
         const id = await createNpc(campaignId, model, { name: e.name, color: e.color, portrait: e.image_url, notes: [e.summary, e.body].filter(Boolean).join("\n\n"), hp });
+        // Ligada à entrada: nome, imagem e cor andam juntos (sem a função no banco ainda, segue sem ligar).
+        await getBrowserClient().rpc("link_character_entry", { p_character: id, p_entry: e.id });
         await rpc("add_character_token", { p_scene: scene.id, p_character: id, p_x: c.x, p_y: c.y });
         toast.success(`Ficha de ${e.name} criada`, "Está em Fichas, escondida dos jogadores.");
         router.refresh();
