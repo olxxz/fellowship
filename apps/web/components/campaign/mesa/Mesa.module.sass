@@ -1770,3 +1770,143 @@
     min-width: 120px
   .ghRolls
     display: none
+
+// ── Organizar a tela: arranjos prontos (sem peças umas sobre as outras) e o que mostrar ──────────────────────────
+.stageMap[data-arranjo="espelhado"]
+  .hudTop
+    justify-content: flex-end
+.stageMap[data-arranjo="espelhado"], .stageMap[data-arranjo="chat-esquerda"]
+  .gameHud, .ghIdle
+    left: auto
+    right: var(--space-3)
+  .gameHud
+    flex-direction: row-reverse
+  .ghTop
+    justify-content: flex-end
+  .feed
+    left: calc(var(--space-3) + 64px)
+    right: auto
+  .feedItem
+    flex-direction: row
+    align-self: flex-start
+  .feedBody
+    align-items: flex-start
+.stageMap[data-sem-retratos] .hudTop, .stageMap[data-sem-hud] .gameHud, .stageMap[data-sem-hud] .ghIdle, .stageMap[data-sem-chat] .feed
+  display: none
+
+.layoutPanel
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+
+.layoutChoices
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+
+.layoutChoice
+  display: grid
+  grid-template-columns: 64px 1fr
+  grid-template-rows: auto auto
+  column-gap: var(--space-3)
+  align-items: center
+  padding: var(--space-2)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  background: none
+  color: var(--text)
+  font: inherit
+  text-align: left
+  cursor: pointer
+  strong
+    @include text-label
+  > span:last-child
+    grid-column: 2
+    @include text-caption
+    color: var(--text-muted)
+  &[aria-checked="true"]
+    border-color: var(--accent)
+    background: color-mix(in srgb, var(--accent) 8%, transparent)
+  &:focus-visible
+    outline: 2px solid var(--accent)
+
+// Miniatura do arranjo: retângulos no lugar de cada peça.
+.layoutPreview
+  position: relative
+  grid-row: span 2
+  width: 64px
+  height: 42px
+  border-radius: 6px
+  background: color-mix(in srgb, var(--text) 10%, var(--bg-raised))
+  i
+    position: absolute
+    border-radius: 2px
+  [data-p="retratos"]
+    top: 4px
+    left: 6px
+    width: 18px
+    height: 6px
+    background: var(--mesa-gold)
+  [data-p="hud"]
+    bottom: 10px
+    left: 6px
+    width: 14px
+    height: 8px
+    background: #d6455d
+  [data-p="chat"]
+    top: 4px
+    right: 4px
+    width: 12px
+    height: 26px
+    background: var(--accent)
+  [data-p="barra"]
+    bottom: 3px
+    left: 22px
+    width: 20px
+    height: 4px
+    background: var(--text-muted)
+  &[data-arranjo="espelhado"]
+    [data-p="retratos"]
+      left: auto
+      right: 6px
+  &[data-arranjo="espelhado"], &[data-arranjo="chat-esquerda"]
+    [data-p="hud"]
+      left: auto
+      right: 6px
+    [data-p="chat"]
+      right: auto
+      left: 4px
+
+.layoutToggles
+  display: flex
+  flex-direction: column
+  gap: var(--space-1)
+  margin: 0
+  padding: 0
+  border: 0
+  legend
+    margin-bottom: var(--space-1)
+    @include text-caption
+    color: var(--text-muted)
+  label
+    display: flex
+    align-items: center
+    gap: var(--space-2)
+    min-height: 30px
+    @include text-body-sm
+    cursor: pointer
+  input
+    width: 16px
+    height: 16px
+    accent-color: var(--accent)
+
+.layoutReset
+  align-self: flex-start
+  padding: 0
+  border: 0
+  background: none
+  color: var(--text-muted)
+  font: inherit
+  @include text-caption
+  text-decoration: underline
+  cursor: pointer
