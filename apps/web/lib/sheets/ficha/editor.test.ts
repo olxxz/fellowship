@@ -125,3 +125,21 @@ describe("editor: criar e mover", () => {
     }
   });
 });
+
+describe("arquivo de modelo", () => {
+  it("exporta e importa de volta igual", async () => {
+    const { parseTemplateFile, templateFile } = await import("./file");
+    const t = base();
+    const back = parseTemplateFile(templateFile("Meu", t));
+    expect(back?.nome).toBe("Meu");
+    expect(back?.modelo).toEqual(normalizeTemplate(t));
+  });
+
+  it("aceita a árvore solta e recusa o que não é modelo", async () => {
+    const { parseTemplateFile } = await import("./file");
+    expect(parseTemplateFile(JSON.stringify(base()))?.nome).toBeNull();
+    expect(parseTemplateFile("não é json")).toBeNull();
+    expect(parseTemplateFile(JSON.stringify({ versao: 3, raiz: [] }))).toBeNull();
+    expect(parseTemplateFile("null")).toBeNull();
+  });
+});

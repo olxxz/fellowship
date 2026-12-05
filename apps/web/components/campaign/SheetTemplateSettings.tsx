@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import settings from "@/components/account/Settings.module.sass";
 import { setCampaignAutomationAction, setCampaignTemplateAction } from "@/lib/app/campaign-actions";
-import { campaignAppHref } from "@/lib/routes";
+import { campaignAppHref, templatesHref } from "@/lib/routes";
 import { SYSTEM_NAMES, type SheetModel } from "@/lib/sheets/template";
 import styles from "./Campaign.module.sass";
 
@@ -47,7 +47,10 @@ export function SheetTemplateSettings({ spaceId, campaignId, model, mine, automa
   return (
     <section className={settings.section}>
       <h3 className={settings.sectionTitle}>Ficha da campanha</h3>
-      <p className={settings.help}>Todos os personagens desta campanha usam a mesma ficha. Trocar não apaga nada: os valores continuam guardados.</p>
+      <p className={settings.help}>
+        Todos os personagens desta campanha usam a mesma ficha. Trocar não apaga nada: os valores continuam guardados. Os seus modelos ficam em{" "}
+        <Link href={templatesHref}>Modelos de ficha</Link>.
+      </p>
       <div className={settings.inlineForm}>
         <select className={settings.input} value={current} disabled={pending} aria-label="Modelo de ficha" onChange={(e) => choose(e.target.value)}>
           {options.map((o) => (

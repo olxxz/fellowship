@@ -38,7 +38,7 @@ export function CampaignSheetEditor({
       saveLabel={id ? "Salvar" : "Salvar e usar"}
       extraSources={sources}
       onSave={async (name, config) => {
-        const r = await saveTemplateAction(spaceId, campaignId, { id, name, base: "blocos", config: config as unknown as Record<string, unknown> });
+        const r = await saveTemplateAction(spaceId, campaignId, { id, name, config });
         if (r.id) setId(r.id);
         return r;
       }}

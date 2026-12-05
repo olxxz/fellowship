@@ -1,0 +1,177 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.page
+  flex: 1
+  overflow-y: auto
+  padding: var(--space-6) var(--space-5)
+  @include mobile
+    padding: var(--space-4)
+
+.inner
+  display: flex
+  flex-direction: column
+  gap: var(--space-6)
+  max-width: 1100px
+
+.head
+  display: flex
+  flex-wrap: wrap
+  align-items: flex-end
+  justify-content: space-between
+  gap: var(--space-3)
+  > div
+    flex: 1 1 320px
+    min-width: 0
+
+.title
+  @include text-display
+
+.help
+  @include text-caption
+  color: var(--text-muted)
+
+.section
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+
+.overline
+  margin: 0
+  @include text-overline
+  text-transform: uppercase
+  color: var(--text-muted)
+
+.presets
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr))
+  gap: var(--space-3)
+  margin: 0
+  padding: 0
+  list-style: none
+  @include mobile
+    gap: var(--space-2)
+
+.preset
+  display: flex
+  flex-direction: column
+  gap: var(--space-1)
+  height: 100%
+  padding: var(--space-4)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-sidebar)
+  color: var(--text)
+  text-decoration: none
+  strong
+    @include text-body
+    font-weight: 600
+  &:hover
+    border-color: var(--border-strong)
+  &:focus-visible
+    @include focus-ring
+  &[data-zero]
+    border-style: dashed
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border))
+  // No celular: linha compacta, ícone ao lado do nome.
+  @include mobile
+    display: grid
+    grid-template-columns: auto minmax(0, 1fr)
+    grid-template-areas: "icon name" "icon desc"
+    gap: 2px var(--space-3)
+    align-items: center
+    padding: var(--space-3)
+    strong
+      grid-area: name
+    > .help
+      grid-area: desc
+
+.presetIcon
+  display: grid
+  place-items: center
+  width: 36px
+  height: 36px
+  margin-bottom: var(--space-1)
+  border-radius: var(--radius-md)
+  background: color-mix(in srgb, var(--accent) 14%, transparent)
+  color: var(--accent)
+  @include mobile
+    grid-area: icon
+    margin: 0
+
+.list
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.card
+  display: grid
+  grid-template-columns: minmax(0, 1fr) auto
+  grid-template-areas: "main menu" "uses uses"
+  align-items: center
+  gap: var(--space-2) var(--space-3)
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-sidebar)
+
+.cardMain
+  grid-area: main
+  display: flex
+  align-items: center
+  gap: var(--space-3)
+  min-width: 0
+  color: var(--text)
+  text-decoration: none
+  &:hover strong
+    text-decoration: underline
+  &:focus-visible
+    @include focus-ring
+
+.cardIcon
+  flex: none
+  display: grid
+  place-items: center
+  width: 36px
+  height: 36px
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  color: var(--text-muted)
+
+.cardText
+  display: flex
+  flex-direction: column
+  min-width: 0
+  strong
+    @include text-body
+    font-weight: 600
+    overflow-wrap: break-word
+
+.cardMenu
+  grid-area: menu
+
+.uses
+  grid-area: uses
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: var(--space-1) var(--space-2)
+  padding-left: calc(36px + var(--space-3))
+  @include mobile
+    padding-left: 0
+
+.use
+  padding: 2px 8px
+  border-radius: 999px
+  background: var(--bg-raised)
+  @include text-caption
+  color: var(--text)
+  text-decoration: none
+  &:hover
+    background: var(--bg-hover, var(--bg-raised))
+    text-decoration: underline
+  &:focus-visible
+    @include focus-ring

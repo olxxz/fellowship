@@ -20,7 +20,7 @@ export const PRESETS: Preset[] = [
   {
     id: "simples",
     nome: "Simples",
-    descricao: "Para começar rápido: conceito, nível, vida, três atributos, inventário e notas.",
+    descricao: "Para começar rápido: conceito, nível, vida, estresse, três atributos, inventário e notas.",
     make: () => ({
       versao: 3,
       slots: DEFAULT_BODY(),

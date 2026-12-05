@@ -4,7 +4,8 @@ import type { CampaignRole, CampaignSystem, SheetTemplate } from "@fellowship/db
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAccount } from "@/lib/app/queries";
-import { campaignAppHref, characterHref } from "@/lib/routes";
+import { writeTemplate } from "@/lib/app/sheet-templates";
+import { campaignAppHref, characterHref, templatesHref } from "@/lib/routes";
 
 type Result = { error?: string };
 
@@ -14,18 +15,35 @@ function message(error: { code?: string; message: string } | null, fallback: str
   return fallback;
 }
 
-export async function createCampaignAction(input: { spaceId: string; name: string; description: string; color: string; system: CampaignSystem }): Promise<Result> {
+/**
+ * Cria a campanha já com a ficha escolhida: um sistema pronto, um modelo seu (`templateId`) ou do zero (`zero`, que
+ * abre o editor da ficha em seguida; a campanha começa com a ficha Simples até o primeiro salvar).
+ */
+export async function createCampaignAction(input: {
+  spaceId: string;
+  name: string;
+  description: string;
+  color: string;
+  system: CampaignSystem;
+  templateId?: string | null;
+  zero?: boolean;
+}): Promise<Result> {
   const { supabase } = await requireAccount();
   const { data, error } = await supabase.rpc("create_campaign", {
     p_space: input.spaceId,
     p_name: input.name,
     p_description: input.description,
     p_color: input.color,
-    p_system: input.system,
+    p_system: input.templateId || input.zero ? "blocos" : input.system,
   });
   if (error || typeof data !== "string") return { error: message(error, "Não foi possível criar a campanha.") };
+  if (input.templateId) {
+    const { error: tplError } = await supabase.rpc("set_campaign_template", { p_campaign: data, p_system: "blocos", p_template: input.templateId });
+    // A campanha existe; sem o modelo, fica com a ficha Simples e dá para escolher depois nos ajustes.
+    if (tplError) console.error("campanha nova: modelo", tplError);
+  }
   revalidatePath(`/c/${input.spaceId}`, "layout");
-  redirect(campaignAppHref(input.spaceId, data));
+  redirect(input.zero ? `${campaignAppHref(input.spaceId, data, "ajustes")}/ficha?de=zero` : campaignAppHref(input.spaceId, data));
 }
 
 export async function updateCampaignAction(
@@ -188,33 +206,16 @@ export async function setCampaignTemplateAction(spaceId: string, campaignId: str
 }
 
 /**
- * Salva um modelo de ficha. Sem `id` (ou editando um modelo que não é seu), cria um novo seu; com o seu `id`,
- * atualiza. Depois põe o modelo na campanha.
+ * Salva o modelo do editor da campanha (novo na primeira vez; o mesmo depois, se for seu) e já o põe na campanha.
  */
-export async function saveTemplateAction(
-  spaceId: string,
-  campaignId: string,
-  input: { id: string | null; name: string; base: CampaignSystem; config: Record<string, unknown> },
-): Promise<Result & { id?: string }> {
+export async function saveTemplateAction(spaceId: string, campaignId: string, input: { id: string | null; name: string; config: unknown }): Promise<Result & { id?: string }> {
   const { supabase, profile } = await requireAccount();
-  const name = input.name.trim().slice(0, 60);
-  if (!name) return { error: "Dê um nome ao modelo." };
-  let id = input.id;
-  if (id) {
-    const { data: own } = await supabase.from("sheet_templates").select("owner_id").eq("id", id).maybeSingle<{ owner_id: string }>();
-    if (own?.owner_id !== profile.id) id = null;
-  }
-  if (id) {
-    const { error } = await supabase.from("sheet_templates").update({ name, base: input.base, config: input.config, updated_at: new Date().toISOString() }).eq("id", id);
-    if (error) return { error: message(error, "Não foi possível salvar o modelo.") };
-  } else {
-    const { data, error } = await supabase.from("sheet_templates").insert({ name, base: input.base, config: input.config }).select("id").single<{ id: string }>();
-    if (error || !data) return { error: message(error, "Não foi possível criar o modelo.") };
-    id = data.id;
-  }
-  const { error } = await supabase.rpc("set_campaign_template", { p_campaign: campaignId, p_system: input.base, p_template: id });
+  const w = await writeTemplate(supabase, profile.id, input);
+  if (!w.id) return { error: w.error };
+  const { error } = await supabase.rpc("set_campaign_template", { p_campaign: campaignId, p_system: "blocos", p_template: w.id });
   revalidatePath(`/c/${spaceId}`, "layout");
-  return error ? { error: message(error, "O modelo foi salvo, mas não entrou na campanha.") } : { id };
+  revalidatePath(templatesHref, "layout");
+  return error ? { error: message(error, "O modelo foi salvo, mas não entrou na campanha.") } : { id: w.id };
 }
 
 /**

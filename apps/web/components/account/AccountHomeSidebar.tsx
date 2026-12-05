@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { PendingLink } from "@/components/nav/PendingLink";
 import { useShell } from "@/components/shell/ShellContext";
 import styles from "@/components/shell/Sidebar.module.sass";
-import { appHomeHref, createSpaceHref, dmHref, exploreHref, packsHref, friendsHref } from "@/lib/routes";
+import { appHomeHref, createSpaceHref, dmHref, exploreHref, packsHref, friendsHref, templatesHref } from "@/lib/routes";
 
 export interface SidebarFriend {
   id: string;
@@ -44,6 +44,7 @@ export function AccountHomeSidebar({ friends, incoming, initialUnread }: { frien
           <ChannelRow icon="home" name="Seus Cenários" href={appHomeHref} linkAs={PendingLink} active={path === appHomeHref} onClick={closeDrawer} />
           <ChannelRow icon="map" name="Explorar" href={exploreHref} linkAs={PendingLink} active={path === exploreHref} onClick={closeDrawer} />
           <ChannelRow icon="box" name="Pacotes" href={packsHref} linkAs={PendingLink} active={path.startsWith(packsHref)} onClick={closeDrawer} />
+          <ChannelRow icon="sheet" name="Modelos de ficha" href={templatesHref} linkAs={PendingLink} active={path.startsWith(templatesHref)} onClick={closeDrawer} />
           <ChannelRow icon="book" name="Aventuras" href="/a" linkAs={PendingLink} active={path.startsWith("/a/") || path === "/a"} onClick={closeDrawer} />
           <ChannelRow
             icon="users"

@@ -10,6 +10,7 @@ import type { BodySlot } from "@/lib/sheets/equipment";
 import { addNode, makeNode, mergeTabs, moveInto, newTab, splitIntoTabs, usedSingletons } from "@/lib/sheets/ficha/factory";
 import { NODE_TYPES, SINGLETONS, hasKey, isContainer, type AnyNode, type Currency, type NodeType, type SheetTemplate, type SheetValues } from "@/lib/sheets/ficha/model";
 import { normalizeTemplate } from "@/lib/sheets/ficha/normalize";
+import { downloadTemplate, parseTemplateFile } from "@/lib/sheets/ficha/file";
 import { PRESETS } from "@/lib/sheets/ficha/presets";
 import { cloneNode, findNode, hasTabs, keysInScope, mapNode, moveSibling, newId, removeNode, walk } from "@/lib/sheets/ficha/tree";
 import { applyOverflow } from "@/lib/sheets/ficha/values";
@@ -98,28 +99,17 @@ export function SheetEditor({
     });
   }
 
-  function exportJson() {
-    const blob = new Blob([JSON.stringify({ fellowship: "modelo-de-ficha", nome: name, modelo: normalizeTemplate(t) }, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${name.trim() || "ficha"}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+  const exportJson = () => downloadTemplate(name, t);
 
   async function importJson(file: File | undefined) {
     if (!file) return;
-    try {
-      const data = JSON.parse(await file.text()) as { nome?: unknown; modelo?: unknown };
-      const modelo = normalizeTemplate(data.modelo ?? data);
-      if (!modelo.raiz.length) throw new Error();
-      change(modelo);
-      if (typeof data.nome === "string" && data.nome.trim()) setName(data.nome.slice(0, 60));
+    const parsed = parseTemplateFile(await file.text());
+    if (parsed) {
+      change(parsed.modelo);
+      if (parsed.nome) setName(parsed.nome);
       setSelected(null);
       toast.success("Modelo importado", "Confira e salve.");
-    } catch {
-      toast.error("Arquivo inválido", "Escolha um modelo de ficha exportado pelo Fellowship.");
-    }
+    } else toast.error("Arquivo inválido", "Escolha um modelo de ficha exportado pelo Fellowship.");
     if (importRef.current) importRef.current.value = "";
   }
 

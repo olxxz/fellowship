@@ -21,3 +21,6 @@ export const characterHref = (spaceId: string, campaignId: string, characterId: 
 export const compendiumHref = (spaceId: string, number?: number) => `/c/${spaceId}/compendio${number ? `?n=${number}` : ""}`;
 export const packsHref = "/pacotes";
 export const packHref = (id: string) => `/pacotes/${id}`;
+export const templatesHref = "/modelos";
+/** Editor de um modelo seu; "novo" com `de` (ponto de partida: zero, simples, homebrew, dnd) cria um. */
+export const templateHref = (id: string, de?: string) => `/modelos/${id}${de ? `?de=${encodeURIComponent(de)}` : ""}`;

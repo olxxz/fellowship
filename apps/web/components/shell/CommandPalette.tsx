@@ -109,6 +109,7 @@ export function CommandPalette() {
       { id: "explore", label: "Explorar Cenários", icon: "map", group: "Ir para", run: () => go(exploreHref) },
       { id: "adventures", label: "Aventuras", icon: "book", group: "Ir para", run: () => go("/a") },
       { id: "packs", label: "Pacotes", hint: "armas, itens, criaturas", icon: "box", group: "Ir para", run: () => go("/pacotes") },
+      { id: "templates", label: "Modelos de ficha", hint: "fichas suas, do zero ou de um pronto", icon: "sheet", group: "Ir para", run: () => go("/modelos") },
       { id: "profile", label: "Meu perfil", icon: "users", group: "Ir para", run: () => go(myProfileHref) },
       { id: "account", label: "Configurações", hint: "perfil, notificações, voz, aparência", icon: "settings", group: "Ir para", run: () => go(editProfileHref) },
     );
