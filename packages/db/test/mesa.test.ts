@@ -54,6 +54,27 @@ describe("mesa: cena, sessões e modelos de ficha", () => {
     expect(await all(db, "select 1 from public.campaign_sessions where ended_at is null")).toHaveLength(0);
   });
 
+  it("pausa: só o mestre; todos da campanha veem o fim; encerrar a sessão encerra a pausa", async () => {
+    await as(db, ana, () => db.query("select public.set_pause($1, 10, '  pizza chegou  ')", [campaign]));
+    const p = await as(db, bruno, () => one<{ mins: number; pausa_nota: string }>(db, "select round(extract(epoch from pausa_ate - now()) / 60) as mins, pausa_nota from public.campaigns where id = $1", [campaign]));
+    expect(Number(p.mins)).toBe(10);
+    expect(p.pausa_nota).toBe("pizza chegou");
+    await expect(as(db, bruno, () => db.query("select public.set_pause($1, 5)", [campaign]))).rejects.toThrow(/Só o mestre/);
+    await expect(as(db, bruno, () => db.query("update public.campaigns set pausa_ate = null where id = $1", [campaign]))).rejects.toThrow(/permission denied/);
+    await expect(as(db, ana, () => db.query("select public.set_pause($1, 0)", [campaign]))).rejects.toThrow(/1 a 120/);
+    await expect(as(db, ana, () => db.query("select public.set_pause($1, 121)", [campaign]))).rejects.toThrow(/1 a 120/);
+    await expect(as(db, ana, () => db.query("select public.set_pause($1, 5, $2)", [campaign, "x".repeat(61)]))).rejects.toThrow(/60 caracteres/);
+    // Sem motivo, o anterior some.
+    await as(db, ana, () => db.query("select public.set_pause($1, 3)", [campaign]));
+    expect((await one<{ pausa_nota: string | null }>(db, "select pausa_nota from public.campaigns where id = $1", [campaign])).pausa_nota).toBeNull();
+    await as(db, ana, () => db.query("select public.set_pause($1, null)", [campaign]));
+    expect((await one<{ pausa_ate: string | null }>(db, "select pausa_ate from public.campaigns where id = $1", [campaign])).pausa_ate).toBeNull();
+    await as(db, ana, () => db.query("select public.start_session($1)", [campaign]));
+    await as(db, ana, () => db.query("select public.set_pause($1, 15)", [campaign]));
+    await as(db, ana, () => db.query("select public.end_session($1)", [campaign]));
+    expect((await one<{ pausa_ate: string | null }>(db, "select pausa_ate from public.campaigns where id = $1", [campaign])).pausa_ate).toBeNull();
+  });
+
   it("modelos de ficha: do dono; o mestre usa o dele na campanha e quem joga passa a ler", async () => {
     const tpl = await as(db, ana, async () => (await one<{ id: string }>(db, "insert into public.sheet_templates (name, base, config) values ('Minha ficha', 'dnd2024', '{}') returning id")).id);
     expect(await as(db, bruno, () => all(db, "select 1 from public.sheet_templates"))).toHaveLength(0);

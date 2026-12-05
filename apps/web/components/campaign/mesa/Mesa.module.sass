@@ -1165,3 +1165,66 @@
       opacity: 0.35
     @include reduced-motion
       transition: none
+
+// Pausa com cronômetro: no alto do palco, para todos. Só aparece e some (opacidade), sem movimento.
+.pause
+  position: absolute
+  top: var(--space-4)
+  left: 50%
+  z-index: 6
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  justify-content: center
+  gap: var(--space-2) var(--space-3)
+  max-width: calc(100% - 2 * var(--space-4))
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4)
+  border: 1px solid color-mix(in srgb, var(--mesa-gold) 45%, var(--border))
+  border-radius: var(--radius-lg)
+  background: color-mix(in srgb, var(--bg-content) 94%, transparent)
+  box-shadow: var(--shadow-popover)
+  translate: -50% 0
+  animation: bubble-in 200ms ease-out both
+  @include reduced-motion
+    animation: none
+  &[data-over]
+    border-color: var(--mesa-gold)
+
+.pauseLabel
+  @include text-overline
+  color: var(--mesa-gold)
+
+.pauseTime
+  @include text-number-xl
+  font-variant-numeric: tabular-nums
+  color: var(--text)
+
+.pauseNote
+  @include text-body-sm
+  color: var(--text-muted)
+  max-width: 28ch
+  overflow-wrap: anywhere
+
+.pauseActions
+  display: flex
+  gap: var(--space-1)
+
+.pauseHelp
+  margin: 0
+  @include text-body-sm
+  color: var(--text-muted)
+
+.pauseChoices
+  display: grid
+  grid-template-columns: repeat(3, 1fr)
+  gap: var(--space-2)
+
+.pauseCustom
+  display: flex
+  gap: var(--space-2)
+  > input
+    flex: 1
+    min-width: 0
+
+.srOnly
+  @include visually-hidden

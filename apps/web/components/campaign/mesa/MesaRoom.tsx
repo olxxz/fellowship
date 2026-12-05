@@ -40,6 +40,8 @@ import { setCurrentMesa } from "@/lib/currentMesa";
 import { createNpc } from "@/lib/npc";
 import { useTranscriber } from "@/lib/useTranscriber";
 import { useHotkey } from "@/lib/hotkeys";
+import { PauseBanner, PauseButton } from "./Pause";
+import { useCampaignLive, type MesaPause } from "./useCampaignLive";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
 
@@ -124,6 +126,7 @@ export function MesaRoom(props: {
   const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
   // Combate: o da cena aberta (ou o conjunto, de várias cenas).
   const combat = useCombats(campaign.id);
+  const { pause, setPause } = useCampaignLive(campaign);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
   const currentCombatant = activeCombat ? (ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null) : null;
   const grid: GridSpec = gridPreview ?? { cell: scene?.grid_cell ?? null, x: 0, y: 0, show: scene?.grid_show ?? true };
@@ -606,6 +609,7 @@ export function MesaRoom(props: {
       </span>
       {isMaster && (
         <span className={styles.headerGroup} role="group" aria-label="Sessão">
+          <PauseButton campaignId={campaign.id} pause={pause} onChange={setPause} compact />
           <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact side="bottom" />
         </span>
       )}
@@ -630,6 +634,7 @@ export function MesaRoom(props: {
           onClick={() => voice.setMuted(!voice.muted)}
         />
       )}
+      {mapMode && isMaster && <PauseButton campaignId={campaign.id} pause={pause} onChange={setPause} compact />}
       {mapMode && isMaster && <SessionButton spaceId={spaceId} campaign={campaign} session={session} compact side="bottom" />}
       <IconButton variant="ghost" icon="immersive" label="Modo imersivo: só o mapa" aria-pressed={immersive} onClick={() => setImmersive(!immersive)} />
       <Menu.Root>
@@ -886,7 +891,18 @@ export function MesaRoom(props: {
                   <span className={styles.sceneName}>{campaign.scene_name ?? campaign.name}</span>
                 </div>
                 {isMaster && (
-                  <MasterTools spaceId={spaceId} campaign={campaign} session={session} meId={me.id} api={map} viewId={viewId} setViewId={setViewId} onHandout={() => setHandoutOpen(true)} />
+                  <MasterTools
+                    spaceId={spaceId}
+                    campaign={campaign}
+                    session={session}
+                    meId={me.id}
+                    api={map}
+                    viewId={viewId}
+                    setViewId={setViewId}
+                    onHandout={() => setHandoutOpen(true)}
+                    pause={pause}
+                    onPause={setPause}
+                  />
                 )}
               </div>
               {seatCards}
@@ -894,6 +910,7 @@ export function MesaRoom(props: {
           )}
 
           <DiceStage ref={dice} campaignId={campaign.id} meId={me.id} />
+          <PauseBanner campaignId={campaign.id} pause={pause} isMaster={isMaster} onChange={setPause} />
           {activeCombat && (
             <InitiativeBar
               combat={activeCombat}
@@ -1445,6 +1462,8 @@ function MasterTools({
   viewId,
   setViewId,
   onHandout,
+  pause,
+  onPause,
 }: {
   spaceId: string;
   campaign: Campaign;
@@ -1454,6 +1473,8 @@ function MasterTools({
   viewId: string | null;
   setViewId: (id: string | null) => void;
   onHandout: () => void;
+  pause: MesaPause | null;
+  onPause: (p: MesaPause | null) => void;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -1462,6 +1483,7 @@ function MasterTools({
   return (
     <div className={styles.tools} role="group" aria-label="Ferramentas do mestre">
       <SessionButton spaceId={spaceId} campaign={campaign} session={session} />
+      <PauseButton campaignId={campaign.id} pause={pause} onChange={onPause} />
       <Popover.Root>
         <Popover.Trigger render={<Button icon="gallery">Fundo</Button>} />
         <Popover.Popup title="Fundo da Mesa">

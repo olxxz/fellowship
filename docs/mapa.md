@@ -120,6 +120,8 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
 - ✅ Ficha: arrastar a borda para alargar; fixar fichas na mesa (janelas arrastáveis e redimensionáveis).
 - ✅ Dicas ao passar o mouse em todos os botões de ícone.
 - ✅ Encerrar sessão em vermelho, com confirmação; reabrir a última sessão.
+- ✅ Pausa com cronômetro: o mestre escolhe 5, 10, 15 minutos (ou outro tempo, até 120) e um motivo; todos veem o tempo correr no alto do palco. O mestre dá mais 5 minutos ou volta antes; encerrar a sessão encerra a pausa.
+- ✅ A Mesa acompanha a campanha ao vivo: abrir ou encerrar a sessão, trocar o fundo ou chamar o grupo aparece para todos sem recarregar.
 - 🔜 Arrastar e reposicionar câmeras, botões e painéis (salvo por pessoa).
 - 💭 Temas de HUD por campanha.
 
