@@ -280,3 +280,108 @@
   overflow-wrap: anywhere
   em
     color: var(--text)
+
+// Enquete de data da próxima sessão.
+.pollHead
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  justify-content: space-between
+  gap: var(--space-2) var(--space-3)
+
+.pollNote
+  margin: 0
+  @include text-body-sm
+  color: var(--text-muted)
+
+.pollList
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  margin: 0
+  padding: 0
+  list-style: none
+
+.pollItem
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: var(--space-2) var(--space-3)
+  padding: var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-lg)
+
+.pollTop
+  border-color: color-mix(in srgb, var(--mesa-gold) 60%, var(--border))
+  background: color-mix(in srgb, var(--mesa-gold) 6%, transparent)
+
+.pollWhen
+  display: flex
+  flex: 1
+  flex-direction: column
+  gap: 2px
+  min-width: 200px
+  strong
+    @include text-label
+    color: var(--text)
+    text-transform: capitalize
+
+.pollFaces
+  display: flex
+  flex-wrap: wrap
+  gap: 2px
+  margin-top: 2px
+
+.pollAnswers
+  display: inline-flex
+  padding: 2px
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+
+.pollAnswer
+  min-height: 36px
+  padding: 0 var(--space-3)
+  border: 0
+  border-radius: calc(var(--radius-md) - 2px)
+  background: none
+  color: var(--text-muted)
+  font: inherit
+  cursor: pointer
+  &:focus-visible
+    outline: 2px solid var(--accent)
+  &[aria-pressed="true"]
+    background: var(--bg-content)
+    color: var(--text)
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.15)
+    &[data-answer="sim"]
+      color: var(--success)
+    &[data-answer="nao"]
+      color: var(--danger)
+
+.pollForm
+  display: flex
+  flex-direction: column
+  align-items: flex-start
+  gap: var(--space-2)
+  max-width: 420px
+  > input
+    width: 100%
+
+.pollSlot
+  display: flex
+  align-items: center
+  gap: var(--space-1)
+  width: 100%
+
+.pollFormActions
+  display: flex
+  justify-content: flex-end
+  gap: var(--space-2)
+  width: 100%
+
+// A enquete fica no alto da página de Sessões, com o mesmo respiro da lista.
+.pollWrap
+  padding: var(--space-5) var(--space-5) 0
+  max-width: calc(960px + 2 * var(--space-5))
+  &:empty
+    display: none

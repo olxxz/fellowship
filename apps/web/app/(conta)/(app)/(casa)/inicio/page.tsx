@@ -40,6 +40,31 @@ export default async function InicioPage() {
         )
     : { data: [] };
   const liveBy = new Map(((open ?? []) as { campaign_id: string; number: number }[]).map((s) => [s.campaign_id, s.number]));
+  // Enquetes de data abertas em que eu ainda não respondi nada (quem só assiste não entra). Sem a tabela, nada.
+  const voters = campaigns.filter((c) => c.role !== "espectador");
+  const { data: polls } = voters.length
+    ? await supabase
+        .from("session_polls")
+        .select("id, campaign_id")
+        .is("closed_at", null)
+        .in(
+          "campaign_id",
+          voters.map((c) => c.id),
+        )
+    : { data: [] };
+  const openPolls = (polls ?? []) as { id: string; campaign_id: string }[];
+  const { data: myVotes } = openPolls.length
+    ? await supabase
+        .from("session_poll_votes")
+        .select("campaign_id, option:session_poll_options!inner(poll_id)")
+        .eq("user_id", profile.id)
+        .in(
+          "option.poll_id",
+          openPolls.map((p) => p.id),
+        )
+    : { data: [] };
+  const votedIn = new Set(((myVotes ?? []) as { campaign_id: string }[]).map((v) => v.campaign_id));
+  const toVote = voters.filter((c) => openPolls.some((p) => p.campaign_id === c.id) && !votedIn.has(c.id));
   const spaceBy = new Map(spaces.map((s) => [s.id, s]));
   // eslint-disable-next-line react-hooks/purity -- página do servidor, renderizada a cada pedido
   const now = Date.now();
@@ -97,6 +122,26 @@ export default async function InicioPage() {
                 </span>
               </Link>
             ))}
+          </section>
+        )}
+
+        {toVote.length > 0 && (
+          <section className={styles.section}>
+            <h3 className={styles.overline}>Quando é a próxima?</h3>
+            <ul className={styles.upcoming}>
+              {toVote.map((c) => (
+                <li key={c.id}>
+                  <Link href={campaignAppHref(c.space_id, c.id, "sessoes")} className={styles.upcomingItem} style={playerColorStyle(c.color)}>
+                    <Icon name="calendar" size={20} className={styles.upcomingIcon} />
+                    <span className={styles.upcomingText}>
+                      <span className={styles.upcomingName}>{c.name}</span>
+                      <span className={styles.spaceText}>{spaceBy.get(c.space_id)?.name}</span>
+                    </span>
+                    <span className={styles.upcomingWhen}>Responder a enquete</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

@@ -1,8 +1,10 @@
 import type { CampaignSession } from "@fellowship/db";
 import { CampaignSessions } from "@/components/campaign/CampaignSessions";
+import { SessionPoll } from "@/components/campaign/SessionPoll";
 import { SessionMarkers } from "@/components/campaign/SessionMarkers";
 import { ContentHeader } from "@/components/shell/ContentHeader";
 import { loadCampaign } from "@/lib/app/campaign-context";
+import styles from "@/components/campaign/Campaign.module.sass";
 
 type Params = Promise<{ space: string; campaign: string }>;
 
@@ -38,6 +40,20 @@ export default async function SessionsPage({ params, searchParams }: { params: P
   return (
     <>
       <ContentHeader icon="book" title="Sessões" topic={c.campaign.name} />
+      <div className={styles.pollWrap}>
+        <SessionPoll
+          campaignId={campaign}
+          meId={c.profile.id}
+          isMaster={c.isMaster}
+          // Quem joga (e mestra) responde; quem só assiste fica de fora da lista de quem falta.
+          people={c.members
+            .filter((m) => m.role !== "espectador")
+            .map((m) => {
+              const p = c.profiles[m.user_id];
+              return { id: m.user_id, name: p?.display_name ?? "Alguém", avatarUrl: p?.avatar_url ?? null, color: p?.color ?? "#888" };
+            })}
+        />
+      </div>
       <SessionMarkers
         sessions={((sessions ?? []) as CampaignSession[]).map((x) => ({ id: x.id, number: x.number, title: x.title }))}
         markers={(markers ?? []).map((m) => ({ ...m, who: c.profiles[m.created_by as string]?.display_name ?? "Alguém" }))}
