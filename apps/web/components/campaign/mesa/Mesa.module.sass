@@ -513,6 +513,8 @@
   z-index: 40
   height: 10px
   display: flex
+  // A barra guarda a própria altura: a zona encolhe na hora ao sair, e a barra some inteira (não espremida).
+  align-items: flex-start
   justify-content: center
   // Mouse em cima, ou navegando pelo teclado dentro dela. Foco deixado por um clique (o botão que abriu um popup)
   // não segura a barra: tirou o mouse, ela sai.
@@ -992,12 +994,14 @@
       @include focus-ring
 
 // Modo imersivo: a barra de cima (ao passar o mouse) empurra a iniciativa e as câmeras para baixo.
-.immersiveZone:hover ~ .mesa .initiative, .immersiveZone:has(:focus-visible) ~ .mesa .initiative
-  top: calc(var(--space-3) + 60px)
-.immersiveZone:hover ~ .mesa .hudTop, .immersiveZone:has(:focus-visible) ~ .mesa .hudTop
-  top: calc(var(--space-3) + 60px)
+// Tudo o que fica no alto (no lugar padrão ou arrastado para lá) desce 60px pela variável --hud-push.
+.immersiveZone:hover ~ .mesa, .immersiveZone:has(:focus-visible) ~ .mesa
+  --hud-push: 60px
+@include desktop
+  .mesaImmersive .initiative, .mesaImmersive .hudTop, .mesaImmersive .hudTools
+    top: calc(var(--space-3) + var(--hud-push, 0px))
 // Descem e sobem junto com a barra (sem pular de lugar).
-.mesaImmersive .initiative, .mesaImmersive .hudTop
+.mesaImmersive .initiative, .mesaImmersive [data-peca]
   transition: top 160ms ease-out
   @include reduced-motion
     transition: none
@@ -1788,18 +1792,22 @@
   .gameHud, .ghIdle
     left: auto
     right: var(--space-3)
-  .gameHud
-    flex-direction: row-reverse
-  .ghTop
-    justify-content: flex-end
   .feed
     left: calc(var(--space-3) + 64px)
     right: auto
+// Do lado esquerdo da tela (pelo arranjo ou arrastado para lá), o chat vira: mensagens e retrato à esquerda.
+.stageMap[data-chat-lado="esquerda"]
   .feedItem
     flex-direction: row
     align-self: flex-start
   .feedBody
     align-items: flex-start
+// Do lado direito, o HUD do personagem vira: retrato à direita, barras para dentro da tela.
+.stageMap[data-hud-lado="direita"]
+  .gameHud
+    flex-direction: row-reverse
+  .ghTop
+    justify-content: flex-end
 .stageMap[data-sem-retratos] .hudTop, .stageMap[data-sem-hud] .gameHud, .stageMap[data-sem-hud] .ghIdle, .stageMap[data-sem-chat] .feed
   display: none
 
@@ -1950,6 +1958,20 @@
     cursor: grabbing
     outline-style: solid
     z-index: 30 !important
+  // Canto de baixo à direita: puxar muda o tamanho.
+  &::before
+    content: ""
+    position: absolute
+    right: -3px
+    bottom: -3px
+    z-index: 2
+    width: 14px
+    height: 14px
+    border-right: 3px solid var(--accent)
+    border-bottom: 3px solid var(--accent)
+    border-radius: 0 0 4px 0
+    cursor: nwse-resize
+    pointer-events: none
 
 // No meio do palco: o alto e as bordas são onde as peças costumam ficar.
 .layoutEditBar

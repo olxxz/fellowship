@@ -30,7 +30,14 @@ export interface PiecePos {
   y: number;
   w: number;
   ht: number;
+  /** Tamanho escolhido: o chat guarda largura e altura (`w`, `ht`); as outras peças, uma escala (1 = normal). */
+  sized?: boolean;
+  z?: number;
 }
+
+/** Limites da escala das ferramentas (menor e maior). */
+const MIN_Z = 0.7;
+const MAX_Z = 1.8;
 
 /** As peças que dá para arrastar (o atributo data-peca de cada uma). */
 export const PIECES = ["ferramentas", "retratos", "personagem", "chat", "barra"] as const;
@@ -63,7 +70,8 @@ function cleanPos(raw: unknown): Record<string, PiecePos> {
     if (!p || (p.h !== "l" && p.h !== "r") || (p.v !== "t" && p.v !== "b")) continue;
     const [x, y, w, ht] = [n(p.x), n(p.y), n(p.w), n(p.ht)];
     if (x === null || y === null || w === null || ht === null) continue;
-    out[id] = { h: p.h, v: p.v, x, y, w, ht };
+    const z = typeof p.z === "number" && Number.isFinite(p.z) ? Math.max(MIN_Z, Math.min(MAX_Z, Math.round(p.z * 100) / 100)) : undefined;
+    out[id] = { h: p.h, v: p.v, x, y, w, ht, ...(p.sized ? { sized: true } : {}), ...(z && z !== 1 ? { z } : {}) };
   }
   return out;
 }
@@ -99,14 +107,21 @@ export function useMesaLayout(): [MesaLayout, (l: MesaLayout) => void] {
 }
 
 /** Atributos para o palco: o CSS posiciona as peças a partir deles. */
-export const layoutAttrs = (l: MesaLayout, editing = false) => ({
-  "data-mesa-palco": "",
-  "data-editando": editing ? "" : undefined,
-  "data-arranjo": l.arranjo,
+export const layoutAttrs = (l: MesaLayout, editing = false) => {
+  // De que lado estão o chat e o HUD: passou do meio, as mensagens e o retrato viram para o outro lado.
+  const mirrored = l.arranjo !== "padrao";
+  const side = (id: string, fallback: "l" | "r") => (l.pos[id] ? l.pos[id]!.h : fallback);
+  return {
+    "data-mesa-palco": "",
+    "data-editando": editing ? "" : undefined,
+    "data-arranjo": l.arranjo,
+    "data-chat-lado": side("chat", mirrored ? "l" : "r") === "l" ? "esquerda" : "direita",
+    "data-hud-lado": side("personagem", mirrored ? "r" : "l") === "r" ? "direita" : "esquerda",
   "data-sem-retratos": l.retratos ? undefined : "",
   "data-sem-hud": l.hud ? undefined : "",
-  "data-sem-chat": l.chat ? undefined : "",
-});
+    "data-sem-chat": l.chat ? undefined : "",
+  };
+};
 
 const ARRANJOS: Array<{ id: MesaLayout["arranjo"]; nome: string; ajuda: string }> = [
   { id: "padrao", nome: "Padrão", ajuda: "Retratos no alto à esquerda, seu personagem embaixo à esquerda, chat à direita." },
@@ -170,6 +185,8 @@ export function LayoutButton({ layout, onChange, onEdit }: { layout: MesaLayout;
 
 /** Folga mínima entre a peça e a borda do palco. */
 const GAP = 8;
+/** O canto de baixo à direita (em px) que muda o tamanho, no modo de organizar. */
+const HANDLE = 18;
 
 /** A posição da peça (com um deslocamento) presa ao canto mais perto do palco. */
 function pieceAt(el: HTMLElement, root: HTMLElement, dx: number, dy: number): PiecePos {
@@ -200,9 +217,12 @@ export function freeLayoutCss(pos: Record<string, PiecePos>): string {
     const hx = `clamp(${GAP}px, ${p.x}px, calc(100% - ${p.w}px - ${GAP}px))`;
     const vy = `clamp(${GAP}px, ${p.y}px, calc(100% - ${p.ht}px - ${GAP}px))`;
     const h = p.h === "l" ? `left: ${hx} !important; right: auto !important;` : `right: ${hx} !important; left: auto !important;`;
-    const v = p.v === "t" ? `top: ${vy} !important; bottom: auto !important;` : `bottom: ${vy} !important; top: auto !important;`;
-    const size = id === "chat" ? `height: min(${p.ht}px, calc(100% - ${2 * GAP}px)) !important;` : "";
-    return `[data-mesa-palco] [data-peca="${id}"] { ${h} ${v} ${size} transform: none !important; translate: none !important; }`;
+    // Presa no alto: desce junto quando a barra do modo imersivo aparece (--hud-push).
+    const v = p.v === "t" ? `top: calc(${vy} + var(--hud-push, 0px)) !important; bottom: auto !important;` : `bottom: ${vy} !important; top: auto !important;`;
+    const size = id === "chat" ? `${p.sized ? `width: min(${p.w}px, calc(100% - ${2 * GAP}px)) !important;` : ""} height: min(${p.ht}px, calc(100% - ${2 * GAP}px)) !important;` : "";
+    // A escala cresce a partir do canto preso (ele fica no lugar; a peça cresce para dentro do palco).
+    const zoom = p.z ? `scale: ${p.z} !important; transform-origin: ${p.v === "t" ? "top" : "bottom"} ${p.h === "l" ? "left" : "right"} !important;` : "translate: none !important;";
+    return `[data-mesa-palco] [data-peca="${id}"] { ${h} ${v} ${size} transform: none !important; ${zoom} }`;
   });
   return rules.length ? `@media ${DESKTOP} { ${rules.join(" ")} }` : "";
 }
@@ -217,10 +237,22 @@ export function LayoutEditor({ stage, layout, onChange, onDone }: { stage: RefOb
   useEffect(() => {
     const root = stage.current;
     if (!root) return;
-    let drag: { el: HTMLElement; id: string; sx: number; sy: number; dx: number; dy: number; pointer: number } | null = null;
+    let drag: {
+      el: HTMLElement;
+      id: string;
+      sx: number;
+      sy: number;
+      dx: number;
+      dy: number;
+      pointer: number;
+      /** Pegou pelo canto de baixo à direita: muda o tamanho em vez de mover. */
+      resize: { w: number; h: number; z: number } | null;
+    } | null = null;
 
-    const commit = (el: HTMLElement, id: string, dx: number, dy: number) => {
-      onChange({ ...layout, pos: { ...layout.pos, [id]: pieceAt(el, root, dx, dy) } });
+    const commit = (el: HTMLElement, id: string, dx: number, dy: number, extra: Partial<PiecePos> = {}) => {
+      const prev = layout.pos[id];
+      const keep = { ...(prev?.sized ? { sized: true } : {}), ...(prev?.z ? { z: prev.z } : {}) };
+      onChange({ ...layout, pos: { ...layout.pos, [id]: { ...pieceAt(el, root, dx, dy), ...keep, ...extra } } });
     };
 
     const down = (e: PointerEvent) => {
@@ -230,7 +262,10 @@ export function LayoutEditor({ stage, layout, onChange, onDone }: { stage: RefOb
       e.stopPropagation();
       const id = el.dataset.peca!;
       setPicked(id);
-      drag = { el, id, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, pointer: e.pointerId };
+      const r = el.getBoundingClientRect();
+      const corner = e.clientX > r.right - HANDLE && e.clientY > r.bottom - HANDLE;
+      const z = layout.pos[id]?.z ?? 1;
+      drag = { el, id, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, pointer: e.pointerId, resize: corner ? { w: r.width, h: r.height, z } : null };
       el.setPointerCapture(e.pointerId);
       el.dataset.arrastando = "";
     };
@@ -239,15 +274,30 @@ export function LayoutEditor({ stage, layout, onChange, onDone }: { stage: RefOb
       drag.dx = e.clientX - drag.sx;
       drag.dy = e.clientY - drag.sy;
       // Direto no elemento, sem o React: o arrasto acompanha o mouse em todo quadro.
-      drag.el.style.setProperty("translate", `${drag.dx}px ${drag.dy}px`, "important");
+      const rs = drag.resize;
+      if (!rs) return void drag.el.style.setProperty("translate", `${drag.dx}px ${drag.dy}px`, "important");
+      if (drag.id === "chat") {
+        drag.el.style.setProperty("width", `${Math.max(220, rs.w + drag.dx)}px`, "important");
+        drag.el.style.setProperty("height", `${Math.max(160, rs.h + drag.dy)}px`, "important");
+      } else {
+        // Ferramentas: crescem por igual, a partir do canto de cima à esquerda enquanto puxa.
+        const z = Math.max(MIN_Z, Math.min(MAX_Z, (rs.z * (rs.w + drag.dx)) / rs.w));
+        drag.el.style.setProperty("transform-origin", "top left", "important");
+        drag.el.style.setProperty("scale", String(z), "important");
+      }
     };
     const up = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.pointer) return;
-      const { el, id, dx, dy } = drag;
+      const { el, id, dx, dy, resize } = drag;
       drag = null;
       delete el.dataset.arrastando;
       el.style.removeProperty("translate");
-      if (dx || dy) commit(el, id, dx, dy);
+      if (resize && (dx || dy)) {
+        // Mede com o tamanho novo ainda aplicado; o CSS guardado assume no quadro seguinte.
+        const z = id === "chat" ? undefined : Math.round(Math.max(MIN_Z, Math.min(MAX_Z, (resize.z * (resize.w + dx)) / resize.w)) * 100) / 100;
+        commit(el, id, 0, 0, id === "chat" ? { sized: true } : { z });
+        requestAnimationFrame(() => ["width", "height", "scale", "transform-origin"].forEach((k) => el.style.removeProperty(k)));
+      } else if (dx || dy) commit(el, id, dx, dy);
     };
     // Captura: o toque não chega aos botões e ao mapa por baixo enquanto organiza.
     root.addEventListener("pointerdown", down, true);
@@ -280,7 +330,8 @@ export function LayoutEditor({ stage, layout, onChange, onDone }: { stage: RefOb
       const step = e.shiftKey ? 32 : 8;
       const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
       const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
-      const p = pieceAt(el, stage.current!, dx, dy);
+      const prev = layout.pos[picked];
+      const p = { ...pieceAt(el, stage.current!, dx, dy), ...(prev?.sized ? { sized: true } : {}), ...(prev?.z ? { z: prev.z } : {}) };
       onChange({ ...layout, pos: { ...layout.pos, [picked]: p } });
     };
     window.addEventListener("keydown", key);
@@ -289,7 +340,7 @@ export function LayoutEditor({ stage, layout, onChange, onDone }: { stage: RefOb
 
   return (
     <div className={styles.layoutEditBar} role="toolbar" aria-label="Organizando a tela">
-      <span>Arraste as peças para onde quiser. Setas movem a última tocada.</span>
+      <span>Arraste as peças para onde quiser; o canto de baixo à direita muda o tamanho. Setas movem a última tocada.</span>
       <Button variant="ghost" onClick={() => onChange({ ...layout, pos: {} })}>
         Voltar ao padrão
       </Button>
