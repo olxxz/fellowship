@@ -235,10 +235,14 @@
   inset: 0
   z-index: 5
   pointer-events: none
+  // Escondida de vez quando some (não só transparente): o navegador para de compor o canvas por cima do mapa.
+  visibility: hidden
   opacity: 0
-  transition: opacity 300ms ease-out
+  transition: opacity 300ms ease-out, visibility 0s linear 300ms
   &[data-visible]
+    visibility: visible
     opacity: 1
+    transition: opacity 300ms ease-out
   canvas
     width: 100% !important
     height: 100% !important
@@ -383,8 +387,7 @@
 
 %hudGlass
   border: 1px solid color-mix(in srgb, var(--border) 80%, transparent)
-  background: color-mix(in srgb, var(--bg-content) 82%, transparent)
-  backdrop-filter: blur(10px)
+  background: color-mix(in srgb, var(--bg-content) 95%, transparent)
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.3)
 
 // Topo: cena e câmeras (retratos/vídeo), à esquerda; não bloqueia o mapa fora dos cards.
@@ -600,8 +603,7 @@
       width: min(360px, 34vw)
       border: 1px solid color-mix(in srgb, var(--border) 70%, transparent)
       border-radius: var(--radius-xl)
-      background: color-mix(in srgb, var(--bg-content) 80%, transparent)
-      backdrop-filter: blur(12px)
+      background: color-mix(in srgb, var(--bg-content) 95%, transparent)
       box-shadow: 0 10px 30px rgb(0 0 0 / 0.35)
       overflow: hidden
 
@@ -855,8 +857,7 @@
   padding: 6px 10px
   border: 1px solid color-mix(in srgb, var(--player-color, var(--border)) 45%, var(--border))
   border-radius: var(--radius-lg) 4px var(--radius-lg) var(--radius-lg)
-  background: color-mix(in srgb, var(--bg-content) 88%, transparent)
-  backdrop-filter: blur(6px)
+  background: color-mix(in srgb, var(--bg-content) 95%, transparent)
   color: var(--text)
   text-shadow: none
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.25)
@@ -877,8 +878,7 @@
   padding: 4px 6px 4px var(--space-3)
   border: 1px solid var(--border)
   border-radius: var(--radius-xl)
-  background: color-mix(in srgb, var(--bg-content) 88%, transparent)
-  backdrop-filter: blur(10px)
+  background: color-mix(in srgb, var(--bg-content) 95%, transparent)
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.3)
   @include mobile
     top: auto
@@ -1113,8 +1113,7 @@
   margin-left: -22px
   border: 1px solid var(--border)
   border-radius: 99px
-  background: color-mix(in srgb, var(--bg-content) 80%, transparent)
-  backdrop-filter: blur(10px)
+  background: color-mix(in srgb, var(--bg-content) 95%, transparent)
   color: var(--text-muted)
   &:focus-visible
     @include focus-ring

@@ -95,14 +95,22 @@ export function MapBoard({
 }) {
   const { data, pings, rpc, ping, dragRef, moveLocal } = api;
   const viewport = useRef<HTMLDivElement>(null);
+  const floor = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
+  const gridEl = useRef<HTMLDivElement>(null);
+  const zoomLabel = useRef<HTMLSpanElement>(null);
   // Proporção (altura/largura) de cada imagem de mapa, lida ao carregar.
   const [aspects, setAspects] = useState<Record<string, number>>({});
-  const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
-  const viewRef = useRef(view);
-  useEffect(() => {
-    viewRef.current = view;
-  }, [view]);
+  /*
+   * A vista (deslocamento e zoom) não passa pelo React: arrastar e dar zoom mudam só o transform das camadas, uma vez
+   * por quadro (paint). Assim as fichas e as imagens não são redesenhadas pelo React a cada movimento do dedo. O que
+   * fica em tela fora das camadas (moldura e barrinha do selecionado) acompanha por variáveis CSS (--vx, --vy, --z);
+   * `settled` é a vista de quando o gesto para, para as poucas decisões que dependem dela (barrinha em cima ou embaixo).
+   */
+  const viewRef = useRef<View>({ x: 0, y: 0, z: 1 });
+  const [settled, setSettled] = useState<View>(viewRef.current);
+  const frame = useRef(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [dragging, setDragging] = useState<string | null>(null);
   const [panning, setPanning] = useState(false);
   const [ctx, setCtx] = useState<CtxTarget>(null);
@@ -120,8 +128,9 @@ export function MapBoard({
   // Toque em andamento no fundo (ou sobre uma ficha não selecionada): se não andar, vira um toque que seleciona.
   const press = useRef<{ id: number; x: number; y: number; target: string | null; moved: boolean; multi: boolean } | null>(null);
   const lastTap = useRef<{ id: string; t: number } | null>(null);
-  // Arrasto de uma ficha selecionada (começa só depois de andar uns pixels: um toque não a empurra).
-  const tokenDrag = useRef<{ id: string; x0: number; y0: number; dx: number; dy: number; started: boolean } | null>(null);
+  // Arrasto de uma ficha selecionada (começa só depois de andar uns pixels: um toque não a empurra). Enquanto arrasta,
+  // só o elemento dela anda (style direto); os dados mudam uma vez, ao soltar.
+  const tokenDrag = useRef<{ id: string; el: HTMLElement; x0: number; y0: number; dx: number; dy: number; started: boolean } | null>(null);
 
   const byChar = new Map(characters.map((c) => [c.id, c]));
   const sceneTokens = data.tokens.filter((t) => t.scene_id === scene.id);
@@ -146,6 +155,77 @@ export function MapBoard({
     converting.current = scene.id;
     void rpc("convert_legacy_scene", { p_scene: scene.id, p_aspect: legacyAspect });
   }, [isMaster, scene.id, scene.legacy_cols, legacyAspect, rpc]);
+
+  /** Escreve a vista atual nas camadas (transform), no pontilhado, na grade e na porcentagem do zoom. */
+  const paint = useCallback(() => {
+    frame.current = 0;
+    const vp = viewport.current;
+    if (!vp) return;
+    const v = viewRef.current;
+    const transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
+    if (floor.current) floor.current.style.transform = transform;
+    if (board.current) board.current.style.transform = transform;
+    const cell = `${CELL * v.z}px ${CELL * v.z}px`;
+    vp.style.setProperty("--z", String(v.z));
+    vp.style.setProperty("--vx", `${v.x}px`);
+    vp.style.setProperty("--vy", `${v.y}px`);
+    vp.style.backgroundSize = cell;
+    vp.style.backgroundPosition = `${v.x}px ${v.y}px`;
+    const g = gridEl.current;
+    if (g) {
+      // Muito afastado a grade vira um borrão: some.
+      g.style.display = CELL * v.z >= 8 ? "" : "none";
+      g.style.backgroundSize = cell;
+      g.style.backgroundPosition = `${v.x - 0.5}px ${v.y - 0.5}px`;
+    }
+    if (zoomLabel.current) zoomLabel.current.textContent = `${Math.round(v.z * 100)}%`;
+  }, []);
+
+  /** O gesto parou: as camadas voltam a ser desenhadas nítidas no zoom novo, e o React fica sabendo da vista. */
+  const settle = useCallback(() => {
+    clearTimeout(settleTimer.current);
+    const vp = viewport.current;
+    if (!vp) return;
+    delete vp.dataset.moving;
+    const v = viewRef.current;
+    const r = vp.getBoundingClientRect();
+    lastCenter = { x: (r.width / 2 - v.x) / (CELL * v.z), y: (r.height / 2 - v.y) / (CELL * v.z) };
+    setSettled(v);
+  }, []);
+
+  /** Durante o gesto: muda a vista e pinta no próximo quadro (vários eventos no mesmo quadro viram uma pintura só). */
+  const moveView = useCallback(
+    (next: (v: View) => View) => {
+      viewRef.current = next(viewRef.current);
+      // Enquanto mexe, as camadas viram uma imagem só que o navegador só desloca e escala (sem redesenhar).
+      if (viewport.current) viewport.current.dataset.moving = "";
+      frame.current ||= requestAnimationFrame(paint);
+      clearTimeout(settleTimer.current);
+      settleTimer.current = setTimeout(settle, 160);
+    },
+    [paint, settle],
+  );
+
+  /** Vista nova de uma vez (encaixar): pinta já, sem esperar o próximo quadro. */
+  const setView = useCallback(
+    (v: View) => {
+      viewRef.current = v;
+      cancelAnimationFrame(frame.current);
+      paint();
+      settle();
+    },
+    [paint, settle],
+  );
+
+  // A cada renderização (camada nova, grade ligada, zoom em outro lugar), a vista volta a ser escrita no que mudou.
+  useLayoutEffect(paint);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      clearTimeout(settleTimer.current);
+    },
+    [],
+  );
 
   // Encaixa o que existe na cena (imagens e fichas) na tela: ao abrir a cena e no botão.
   const fit = useCallback(() => {
@@ -174,7 +254,7 @@ export function MapBoard({
     const z = Math.min(MAX_Z, Math.max(MIN_Z, Math.min(r.width / w, r.height / h) * 0.92));
     setView({ z, x: (r.width - w * z) / 2 - minX * CELL * z, y: (r.height - h * z) / 2 - minY * CELL * z });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tiles.length, tokens.length, aspects, scene.id]);
+  }, [tiles.length, tokens.length, aspects, scene.id, setView]);
 
   // Encaixa ao abrir a cena e de novo quando as imagens carregam (antes disso a altura delas é desconhecida).
   const ready = tiles.every((t) => t.h || aspects[t.id]);
@@ -184,14 +264,6 @@ export function MapBoard({
     fitted.current = key;
     fit();
   }, [scene.id, ready, fit]);
-
-  // Guarda o centro da vista (para pôr coisas novas ali).
-  useEffect(() => {
-    const vp = viewport.current;
-    if (!vp) return;
-    const r = vp.getBoundingClientRect();
-    lastCenter = { x: (r.width / 2 - view.x) / (CELL * view.z), y: (r.height / 2 - view.y) / (CELL * view.z) };
-  }, [view]);
 
   // Reencaixa se o palco mudar muito de tamanho (chat aberto/fechado, modo imersivo) e o mapa estiver encaixado.
   useEffect(() => {
@@ -207,13 +279,15 @@ export function MapBoard({
     return () => ro.disconnect();
   }, [fit]);
 
-  function zoomAt(factor: number, cx: number, cy: number) {
-    setView((v) => {
-      const z = Math.min(MAX_Z, Math.max(MIN_Z, v.z * factor));
-      const k = z / v.z;
-      return { z, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k };
-    });
-  }
+  const zoomAt = useCallback(
+    (factor: number, cx: number, cy: number) =>
+      moveView((v) => {
+        const z = Math.min(MAX_Z, Math.max(MIN_Z, v.z * factor));
+        const k = z / v.z;
+        return { z, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k };
+      }),
+    [moveView],
+  );
 
   function zoomCenter(factor: number) {
     const r = viewport.current!.getBoundingClientRect();
@@ -234,7 +308,7 @@ export function MapBoard({
       const looksTrackpad = e.deltaX !== 0 || (legacy ? legacy === -3 * e.deltaY && Math.abs(legacy) % 120 !== 0 : e.deltaMode === 0 && !Number.isInteger(e.deltaY));
       if (looksTrackpad) trackpadUntil = now + 400;
       if (!e.ctrlKey && (looksTrackpad || now < trackpadUntil)) {
-        setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+        moveView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
         return;
       }
       const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
@@ -242,7 +316,7 @@ export function MapBoard({
     };
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [moveView, zoomAt]);
 
   /** Ponto da tela → posição no mapa, em quadrados. */
   function toMap(clientX: number, clientY: number) {
@@ -272,6 +346,21 @@ export function MapBoard({
       return even ? o + Math.round((v - o) / c) * c : o + (Math.floor((v - o) / c) + 0.5) * c;
     };
     return { x: f(p.x, ox, cw), y: f(p.y, oy, ch) };
+  }
+
+  /** Põe o elemento de uma ficha/peça numa posição (em quadrados) sem passar pelo React, durante o arrasto. */
+  function place(el: HTMLElement, x: number, y: number) {
+    el.style.left = `${x * CELL}px`;
+    el.style.top = `${y * CELL}px`;
+  }
+
+  /**
+   * Fim do arrasto: a posição final vai para os dados (o React escreve o style). Se ela for igual à de antes (voltou
+   * ao lugar), o React não escreve nada e o elemento ficaria onde o dedo soltou: põe no lugar à mão.
+   */
+  function settlePlace(el: HTMLElement, t: MapToken, x: number, y: number) {
+    if (x === t.x && y === t.y) place(el, x, y);
+    else moveLocal(t.id, x, y);
   }
 
   // Fichas novas (postas pelo mestre: personagens, biblioteca, nova ficha, imagem solta) já entram encaixadas na grade.
@@ -344,18 +433,16 @@ export function MapBoard({
       const z = Math.min(MAX_Z, Math.max(MIN_Z, (g.z * Math.hypot(a.x - b.x, a.y - b.y)) / g.dist));
       const mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
       const k = z / g.view.z;
-      setView({
+      moveView(() => ({
         z,
         x: mid.x - (g.mid.x - g.view.x) * k,
         y: mid.y - (g.mid.y - g.view.y) * k,
-      });
+      }));
       return;
     }
-    setView((v) => ({
-      ...v,
-      x: v.x + e.clientX - prev.x,
-      y: v.y + e.clientY - prev.y,
-    }));
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    if (dx || dy) moveView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
   }
 
   function onBackgroundUp(e: React.PointerEvent) {
@@ -446,7 +533,7 @@ export function MapBoard({
   }
 
   /** Arrastar uma imagem de mapa (mestre, ajustando a cena): encaixa mantendo o alinhamento da grade dela. */
-  const tileStart = useRef<{ id: string; cx: number; cy: number; px: number; py: number; x: number; y: number; started: boolean } | null>(null);
+  const tileStart = useRef<{ id: string; el: HTMLElement; cx: number; cy: number; px: number; py: number; x: number; y: number; started: boolean } | null>(null);
   function tileDrag(t: MapToken) {
     return {
       onPointerDown: (e: React.PointerEvent) => {
@@ -455,7 +542,7 @@ export function MapBoard({
         e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
         const p = toMap(e.clientX, e.clientY);
-        tileStart.current = { id: t.id, cx: e.clientX, cy: e.clientY, px: p.x, py: p.y, x: t.x, y: t.y, started: false };
+        tileStart.current = { id: t.id, el: e.currentTarget as HTMLElement, cx: e.clientX, cy: e.clientY, px: p.x, py: p.y, x: t.x, y: t.y, started: false };
       },
       onPointerMove: (e: React.PointerEvent) => {
         const start = tileStart.current;
@@ -467,7 +554,7 @@ export function MapBoard({
           setDragging(t.id);
         }
         const p = toMap(e.clientX, e.clientY);
-        moveLocal(t.id, start.x + p.x - start.px, start.y + p.y - start.py);
+        place(start.el, start.x + p.x - start.px, start.y + p.y - start.py);
       },
       onPointerUp: (e: React.PointerEvent) => {
         const start = tileStart.current;
@@ -482,7 +569,7 @@ export function MapBoard({
           x = Math.round(x - fx) + fx;
           y = Math.round(y - fy) + fy;
         }
-        moveLocal(t.id, x, y);
+        settlePlace(start.el, t, x, y);
         dragRef.current = null;
         setDragging(null);
         void rpc("set_map_tile", { p_token: t.id, p_x: x, p_y: y, p_w: t.w ?? 20, p_h: t.h ?? null });
@@ -563,7 +650,7 @@ export function MapBoard({
         e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
         const p = toMap(e.clientX, e.clientY);
-        tokenDrag.current = { id: t.id, x0: e.clientX, y0: e.clientY, dx: t.x - p.x, dy: t.y - p.y, started: false };
+        tokenDrag.current = { id: t.id, el: e.currentTarget as HTMLElement, x0: e.clientX, y0: e.clientY, dx: t.x - p.x, dy: t.y - p.y, started: false };
       },
       onPointerMove: (e: React.PointerEvent) => {
         const d = tokenDrag.current;
@@ -575,7 +662,7 @@ export function MapBoard({
           setDragging(t.id);
         }
         const p = toMap(e.clientX, e.clientY);
-        moveLocal(t.id, p.x + d.dx, p.y + d.dy);
+        place(d.el, p.x + d.dx, p.y + d.dy);
       },
       onPointerUp: (e: React.PointerEvent) => {
         const d = tokenDrag.current;
@@ -584,7 +671,7 @@ export function MapBoard({
         if (!d.started) return tap(t.id);
         const m = toMap(e.clientX, e.clientY);
         const p = snap(t, { x: m.x + d.dx, y: m.y + d.dy }, e.altKey);
-        moveLocal(t.id, p.x, p.y);
+        settlePlace(d.el, t, p.x, p.y);
         dragRef.current = null;
         setDragging(null);
         void drop(t.id, p.x, p.y);
@@ -594,10 +681,10 @@ export function MapBoard({
         if (!d || d.id !== t.id) return;
         tokenDrag.current = null;
         if (!d.started) return;
-        const cur = data.tokens.find((x) => x.id === t.id);
+        // Cancelado (o sistema tomou o toque): volta para onde estava.
+        place(d.el, t.x, t.y);
         dragRef.current = null;
         setDragging(null);
-        if (cur) void drop(t.id, cur.x, cur.y);
       },
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.key === "Enter" && t.character_id) return onOpenSheet(t.character_id);
@@ -635,7 +722,8 @@ export function MapBoard({
         <IconButton icon="minus" variant="ghost" label="Afastar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(0.8)} />
       </span>
       <button type="button" className={styles.zoomValue} title="Encaixar o mapa na tela" onClick={fit}>
-        {Math.round(view.z * 100)}%
+        {/* Escrito pelo paint (muda a cada quadro de zoom sem renderizar o React). */}
+        <span ref={zoomLabel} />
       </button>
       <span className={styles.zoomMore}>
         <IconButton icon="plus" variant="ghost" label="Aproximar" tooltipSide={zoomHost ? "right" : "top"} onClick={() => zoomCenter(1.25)} />
@@ -652,12 +740,6 @@ export function MapBoard({
           ref={viewport}
           className={cx(styles.viewport, panning && styles.panning, dropTarget && styles.dropTarget)}
           data-no-swipe=""
-          style={{
-            ["--z" as string]: view.z,
-            // Pontilhado atrás de tudo, seguindo a grade (tela infinita).
-            backgroundSize: `${CELL * view.z}px ${CELL * view.z}px`,
-            backgroundPosition: `${view.x}px ${view.y}px`,
-          }}
           onPointerDown={onBackgroundDown}
           onPointerMove={onBackgroundMove}
           onPointerUp={onBackgroundUp}
@@ -676,7 +758,7 @@ export function MapBoard({
           aria-label={`Mapa: ${scene.name}. Roda do mouse ou pinça para zoom, arraste para mover a vista; toque numa ficha para selecionar e depois arraste para movê-la.`}
         >
           {/* Camada 1: chão e imagens do mapa (peças). */}
-          <div className={styles.board} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
+          <div ref={floor} className={styles.board}>
             {(scene.floor || tiles.length === 0) && <div className={cx(styles.blank, styles.floorInfinite)} data-floor={scene.floor ?? "lajota"} />}
             {tiles.map((t) => (
               <div key={t.id} className={styles.tileWrap}>
@@ -703,11 +785,9 @@ export function MapBoard({
             ))}
           </div>
           {/* Camada 2: grade infinita (linhas centradas na borda dos quadrados). */}
-          {cellPx && grid.show && CELL * view.z >= 8 && (
-            <div className={styles.gridOverlay} aria-hidden="true" style={{ backgroundSize: `${CELL * view.z}px ${CELL * view.z}px`, backgroundPosition: `${view.x - 0.5}px ${view.y - 0.5}px` }} />
-          )}
+          {cellPx && grid.show && <div ref={gridEl} className={styles.gridOverlay} aria-hidden="true" />}
           {/* Camada 3: objetos, fichas e avisos. */}
-          <div ref={board} className={cx(styles.board, styles.boardTop)} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
+          <div ref={board} className={cx(styles.board, styles.boardTop)}>
             {objects.map((t) => (
               <button
                 key={t.id}
@@ -776,10 +856,10 @@ export function MapBoard({
               <div
                 className={styles.frame}
                 style={{
-                  left: view.x + selectedTile.x * CELL * view.z,
-                  top: view.y + selectedTile.y * CELL * view.z,
-                  width: (selectedTile.w ?? 20) * CELL * view.z,
-                  height: tileH(selectedTile) * CELL * view.z,
+                  left: screenX(selectedTile.x * CELL),
+                  top: screenY(selectedTile.y * CELL),
+                  width: scaled((selectedTile.w ?? 20) * CELL),
+                  height: scaled(tileH(selectedTile) * CELL),
                 }}
               >
                 {([0, 1] as const).flatMap((cy) =>
@@ -794,7 +874,7 @@ export function MapBoard({
                   )),
                 )}
               </div>
-              <div className={styles.actionBar} style={barPosition(view.x + (selectedTile.x + (selectedTile.w ?? 20) / 2) * CELL * view.z, view.y + selectedTile.y * CELL * view.z, view.y + (selectedTile.y + tileH(selectedTile)) * CELL * view.z)} onPointerDown={(e) => e.stopPropagation()}>
+              <div className={styles.actionBar} style={barPosition(settled, (selectedTile.x + (selectedTile.w ?? 20) / 2) * CELL, selectedTile.y * CELL, (selectedTile.y + tileH(selectedTile)) * CELL)} onPointerDown={(e) => e.stopPropagation()}>
                 <IconButton icon="minus" variant="ghost" label="Diminuir" onClick={() => scaleTile(selectedTile, 1 / 1.1)} />
                 <IconButton icon="plus" variant="ghost" label="Aumentar" onClick={() => scaleTile(selectedTile, 1.1)} />
                 <IconButton
@@ -834,7 +914,7 @@ export function MapBoard({
             <div className={styles.overlay}>
               <div
                 className={styles.actionBar}
-                style={barPosition(view.x + selectedToken.x * CELL * view.z, view.y + (selectedToken.y - selectedToken.size / 2) * CELL * view.z, view.y + (selectedToken.y + selectedToken.size / 2) * CELL * view.z + 18)}
+                style={barPosition(settled, selectedToken.x * CELL, (selectedToken.y - selectedToken.size / 2) * CELL, (selectedToken.y + selectedToken.size / 2) * CELL, 18)}
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 {canMove(selectedToken) && (
@@ -1150,7 +1230,18 @@ export async function addPreset(rpc: MapApi["rpc"], sceneId: string, p: TokenPre
     });
 }
 
-/** Barrinha de ações acima do que está selecionado (abaixo, se não couber em cima). Em pixels da tela. */
-function barPosition(x: number, top: number, bottom: number): React.CSSProperties {
-  return top > 64 ? { left: x, top: top - 10, transform: "translate(-50%, -100%)" } : { left: x, top: bottom + 10, transform: "translate(-50%, 0)" };
+// Ponto do tabuleiro (em px do mapa, sem zoom) → px da tela, pelas variáveis que o paint escreve no viewport. Assim o
+// que fica por cima das camadas acompanha o arrasto e o zoom sem o React renderizar.
+const screenX = (px: number, extra = 0) => `calc(var(--vx) + ${px}px * var(--z) + ${extra}px)`;
+const screenY = (px: number, extra = 0) => `calc(var(--vy) + ${px}px * var(--z) + ${extra}px)`;
+const scaled = (px: number) => `calc(${px}px * var(--z))`;
+
+/**
+ * Barrinha de ações acima do que está selecionado (abaixo, se não couber em cima). `x`, `top` e `bottom` em px do mapa;
+ * `below` soma px de tela embaixo (o nome da ficha). Em cima ou embaixo decide-se pela vista de quando o gesto parou.
+ */
+function barPosition(v: View, x: number, top: number, bottom: number, below = 0): React.CSSProperties {
+  return v.y + top * v.z > 64
+    ? { left: screenX(x), top: screenY(top, -10), transform: "translate(-50%, -100%)" }
+    : { left: screenX(x), top: screenY(bottom, below + 10), transform: "translate(-50%, 0)" };
 }

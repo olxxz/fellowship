@@ -2,7 +2,7 @@
 
 import { Button } from "@fellowship/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { createDiceBox, type DiceBoxLike, type DicePrefs, loadDiceView, rollStyled, setDiceSize } from "@/lib/dice3d";
+import { createDiceBox, type DiceBoxLike, type DicePrefs, disposeDiceBox, loadDiceView, rollStyled, setDiceSize } from "@/lib/dice3d";
 import { DiceCrit } from "./DiceCrit";
 import styles from "./Dice.module.sass";
 
@@ -62,6 +62,17 @@ export function DicePreview({ prefs, color, big, tests }: { prefs: DicePrefs; co
     io.observe(node);
     return () => io.disconnect();
   }, [roll]);
+
+  // Saindo da tela: fecha a mesinha (o navegador só aguenta poucos WebGL abertos ao mesmo tempo).
+  useEffect(
+    () => () => {
+      const b = box.current;
+      box.current = null;
+      // Na fila: se uma rolagem ainda está abrindo esta mesinha, fecha depois dela.
+      queue = queue.then(() => b?.then(disposeDiceBox)).catch(() => undefined);
+    },
+    [],
+  );
 
   return (
     <div className={styles.preview}>

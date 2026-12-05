@@ -3,14 +3,17 @@
 import type { RollPayload } from "@fellowship/db";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { DiceCrit } from "@/components/dice/DiceCrit";
-import { createDiceBox, critOf, type DiceBoxLike, diceNotation, dieScreenPositions, freezeDice, loadDicePrefs, loadDiceView, rollStyled, setDiceSize } from "@/lib/dice3d";
+import { createDiceBox, critOf, type DiceBoxLike, diceNotation, dieScreenPositions, disposeDiceBox, freezeDice, loadDicePrefs, loadDiceView, rollStyled, setDiceSize } from "@/lib/dice3d";
 import { remoteDiceStyle } from "@/lib/diceSync";
 import styles from "./Mesa.module.sass";
 
 // Dados 3D por cima do palco. O resultado já vem do servidor: a física só anima até a face sorteada
-// (notação "2d20@15,3" da biblioteca). A biblioteca (three.js + física) só baixa na primeira rolagem.
+// (notação "2d20@15,3" da biblioteca). A biblioteca (three.js + física) só baixa na primeira rolagem, e a mesa de
+// dados (o WebGL) fecha depois de um tempo sem rolar: não fica ocupando memória de vídeo enquanto se joga no mapa.
 
 const MAX_DICE = 12;
+/** Sem rolar por este tempo depois que os dados somem, a mesa de dados fecha (a próxima rolagem abre de novo). */
+const RELEASE_MS = 60_000;
 
 export interface DiceStageHandle {
   /** Rola na mesa; `who` aparece ao passar o mouse. A promessa resolve quando os dados param. */
@@ -27,6 +30,7 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
   const container = useRef<HTMLDivElement>(null);
   const box = useRef<Promise<DiceBoxLike> | null>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Fila: rolagens que chegam juntas (iniciativa de todos, dois jogadores ao mesmo tempo) somam na mesa,
   // cada uma na cor de quem rolou, em vez de uma apagar a outra.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -43,6 +47,13 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
     return box.current;
   }, []);
 
+  const closeBox = useCallback(() => {
+    clearTimeout(release.current);
+    const b = box.current;
+    box.current = null;
+    void b?.then(disposeDiceBox, () => undefined);
+  }, []);
+
   useImperativeHandle(ref, () => ({
     show(roll, color, who, authorId) {
       const prepared = diceNotation(roll.dice.slice(0, MAX_DICE));
@@ -50,6 +61,7 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
       const el = container.current;
       if (!notation || !el) return Promise.resolve();
       clearTimeout(hide.current);
+      clearTimeout(release.current);
       el.dataset.visible = "";
       let landed: () => void = () => undefined;
       const done = new Promise<void>((r) => (landed = r));
@@ -83,6 +95,7 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
                 onTable.current = false;
                 setHover(null);
                 setTimeout(() => b.clearDice(), 400);
+                release.current = setTimeout(closeBox, RELEASE_MS);
               },
               Math.max(1.2, view.permanencia || 600) * 1000,
             );
@@ -97,6 +110,8 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
           landed();
           delete el.dataset.visible;
           onTable.current = false;
+          // Falhou ao abrir (ou no meio): a próxima rolagem tenta do zero.
+          closeBox();
         });
       return done;
     },
@@ -115,7 +130,9 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
         if (x < 0 || y < 0 || x > rect.width || y > rect.height) return setHover(null);
-        const b = await box.current!;
+        const pending = box.current;
+        if (!pending) return;
+        const b = await pending;
         const pos = dieScreenPositions(b, rect);
         let best = -1;
         let dist = 46;
@@ -134,7 +151,14 @@ export const DiceStage = forwardRef<DiceStageHandle, { campaignId?: string; meId
     };
   }, []);
 
-  useEffect(() => () => clearTimeout(hide.current), []);
+  // Saindo da Mesa: fecha a mesa de dados (o navegador só aguenta poucos WebGL abertos ao mesmo tempo).
+  useEffect(
+    () => () => {
+      clearTimeout(hide.current);
+      closeBox();
+    },
+    [closeBox],
+  );
 
   return (
     <div ref={container} id={id.current} className={styles.diceStage} aria-hidden="true">

@@ -38,6 +38,12 @@
   > *
     pointer-events: auto
 
+// Durante o arrasto e o zoom (o componente marca o viewport): cada camada vira uma imagem que o navegador só desloca e
+// escala, sem redesenhar fichas e mapa a cada quadro. Ao parar, a marca sai e tudo é redesenhado nítido no zoom novo.
+// (Deixar sempre ligado deixaria o mapa borrado depois de aproximar.)
+.viewport[data-moving] .board
+  will-change: transform
+
 .boardTop
   z-index: 2
 
@@ -162,7 +168,6 @@
   left: 0
   object-fit: contain
   pointer-events: none
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35))
 
 // Rosto: borda em px (vem do componente) e conteúdo centralizado em grade.
 .face
@@ -194,10 +199,11 @@
   box-shadow: none
   color: var(--fg, var(--token-color))
 
-// Sem fundo e sem borda: só o símbolo, com sombra para ler sobre o mapa.
+// Sem fundo e sem borda: só o símbolo, sobre um halo escuro suave para ler sobre o mapa (filtro de sombra custaria
+// redesenhar a cada quadro de zoom).
 .faceIconOnly
   overflow: visible
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7))
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.18) 60%, transparent)
 
 .faceIcon
   display: block
@@ -296,8 +302,7 @@
   &:hover, &:focus-within
     opacity: 1
     border-color: var(--border)
-    background: color-mix(in srgb, var(--bg-content) 88%, transparent)
-    backdrop-filter: blur(8px)
+    background: color-mix(in srgb, var(--bg-content) 95%, transparent)
     .zoomMore
       display: contents
   @include mobile
@@ -331,7 +336,6 @@
   &:hover, &:focus-within
     border: none
     background: none
-    backdrop-filter: none
   .zoomValue
     min-width: 44px
     padding: 0
@@ -407,8 +411,7 @@
   padding: 3px
   border: 1px solid var(--border)
   border-radius: var(--radius-lg)
-  background: color-mix(in srgb, var(--bg-content) 92%, transparent)
-  backdrop-filter: blur(10px)
+  background: color-mix(in srgb, var(--bg-content) 96%, transparent)
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.35)
   pointer-events: auto
   white-space: nowrap

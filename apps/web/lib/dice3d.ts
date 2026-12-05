@@ -426,6 +426,60 @@ export async function createDiceBox(selector: string, opts: { scale?: number } =
   return b;
 }
 
+/**
+ * Fecha a mesa de dados: some com o canvas e devolve a memória da placa de vídeo (texturas, malhas, o contexto WebGL).
+ * Depois disso a caixa não serve mais; a próxima rolagem cria outra. A biblioteca deixa um ouvinte de "resize" na
+ * janela que não dá para tirar: ele passa a não fazer nada.
+ */
+export function disposeDiceBox(b: DiceBoxLike) {
+  type Disposable = { dispose?: () => void };
+  type Obj = { geometry?: Disposable; material?: Disposable | Disposable[]; children?: Obj[] };
+  const box = b as unknown as {
+    clearDice: () => void;
+    renderer?: { dispose: () => void; forceContextLoss: () => void; render: () => void; domElement: HTMLCanvasElement };
+    scene?: Obj & { clear?: () => void; environment: unknown };
+    DiceFactory?: { materials_cache: Record<string, { composite?: Disposable; bump?: Disposable | null }>; geometries: Record<string, Disposable> };
+    setDimensions: () => void;
+  };
+  try {
+    box.clearDice();
+  } catch {
+    // A caixa pode ter falhado no meio da criação; segue liberando o que existir.
+  }
+  const material = (m: Disposable | Disposable[] | undefined) => {
+    for (const x of Array.isArray(m) ? m : m ? [m] : []) {
+      for (const v of Object.values(x)) if (v && typeof v === "object" && "isTexture" in v) (v as Disposable).dispose?.();
+      x.dispose?.();
+    }
+  };
+  const walk = (o: Obj) => {
+    o.geometry?.dispose?.();
+    material(o.material);
+    o.children?.forEach(walk);
+  };
+  if (box.scene) {
+    walk(box.scene);
+    (box.scene.environment as Disposable | null)?.dispose?.();
+    box.scene.environment = null;
+    box.scene.clear?.();
+  }
+  envs.delete(b);
+  for (const c of Object.values(box.DiceFactory?.materials_cache ?? {})) {
+    c.composite?.dispose?.();
+    c.bump?.dispose?.();
+  }
+  for (const g of Object.values(box.DiceFactory?.geometries ?? {})) g?.dispose?.();
+  if (box.DiceFactory) box.DiceFactory.materials_cache = {};
+  const r = box.renderer;
+  if (r) {
+    r.dispose();
+    r.forceContextLoss();
+    r.domElement.remove();
+    r.render = () => undefined;
+  }
+  box.setDimensions = () => undefined;
+}
+
 // Reflexo (para vidro e metal): um "estúdio" de luz gerado pelo three.js, sem imagem para baixar.
 const envs = new WeakMap<object, unknown>();
 async function ensureEnvironment(b: DiceBoxLike) {
