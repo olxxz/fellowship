@@ -41,7 +41,7 @@ describe("resolveTargets", () => {
     { id: "1", name: "Lira", kind: "pc" as const },
     { id: "2", name: "Bjørn Edgardson", kind: "pc" as const },
     { id: "3", name: "Lobo", kind: "npc" as const },
-    { id: "4", name: "Lobo Alfa", kind: "npc" as const },
+    { id: "4", name: "Lobo Alfa", kind: "npc" as const, number: 12 },
   ];
   it("pelo nome, sem acento, pelo começo único; grupo = personagens dos jogadores", () => {
     expect(resolveTargets(["lira", "bjørn"], chars)).toEqual({ ids: ["1", "2"], unknown: [], ambiguous: [] });
@@ -49,5 +49,7 @@ describe("resolveTargets", () => {
     expect(resolveTargets(["Lobo"], chars).ids).toEqual(["3"]);
     expect(resolveTargets(["Lo"], chars)).toEqual({ ids: [], unknown: [], ambiguous: ["Lo"] });
     expect(resolveTargets(["Kael"], chars)).toEqual({ ids: [], unknown: ["Kael"], ambiguous: [] });
+    expect(resolveTargets(["12"], chars).ids).toEqual(["4"]);
+    expect(resolveTargets(["99"], chars).unknown).toEqual(["99"]);
   });
 });

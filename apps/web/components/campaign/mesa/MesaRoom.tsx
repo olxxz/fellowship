@@ -44,6 +44,7 @@ import { PauseBanner, PauseButton } from "./Pause";
 import { SafetyButton, useXCard, XCardNotice } from "./Safety";
 import { RecapCard, RecapField, useSessionRecap } from "./Recap";
 import { ActorCard, type MesaActor } from "./ActorCard";
+import { EmojiText } from "@/components/chat/room/EmojiGlyph";
 import { COMMAND_HELP, parseCommand, resolveTargets, type MesaCommand } from "@/lib/mesa/commands";
 import type { CardRoll } from "@/lib/mesa/actor";
 import { findCountable, grantableNodes } from "@/lib/sheets/ficha/values";
@@ -515,6 +516,12 @@ export function MesaRoom(props: {
     <p className={styles.emptyStage}>{isMaster ? "Nenhum personagem na campanha ainda." : "Você ainda não tem personagem. Crie o seu em Fichas."}</p>
   );
 
+  // O chat ao lado entende os mesmos comandos da barra de baixo (as rolagens vão para o Ingame, como quem age).
+  const chatCommand = (text: string) => {
+    const cmd = parseCommand(text);
+    return cmd ? runCommand(cmd) : Promise.resolve(null);
+  };
+
   const chatRoom = (data: ChatData, mode: "ingame" | "outgame") => (
     <ChatRoom
       key={data.channel.id}
@@ -538,6 +545,7 @@ export function MesaRoom(props: {
         text: mode === "ingame" ? "Aqui falam os personagens. As rolagens da Mesa e das fichas aparecem aqui." : "Conversa entre jogadores, fora do personagem.",
       }}
       rollAs={mode === "ingame" ? props.rollAs : undefined}
+      onCommand={chatCommand}
     />
   );
 
@@ -671,6 +679,7 @@ export function MesaRoom(props: {
             })}
           compact={!mapMode}
           onCommand={runCommand}
+          targetNames={characters.filter((c) => !c.sheetHidden).map((c) => c.name)}
         />
       )}
       <Button className={styles.hideMobile} icon="sheet" aria-label="Ficha" onClick={openSheet}>
@@ -1055,7 +1064,9 @@ export function MesaRoom(props: {
               {bubbles.map((b) => (
                 <li key={b.id} className={styles.bubble} style={playerColorStyle(b.color)} data-leaving={b.leaving ? "" : undefined}>
                   <span className={styles.bubbleName}>{b.name}</span>
-                  <span className={styles.bubbleText}>{b.text}</span>
+                  <span className={styles.bubbleText}>
+                    <EmojiText text={b.text} />
+                  </span>
                 </li>
               ))}
             </ol>
@@ -1681,6 +1692,7 @@ function MesaComposer({
   compact,
   people,
   onCommand,
+  targetNames,
 }: {
   ingameId: string | null;
   outgameId: string | null;
@@ -1694,6 +1706,8 @@ function MesaComposer({
   people: Array<{ id: string; names: string[]; label: string }>;
   /** Comandos que agem no jogo (/r, /add, /ajuda); true se foi feito. */
   onCommand: (cmd: MesaCommand) => Promise<boolean>;
+  /** Nomes para sugerir depois de & no /add. */
+  targetNames: string[];
 }) {
   const [open, setOpen] = useState(!compact);
   const [text, setText] = useState("");
@@ -1709,6 +1723,13 @@ function MesaComposer({
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+  // /add … &Li: sugere os personagens (e "grupo"); Tab ou toque completa.
+  const amp = text.match(/^\/(?:add|dar|mudar)\s.*&([^,;&]*)$/i);
+  const suggestions = amp ? ["grupo", ...targetNames].filter((n) => norm(n).startsWith(norm(amp[1]!.trim())) && norm(n) !== norm(amp[1]!.trim())).slice(0, 6) : [];
+  const complete = (name: string) => {
+    setText(`${text.slice(0, text.length - amp![1]!.length)}${name}`);
+    input.current?.focus();
+  };
   const ws = text.match(/^\/s\s+(\S+)\s?/i);
   const whisperTo = ws ? (people.find((p) => p.names.some((n) => norm(n).startsWith(norm(ws[1]!)))) ?? null) : null;
   return (
@@ -1745,6 +1766,17 @@ function MesaComposer({
         input.current?.focus();
       }}
     >
+      {suggestions.length > 0 && (
+        <ul className={styles.cmdHint} aria-label="Personagens">
+          {suggestions.map((n) => (
+            <li key={n}>
+              <button type="button" className={styles.cmdPick} onMouseDown={(e) => e.preventDefault()} onClick={() => complete(n)}>
+                &{n}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {/* Começou com / (e não é fala): os comandos, para lembrar. */}
       {/^\/(?![ois]\s)\S*$/i.test(text) && (
         <ul className={styles.cmdHint} aria-label="Comandos">
@@ -1778,10 +1810,14 @@ function MesaComposer({
         autoFocus={compact}
         value={text}
         maxLength={2000}
-        placeholder={effective === "ingame" ? (speakAs ? `Falar como ${speakAs.name}` : "Falar no jogo  (/o fora · /s nome sussurro)") : "Falar fora do jogo  (/s nome sussurro)"}
+        placeholder={effective === "ingame" ? (speakAs ? `Falar como ${speakAs.name}` : "Falar no jogo  (/ para comandos)") : "Falar fora do jogo  (/ para comandos)"}
         aria-label={effective === "ingame" ? "Falar no jogo" : "Falar fora do jogo"}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
+          if (e.key === "Tab" && suggestions.length) {
+            e.preventDefault();
+            return complete(suggestions[0]!);
+          }
           if (e.key === "Escape") {
             if (compact) setOpen(false);
             else e.currentTarget.blur();

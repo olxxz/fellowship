@@ -79,10 +79,12 @@ export interface TargetCharacter {
   id: string;
   name: string;
   kind: "pc" | "npc";
+  /** O nº do personagem no Cenário (&12, o que a sugestão do chat põe). */
+  number?: number | null;
 }
 
 /**
- * Os personagens pelos nomes digitados: igual ao nome (sem acento nem maiúscula) ou, se só um começar assim, pelo
+ * Os personagens pelos nomes digitados (ou pelo nº, &12): igual ao nome (sem acento nem maiúscula) ou, se só um começar assim, pelo
  * começo. "grupo" (ou "todos") são os personagens dos jogadores. Devolve os achados e os nomes que não deram.
  */
 export function resolveTargets(names: string[], characters: TargetCharacter[]): { ids: string[]; unknown: string[]; ambiguous: string[] } {
@@ -91,6 +93,12 @@ export function resolveTargets(names: string[], characters: TargetCharacter[]): 
   const ambiguous: string[] = [];
   for (const raw of names) {
     const want = fold(raw);
+    if (/^\d+$/.test(want)) {
+      const hit = characters.find((c) => c.number === Number(want));
+      if (hit) ids.add(hit.id);
+      else unknown.push(raw);
+      continue;
+    }
     if (want === "grupo" || want === "todos") {
       for (const c of characters) if (c.kind === "pc") ids.add(c.id);
       continue;

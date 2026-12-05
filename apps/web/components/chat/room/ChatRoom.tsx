@@ -57,13 +57,15 @@ export interface ChatRoomProps {
   intro: { title: string; text: string };
   /** Personagens por quem a pessoa pode rolar (canais de campanha). */
   rollAs?: Array<{ id: string; name: string }>;
+  /** Repassado ao campo de escrever: comandos de quem hospeda o chat (a Mesa). */
+  onCommand?: (text: string) => Promise<boolean | null>;
 }
 
 /**
  * Chat completo para canais e conversas diretas: tempo real (com busca do que faltou e reserva por polling),
  * envio otimista, anexos, responder, editar, apagar, reações, menções, figurinhas e marcar como lido.
  */
-export function ChatRoom({ source, me, authors, initialMessages, initialReactions, stickers, canSend, canManage, readOnlyReason, intro, rollAs }: ChatRoomProps) {
+export function ChatRoom({ source, me, authors, initialMessages, initialReactions, stickers, canSend, canManage, readOnlyReason, intro, rollAs, onCommand }: ChatRoomProps) {
   const [messages, setMessages] = useState<ChatMsg[]>(initialMessages);
   const [reactions, setReactions] = useState<Reaction[]>(initialReactions);
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -469,6 +471,7 @@ export function ChatRoom({ source, me, authors, initialMessages, initialReaction
           onSticker={(s) => void sendSticker(s)}
           onRoll={source.type === "channel" ? rollDice : undefined}
           rollAs={rollAs}
+          onCommand={onCommand}
           onEditLast={() => {
             const last = [...messages].reverse().find((m) => m.author_id === me.id && m.kind === "texto" && !m.pending);
             if (last) setEditing(last.id);

@@ -144,7 +144,8 @@ Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas 
   - `/r 2d6+3 Rótulo` rola como o personagem do cartão;
   - `/add vida -5`, `/add vida +3 &Lira,&Bjørn`, `/add xp 350 &grupo` (os personagens dos jogadores), `/add vida =10` (troca). O recurso vale pela chave ou pelo nome, sem acento. As regras do modelo valem (XP sobe o nível; curar não passa do máximo). O jogador só muda as fichas dele;
   - `/o`, `/i` e `/s` continuam.
-- 🔜 Comandos também no chat ao lado (Ingame/Outgame) e sugestões de nomes ao digitar `&`.
+- ✅ Os mesmos comandos no chat ao lado da Mesa. Alvos também pelo nº (`&12`, o que a sugestão do chat põe); na barra de baixo, depois de `&` no `/add` aparecem os nomes (Tab completa).
+- ✅ Emojis do Cenário também no feed e nos balões da Mesa.
 - 🔜 **Grupos e instituições:** grupos de personagens (o grupo, uma guilda, uma facção) para mirar comandos (`&grupo`) e organizar o compêndio; instituições como entradas do compêndio com membros.
 - 🔜 **Ficha ↔ compêndio:** criar a ficha de um personagem do compêndio, ou criar o personagem no compêndio a partir da ficha, com os dois lados ligados (mudou um, muda o outro).
 - 💭 **Gravar a sessão e clipes:** um atalho grava a sessão (voz e mapa) e outro salva os últimos X minutos como clipe. Por enquanto só anotado.

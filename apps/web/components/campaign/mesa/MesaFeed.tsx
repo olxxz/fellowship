@@ -1,5 +1,6 @@
 "use client";
 
+import { EmojiText } from "@/components/chat/room/EmojiGlyph";
 import { hideSpoilers } from "@fellowship/core";
 import type { Character, RollPayload } from "@fellowship/db";
 import { rollResultText } from "@/lib/chat/roll";
@@ -106,7 +107,7 @@ export function MesaFeed({
               <span className={styles.feedName}>{w.name}</span>
               <span className={styles.feedText}>
                 {m.whisper_to && <span className={styles.feedWhisper}>sussurro{profiles[m.whisper_to] ? ` para ${profiles[m.whisper_to]!.display_name}` : ""}: </span>}
-                {t}
+                <EmojiText text={t} />
               </span>
             </span>
           </li>

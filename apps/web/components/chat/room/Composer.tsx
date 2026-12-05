@@ -32,9 +32,11 @@ export interface ComposerProps {
   onRoll?: (formula: string, opts: { label?: string; hidden?: boolean; characterId?: string | null }) => Promise<void>;
   /** Personagens por quem a pessoa pode rolar (na campanha). */
   rollAs?: Array<{ id: string; name: string }>;
+  /** Comandos de quem hospeda o chat (a Mesa: /r, /add…). null: não é comando, segue como mensagem; true: feito. */
+  onCommand?: (text: string) => Promise<boolean | null>;
 }
 
-export function Composer({ placeholder, authors, meId, stickers, replyTo, onCancelReply, onSend, onSticker, onEditLast, onRoll, rollAs = [] }: ComposerProps) {
+export function Composer({ placeholder, authors, meId, stickers, replyTo, onCancelReply, onSend, onSticker, onEditLast, onRoll, rollAs = [], onCommand }: ComposerProps) {
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [sending, setSending] = useState(false);
@@ -137,6 +139,16 @@ export function Composer({ placeholder, authors, meId, stickers, replyTo, onCanc
     if (content.length > 4000) return toast.error("A mensagem passou de 4000 caracteres.");
     setSending(true);
     try {
+      if (onCommand && !drafts.length && content.startsWith("/")) {
+        const done = await onCommand(content);
+        if (done !== null) {
+          if (done) {
+            setText("");
+            if (input.current) input.current.style.height = "auto";
+          }
+          return;
+        }
+      }
       // "/r 1d20+5 Percepção" rola em vez de mandar texto.
       const cmd = onRoll && !drafts.length ? content.match(/^\/(?:r|rolar|roll)\s+(\S+(?:\s*[-+*/x]\s*\S+)*)\s*(.*)$/i) : null;
       if (cmd) {
