@@ -132,14 +132,19 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
 
 ## Próximos passos da Mesa (pedidos de 05/12)
 
-Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas bordas, e dados com visual caprichado.
+Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas bordas, dados com visual caprichado e, para o compêndio, o jeito de plataformas de worldbuilding:
+- entradas como dossiê: nome com tipografia forte, uma linha de propriedades (apelidos, papel, facção, como chips), texto com menções ligadas e retrato ao lado;
+- mapa e entrada lado a lado: tocar num lugar do mapa abre a página dele ao lado;
+- grafo de conexões entre personagens, facções e lugares (combina com grupos e instituições);
+- barra de ferramentas do mapa fina e flutuante, embaixo no centro, só com ícones.
 
-- 🔜 **Cartão do personagem no HUD:** um canto mostra o seu personagem com retrato, vida, mana/estamina (os recursos da ficha) e as rolagens rápidas. Para o mestre, mostra a ficha selecionada (NPC ou token) até selecionar outra; rolagens e ações rápidas saem como esse personagem, a não ser que ele escolha outro.
+- ✅ **Cartão do personagem no HUD** (embaixo à esquerda): retrato, os recursos do alto da ficha (a vida primeiro; até 4) com −/+ e as rolagens rápidas (atributos). O jogador vê o dele (com mais de um, escolhe); o mestre, a ficha que selecionou no mapa até selecionar outra (token avulso: a vida das notas). A bandeja de dados, `/r` e `/add` sem alvo agem como quem está no cartão; o × volta a narrar. Recolhe com −.
 - 🔜 **Reorganizar a tela:** arrastar câmeras, barras e painéis para outra borda ou canto; salvo por pessoa (e um "voltar ao padrão").
-- 🔜 **O campo de chat para tudo:** comandos com `/`, com sugestões enquanto digita:
-  - `/r 2d6+3` rolagem rápida (como o personagem do cartão do HUD);
-  - `/add <recurso> <quantidade> <quem>` muda um recurso da ficha (`/add vida -5 &Lira,&Bjørn` ou `&grupo`); só o mestre mexe nos outros;
-  - os que já existem continuam (`/o`, `/i`, `/s`).
+- ✅ **Comandos no campo de escrever da Mesa** (a lista aparece ao digitar `/`; `/ajuda` também):
+  - `/r 2d6+3 Rótulo` rola como o personagem do cartão;
+  - `/add vida -5`, `/add vida +3 &Lira,&Bjørn`, `/add xp 350 &grupo` (os personagens dos jogadores), `/add vida =10` (troca). O recurso vale pela chave ou pelo nome, sem acento. As regras do modelo valem (XP sobe o nível; curar não passa do máximo). O jogador só muda as fichas dele;
+  - `/o`, `/i` e `/s` continuam.
+- 🔜 Comandos também no chat ao lado (Ingame/Outgame) e sugestões de nomes ao digitar `&`.
 - 🔜 **Grupos e instituições:** grupos de personagens (o grupo, uma guilda, uma facção) para mirar comandos (`&grupo`) e organizar o compêndio; instituições como entradas do compêndio com membros.
 - 🔜 **Ficha ↔ compêndio:** criar a ficha de um personagem do compêndio, ou criar o personagem no compêndio a partir da ficha, com os dois lados ligados (mudou um, muda o outro).
 - 💭 **Gravar a sessão e clipes:** um atalho grava a sessão (voz e mapa) e outro salva os últimos X minutos como clipe. Por enquanto só anotado.

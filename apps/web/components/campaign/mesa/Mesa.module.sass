@@ -301,6 +301,7 @@
     opacity: 0
 
 .quickWrite
+  position: relative
   display: flex
   align-items: center
   gap: var(--space-2)
@@ -1474,4 +1475,201 @@
 // Cabeçalho da Mesa em tela média: os botões de texto viram só ícone, e o título fica legível.
 @media (max-width: 1180px)
   .headerLabel
+    display: none
+
+// Cartão do personagem em cena: embaixo à esquerda, acima da barra de baixo e ao lado da coluna de ferramentas.
+.actorCard
+  @extend %hudGlass
+  position: absolute
+  left: calc(var(--space-3) + 64px)
+  bottom: calc(var(--space-3) + 76px)
+  // Abaixo da barra de baixo (a dica dos comandos abre por cima do cartão).
+  z-index: 5
+  display: flex
+  flex-direction: column
+  gap: var(--space-2)
+  width: 272px
+  max-height: calc(100% - 2 * var(--space-3) - 160px)
+  overflow-y: auto
+  padding: var(--space-2)
+  border-left: 3px solid var(--actor, var(--mesa-gold))
+  border-radius: var(--radius-lg)
+
+.actorIdle
+  flex-direction: row
+  align-items: center
+  width: auto
+  max-width: 272px
+  padding: var(--space-1) var(--space-3)
+  border-left-color: var(--mesa-gold)
+  @include text-caption
+  color: var(--text-muted)
+  strong
+    color: var(--text)
+
+.actorClosed
+  gap: 0
+
+.actorHead
+  display: flex
+  align-items: center
+  gap: var(--space-2)
+  min-width: 0
+
+.actorFace
+  display: grid
+  flex: none
+  place-items: center
+  width: 40px
+  height: 40px
+  overflow: hidden
+  border: 2px solid var(--actor, var(--mesa-gold))
+  border-radius: 50%
+  background: color-mix(in srgb, var(--actor, var(--mesa-gold)) 22%, var(--bg-raised))
+  color: var(--text)
+  font-weight: 700
+  img
+    width: 100%
+    height: 100%
+    object-fit: cover
+
+.actorName
+  display: flex
+  flex: 1
+  flex-direction: column
+  min-width: 0
+  strong
+    overflow: hidden
+    @include text-label
+    color: var(--text)
+    white-space: nowrap
+    text-overflow: ellipsis
+
+.actorWho
+  @include text-caption
+  color: var(--text-muted)
+
+.actorPick
+  max-width: 100%
+  padding: 0
+  border: 0
+  background: none
+  color: var(--text-muted)
+  font: inherit
+  @include text-caption
+  cursor: pointer
+
+.actorMeters
+  display: flex
+  flex-direction: column
+  gap: 2px
+  margin: 0
+  padding: 0
+  list-style: none
+
+.actorMeter
+  display: flex
+  flex-direction: column
+
+.actorMeterHead
+  display: flex
+  justify-content: space-between
+  padding: 0 var(--space-1)
+  @include text-caption
+  color: var(--text-muted)
+  strong
+    color: var(--text)
+    font-variant-numeric: tabular-nums
+    span
+      color: var(--text-muted)
+      font-weight: 400
+
+.actorMeterRow
+  display: flex
+  align-items: center
+  gap: 2px
+
+.actorBar
+  flex: 1
+  height: 8px
+  margin: 0 var(--space-1)
+  overflow: hidden
+  border-radius: 999px
+  background: color-mix(in srgb, var(--meter) 18%, var(--bg-raised))
+  span
+    display: block
+    height: 100%
+    border-radius: inherit
+    background: var(--meter)
+    transition: width 0.2s ease
+    @include reduced-motion
+      transition: none
+
+.actorRolls
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr))
+  gap: var(--space-1)
+
+.actorRoll
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: var(--space-1)
+  min-height: 32px
+  padding: 0 var(--space-2)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  background: var(--bg-raised)
+  color: var(--text-muted)
+  font: inherit
+  @include text-caption
+  cursor: pointer
+  span
+    overflow: hidden
+    white-space: nowrap
+    text-overflow: ellipsis
+  strong
+    color: var(--text)
+    font-variant-numeric: tabular-nums
+  &:hover
+    border-color: var(--actor, var(--mesa-gold))
+    color: var(--text)
+  &:focus-visible
+    outline: 2px solid var(--accent)
+
+// Dica dos comandos (ao começar com /) acima do campo de escrever da Mesa.
+.cmdHint
+  position: absolute
+  left: 0
+  bottom: calc(100% + var(--space-2))
+  z-index: 7
+  display: flex
+  flex-direction: column
+  gap: 2px
+  width: max-content
+  max-width: min(420px, 90vw)
+  margin: 0
+  padding: var(--space-2) var(--space-3)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-md)
+  background: var(--bg-content)
+  box-shadow: var(--shadow-popover)
+  list-style: none
+  @include text-caption
+  color: var(--text-muted)
+  code
+    color: var(--text)
+    font-family: ui-monospace, monospace
+
+@container palco (max-width: 980px)
+  .actorCard
+    width: 232px
+
+@include compact
+  .actorCard
+    left: calc(var(--space-2) + 56px)
+    right: auto
+    bottom: calc(var(--space-2) + 64px)
+    width: min(260px, calc(100% - var(--space-2) * 2 - 56px))
+  .actorRolls
     display: none

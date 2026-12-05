@@ -5,7 +5,7 @@ import { hideSpoilers, roll as parseRoll } from "@fellowship/core";
 import type { Campaign, CampaignMember, CampaignSession, Channel, Character, MapToken, Profile, Reaction, RollPayload, Sticker } from "@fellowship/db";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { ImageUploadField } from "@/components/account/ImageUploadField";
 import { ChatRoom } from "@/components/chat/room/ChatRoom";
 import { DiceTray } from "@/components/mesa/DiceTray";
@@ -43,6 +43,11 @@ import { useHotkey } from "@/lib/hotkeys";
 import { PauseBanner, PauseButton } from "./Pause";
 import { SafetyButton, useXCard, XCardNotice } from "./Safety";
 import { RecapCard, RecapField, useSessionRecap } from "./Recap";
+import { ActorCard, type MesaActor } from "./ActorCard";
+import { COMMAND_HELP, parseCommand, resolveTargets, type MesaCommand } from "@/lib/mesa/commands";
+import type { CardRoll } from "@/lib/mesa/actor";
+import { findCountable, grantableNodes } from "@/lib/sheets/ficha/values";
+import { grantAction } from "@/lib/app/campaign-actions";
 import { useCampaignLive, type MesaPause } from "./useCampaignLive";
 
 const MesaLiveCards = dynamic(() => import("./MesaLiveCards"), { ssr: false });
@@ -226,6 +231,23 @@ export function MesaRoom(props: {
   };
   const myCharacter = myCharacters[0] ?? null;
 
+  // Quem age na Mesa (o cartão do HUD, as rolagens rápidas, a bandeja de dados, /r e /add sem alvo). O jogador age
+  // como o personagem dele; o mestre, como a ficha que selecionou no mapa, até selecionar outra (ou voltar a narrar).
+  const [actor, setActor] = useState<MesaActor>(() => (!isMaster && myCharacter ? { type: "character", id: myCharacter.id } : null));
+  const actorCharacter = actor?.type === "character" ? (characters.find((c) => c.id === actor.id) ?? null) : null;
+  const actorToken = actor?.type === "token" ? (map.data.tokens.find((t) => t.id === actor.id) ?? null) : null;
+  const onSelectToken = useCallback(
+    (t: MapToken | null) => {
+      // Desmarcar não troca quem age: o mestre segue com a última ficha até escolher outra.
+      if (!t || t.kind !== "ficha") return;
+      if (t.character_id) {
+        const c = characters.find((x) => x.id === t.character_id);
+        if (c && (isMaster || c.owner_id === me.id)) setActor({ type: "character", id: c.id });
+      } else if (isMaster) setActor({ type: "token", id: t.id });
+    },
+    [characters, isMaster, me.id],
+  );
+
   // Lugares na Mesa: o Narrador (mestre) e cada jogador com o primeiro personagem dele.
   const seats = useMemo<MesaSeat[]>(() => {
     const list: MesaSeat[] = [];
@@ -337,22 +359,74 @@ export function MesaRoom(props: {
     return (JSON.parse(data.message.content) as { total: number }).total;
   }
 
-  async function postRoll(formula: string, hidden: boolean, label?: string, characterId?: string | null) {
+  /** Rola na mesa. Sem `characterId`, como quem age (o personagem do cartão, ou o token avulso do mestre). */
+  async function postRoll(formula: string, hidden: boolean, label?: string, characterId?: string | null, faixas?: CardRoll["faixas"]) {
     if (!ingame) return;
+    const who =
+      characterId !== undefined
+        ? { characterId }
+        : actorCharacter
+          ? { characterId: actorCharacter.id }
+          : actorToken
+            ? { as: { name: actorToken.label, color: actorToken.color } }
+            : { characterId: isMaster ? undefined : myCharacter?.id };
     const res = await fetch("/api/rolar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        channelId: ingame.channel.id,
-        formula,
-        label,
-        hidden,
-        characterId: characterId !== undefined ? characterId : isMaster ? undefined : myCharacter?.id,
-      }),
+      body: JSON.stringify({ channelId: ingame.channel.id, formula, label, hidden, ...who, ...(faixas?.length ? { faixas } : {}) }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) toast.error(data.error ?? "Não foi possível rolar.");
   }
+
+  /** Comandos do campo de escrever (/r, /add, /ajuda). Devolve true se o comando foi feito (o campo limpa). */
+  async function runCommand(cmd: MesaCommand): Promise<boolean> {
+    const fail = (message: string, description?: string) => {
+      toast.error(message, description);
+      return false;
+    };
+    if (cmd.kind === "error") return fail(cmd.message);
+    if (cmd.kind === "help") {
+      toast.info("Comandos da Mesa", COMMAND_HELP.map(([c, d]) => `${c}: ${d}`).join(" · "));
+      return false;
+    }
+    if (cmd.kind === "roll") {
+      if (!props.canPlay || !ingame) return fail("Você não pode rolar nesta Mesa.");
+      await postRoll(cmd.formula, false, cmd.label);
+      return true;
+    }
+    // /add: o recurso pelo nome; os alvos pelos nomes, ou quem age.
+    const node = findCountable(model.config, cmd.resource);
+    // Token avulso (mestre) só tem vida, nas notas.
+    if (!cmd.targets && actorToken) {
+      const note = map.data.notes[actorToken.id];
+      if (!/^(vida|pv|hp)/i.test(cmd.resource) || !note?.hp_max) return fail(`${actorToken.label} não tem ficha: só a vida, em Notas e vida.`);
+      const hp = cmd.mode === "set" ? cmd.amount : (note.hp ?? note.hp_max) + cmd.amount;
+      const { error } = await getBrowserClient().rpc("set_token_hp", { p_token: actorToken.id, p_hp: Math.round(hp) });
+      if (error) return fail("Não foi possível mudar a vida.");
+      toast.success(`${actorToken.label}: vida ${note.hp ?? note.hp_max} → ${Math.round(hp)}`);
+      return true;
+    }
+    if (!node) return fail(`A ficha não tem "${cmd.resource}".`, `Tem: ${grantableNodes(model.config).map((n) => n.key).join(", ") || "nenhuma"}.`);
+    let ids: string[];
+    if (cmd.targets) {
+      const r = resolveTargets(cmd.targets, characters);
+      if (r.unknown.length) return fail(`Não achei: ${r.unknown.join(", ")}.`);
+      if (r.ambiguous.length) return fail(`Mais de um personagem começa com: ${r.ambiguous.join(", ")}. Escreva mais do nome.`);
+      ids = r.ids;
+    } else if (actorCharacter) ids = [actorCharacter.id];
+    else return fail(isMaster ? "Selecione uma ficha no mapa ou escreva os alvos (&Nome, &grupo)." : "Você não tem personagem nesta campanha.");
+    if (!isMaster && ids.some((id) => characters.find((c) => c.id === id)?.owner_id !== me.id)) return fail("Você só muda as suas fichas.");
+    const r = await grantAction(spaceId, campaign.id, { characterIds: ids, key: node.key, delta: cmd.amount, mode: cmd.mode });
+    if (r.error) return fail(r.error);
+    if (!r.changed?.length) return fail("Nenhuma ficha mudou.");
+    toast.success(
+      r.changed.map((c) => `${c.name}: ${node.label} ${c.antes} → ${c.depois}`).join(" · "),
+      [r.changed.flatMap((c) => c.efeitos.map((e) => `${c.name}: ${e.label} ${e.antes} → ${e.depois}`)).join(" · "), r.skipped ? `${r.skipped} sem mudança` : ""].filter(Boolean).join(" · ") || undefined,
+    );
+    return true;
+  }
+
 
   // Atalhos da Mesa: D dados, F ficha, C chat.
   useHotkey("d", () => props.canPlay && ingame && setDiceOpen(true));
@@ -562,7 +636,15 @@ export function MesaRoom(props: {
           <Popover.Popup title="Bandeja de dados">
             <DiceTray
               master={isMaster}
-              note={isMaster ? "O servidor sorteia; todos veem os dados caírem na mesa." : myCharacter ? `Rola como ${myCharacter.name}.` : null}
+              note={
+                actorCharacter || actorToken
+                  ? `Rola como ${actorCharacter?.name ?? actorToken!.label}.`
+                  : isMaster
+                    ? "O servidor sorteia; todos veem os dados caírem na mesa."
+                    : myCharacter
+                      ? `Rola como ${myCharacter.name}.`
+                      : null
+              }
               onRoll={(f, hidden) => {
                 setDiceOpen(false);
                 void postRoll(f, hidden);
@@ -588,6 +670,7 @@ export function MesaRoom(props: {
               return { id: m.user_id, label: p?.display_name ?? "Alguém", names: [p?.display_name ?? "", p?.username ?? "", ...chars].filter(Boolean) };
             })}
           compact={!mapMode}
+          onCommand={runCommand}
         />
       )}
       <Button className={styles.hideMobile} icon="sheet" aria-label="Ficha" onClick={openSheet}>
@@ -777,6 +860,7 @@ export function MesaRoom(props: {
                 onPinSheet={(id) => !pinned.includes(id) && setPinned([...pinned, id])}
                 onSpeakAs={isMaster ? (c) => setSpeakAs(c) : undefined}
                 onRollAs={props.canPlay && ingame ? (c) => setQuickRoll({ hidden: false, character: c }) : undefined}
+                onSelectToken={onSelectToken}
                 onEditToken={(t) => setTokenModal({ token: t, at: null })}
                 onNotes={setNotesFor}
                 onAddHere={(x, y) => setTokenModal({ token: null, at: { x, y } })}
@@ -917,6 +1001,25 @@ export function MesaRoom(props: {
           <DiceStage ref={dice} campaignId={campaign.id} meId={me.id} />
           <PauseBanner campaignId={campaign.id} pause={pause} isMaster={isMaster} onChange={setPause} />
           {xCard.shown && <XCardNotice onClose={xCard.dismiss} />}
+          {(isMaster || myCharacters.length > 0) && (
+            <ActorCard
+              spaceId={spaceId}
+              campaignId={campaign.id}
+              model={model}
+              automation={campaign.sheet_automation ?? true}
+              actor={actor}
+              characters={characters}
+              token={actorToken}
+              note={actorToken ? map.data.notes[actorToken.id] : undefined}
+              isMaster={isMaster}
+              meId={me.id}
+              myCharacters={myCharacters}
+              onPick={setActor}
+              onRoll={(r) => props.canPlay && ingame && void postRoll(r.formula, false, r.label, undefined, "faixas" in r ? r.faixas : undefined)}
+              onOpenSheet={openSheetFor}
+              onSpeakAs={isMaster ? setSpeakAs : undefined}
+            />
+          )}
           {session && recap.text && <RecapCard campaignId={campaign.id} campaignName={campaign.name} sessionId={session.id} text={recap.text} isMaster={isMaster} onSaved={recap.set} />}
           {activeCombat && (
             <InitiativeBar
@@ -1577,6 +1680,7 @@ function MesaComposer({
   defaultCharacterId,
   compact,
   people,
+  onCommand,
 }: {
   ingameId: string | null;
   outgameId: string | null;
@@ -1588,6 +1692,8 @@ function MesaComposer({
   compact?: boolean;
   /** Para quem dá para sussurrar ("/s nome texto"): pessoas da campanha, achadas pelo nome ou pelo personagem. */
   people: Array<{ id: string; names: string[]; label: string }>;
+  /** Comandos que agem no jogo (/r, /add, /ajuda); true se foi feito. */
+  onCommand: (cmd: MesaCommand) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(!compact);
   const [text, setText] = useState("");
@@ -1610,6 +1716,14 @@ function MesaComposer({
       className={styles.quickWrite}
       onSubmit={async (e) => {
         e.preventDefault();
+        const cmd = parseCommand(text);
+        if (cmd) {
+          if (sending) return;
+          setSending(true);
+          const done = await onCommand(cmd).finally(() => setSending(false));
+          if (done) setText("");
+          return;
+        }
         const content = (ws ? text.slice(ws[0].length) : text).replace(/^\/(o|i)\s/i, "").trim();
         if (ws && !whisperTo) return void toast.error(`Ninguém chamado "${ws[1]}" na campanha.`);
         const channel = effective === "ingame" ? ingameId : outgameId;
@@ -1631,6 +1745,16 @@ function MesaComposer({
         input.current?.focus();
       }}
     >
+      {/* Começou com / (e não é fala): os comandos, para lembrar. */}
+      {/^\/(?![ois]\s)\S*$/i.test(text) && (
+        <ul className={styles.cmdHint} aria-label="Comandos">
+          {COMMAND_HELP.map(([c, d]) => (
+            <li key={c}>
+              <code>{c}</code> {d}
+            </li>
+          ))}
+        </ul>
+      )}
       {ingameId && outgameId && (
         <button
           type="button"

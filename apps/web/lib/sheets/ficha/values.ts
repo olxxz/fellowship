@@ -145,10 +145,46 @@ export function grantableNodes(t: SheetTemplate): Countable[] {
  * variável.
  */
 export function grant(t: SheetTemplate, s: SheetValues, key: string, delta: number, automation: boolean): SheetValues | null {
+  return changeValue(t, s, key, { mode: "add", amount: delta }, automation);
+}
+
+export type ValueChange = { mode: "add" | "set"; amount: number };
+
+/**
+ * Soma (`add`) ou troca (`set`) o número da variável `key` e aplica as regras do modelo. Sem regra de transbordo,
+ * recurso, trilha e contador não passam do máximo (curar não enche além da vida máxima) e trilha e contador não
+ * descem do mínimo; recurso pode ficar negativo (vida abaixo de zero existe em vários sistemas).
+ * Devolve null se a ficha não tem a variável.
+ */
+export function changeValue(t: SheetTemplate, s: SheetValues, key: string, change: ValueChange, automation: boolean): SheetValues | null {
   const n = nodeByKey(t.raiz as SheetNode[], key);
   if (!n || !isCountable(n)) return null;
-  const next = setValue(s, [], n.id, withRawNumber(n, s.valores[n.id], rawNumber(n, s.valores[n.id]) + delta));
+  const before = rawNumber(n, s.valores[n.id]);
+  let value = change.mode === "add" ? before + change.amount : change.amount;
+  const ruled = "regra" in n && !!n.regra?.alvo;
+  if (!ruled && (n.tipo === "recurso" || n.tipo === "trilha" || n.tipo === "contador")) {
+    // O máximo já conta os bônus dos itens (o atual do recurso enche até ele).
+    const c = computeSheet(t, s, automation).root.nodes[n.id];
+    if (c?.max !== undefined) value = Math.min(value, c.max);
+    const min = n.tipo === "trilha" ? 0 : n.tipo === "contador" ? c?.min : undefined;
+    if (min !== undefined) value = Math.max(value, min);
+  }
+  const next = setValue(s, [], n.id, withRawNumber(n, s.valores[n.id], value));
   return applyOverflow(t, next, automation);
+}
+
+/** A variável de uma ficha pelo que alguém digitou: a chave ou o nome (sem acento, espaço nem maiúscula), ou o começo dele. */
+export function findCountable(t: SheetTemplate, typed: string): Countable | null {
+  const want = normKey(typed);
+  if (!want) return null;
+  const all = grantableNodes(t);
+  return (
+    all.find((n) => normKey(n.key) === want) ??
+    all.find((n) => normKey(n.label) === want) ??
+    (all.filter((n) => normKey(n.key).startsWith(want) || normKey(n.label).startsWith(want)).length === 1
+      ? all.find((n) => normKey(n.key).startsWith(want) || normKey(n.label).startsWith(want))!
+      : null)
+  );
 }
 
 // ─────────────────────────────── Rolagens ───────────────────────────────

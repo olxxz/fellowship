@@ -62,6 +62,7 @@ export function MapBoard({
   onPinSheet,
   onSpeakAs,
   onRollAs,
+  onSelectToken,
   onEditToken,
   onNotes,
   onAddHere,
@@ -90,6 +91,8 @@ export function MapBoard({
   onSpeakAs?: (c: { id: string; name: string }) => void;
   /** Rolar dados com este personagem (mestre: qualquer um; jogador: o dele). */
   onRollAs?: (c: { id: string; name: string }) => void;
+  /** A ficha (token) selecionada mudou (null: nenhuma). O mestre passa a agir como ela. */
+  onSelectToken?: (token: MapToken | null) => void;
   onEditToken: (token: MapToken) => void;
   onNotes: (token: MapToken) => void;
   onAddHere: (x: number, y: number) => void;
@@ -140,6 +143,15 @@ export function MapBoard({
   const fitted = useRef<string | null>(null);
   // Selecionada: a ficha (para mover) ou, ajustando as imagens, a peça de mapa.
   const [selected, setSelected] = useState<string | null>(null);
+  // Avisa a Mesa da seleção (o cartão do personagem segue a ficha selecionada). Só quando muda a ficha escolhida.
+  const onSelectRef = useRef(onSelectToken);
+  useEffect(() => {
+    onSelectRef.current = onSelectToken;
+  });
+  useEffect(() => {
+    onSelectRef.current?.(selected ? (data.tokens.find((t) => t.id === selected) ?? null) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só a troca de seleção importa (não cada movimento)
+  }, [selected]);
   // Toque em andamento no fundo (ou sobre uma ficha não selecionada): se não andar, vira um toque que seleciona.
   const press = useRef<{ id: number; x: number; y: number; target: string | null; moved: boolean; multi: boolean } | null>(null);
   const lastTap = useRef<{ id: string; t: number } | null>(null);

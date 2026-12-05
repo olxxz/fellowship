@@ -8,7 +8,7 @@ import { requireAccount } from "@/lib/app/queries";
 import { writeTemplate } from "@/lib/app/sheet-templates";
 import { campaignAppHref, characterHref, templatesHref } from "@/lib/routes";
 import { loadValues } from "@/lib/sheets/ficha/load";
-import { grant, grantableNodes, rawNumber } from "@/lib/sheets/ficha/values";
+import { changeValue, grantableNodes, rawNumber } from "@/lib/sheets/ficha/values";
 import { sheetModel } from "@/lib/sheets/template";
 
 type Result = { error?: string };
@@ -328,28 +328,34 @@ export async function setCampaignAutomationAction(spaceId: string, campaignId: s
 export interface GrantChange {
   id: string;
   name: string;
+  /** O valor mudado, antes e depois (já nos limites e com as regras). */
+  antes: number;
+  depois: number;
   /** O que mudou por causa das regras (o nível que subiu…), fora o valor dado. */
   efeitos: Array<{ label: string; antes: number; depois: number }>;
 }
 
 /**
- * Soma `delta` na variável `key` de cada personagem escolhido, com as regras do modelo (XP no máximo sobe o nível
- * e guarda a sobra). Só o mestre. Fichas sem a variável ficam como estão.
+ * Soma `delta` (ou troca pelo valor, com `mode: "set"`) na variável `key` de cada personagem escolhido, com as regras
+ * do modelo (XP no máximo sobe o nível e guarda a sobra; curar não passa da vida máxima). O mestre muda qualquer
+ * ficha; o jogador, só as dele. Fichas sem a variável (ou de outra pessoa) ficam como estão e contam em `skipped`.
  */
 export async function grantAction(
   spaceId: string,
   campaignId: string,
-  input: { characterIds: string[]; key: string; delta: number },
+  input: { characterIds: string[]; key: string; delta: number; mode?: "add" | "set" },
 ): Promise<Result & { changed?: GrantChange[]; skipped?: number }> {
   const { supabase, profile } = await requireAccount();
+  const mode = input.mode === "set" ? "set" : "add";
   const ids = [...new Set(input.characterIds)].slice(0, 100);
   if (!ids.length) return { error: "Escolha ao menos um personagem." };
-  if (!Number.isFinite(input.delta) || input.delta === 0 || Math.abs(input.delta) > 1e9) return { error: "Escreva um valor diferente de zero." };
+  if (!Number.isFinite(input.delta) || (mode === "add" && input.delta === 0) || Math.abs(input.delta) > 1e9) return { error: "Escreva um valor diferente de zero." };
   const [{ data: role }, { data: camp }] = await Promise.all([
     supabase.from("campaign_members").select("role").eq("campaign_id", campaignId).eq("user_id", profile.id).maybeSingle<{ role: string }>(),
     supabase.from("campaigns").select("system, template_id, sheet_automation").eq("id", campaignId).maybeSingle<{ system: CampaignSystem; template_id: string | null; sheet_automation: boolean | null }>(),
   ]);
-  if (role?.role !== "mestre" || !camp) return { error: "Só o mestre dá valores às fichas." };
+  if (!camp || !role || role.role === "espectador") return { error: "Só quem joga muda as fichas." };
+  const isMaster = role.role === "mestre";
   const { data: tpl } = camp.template_id
     ? await supabase.from("sheet_templates").select("id, owner_id, name, base, config, updated_at").eq("id", camp.template_id).maybeSingle<CustomSheetTemplate>()
     : { data: null };
@@ -359,12 +365,17 @@ export async function grantAction(
   const target = countables.find((n) => n.key === input.key);
   if (!target) return { error: "Esta ficha não tem essa variável." };
 
-  const { data: chars } = await supabase.from("characters").select("id, name, template, sheet").eq("campaign_id", campaignId).in("id", ids);
+  // Lê a ficha agora (não a que a tela tinha): quem mexeu antes não perde a mudança.
+  const { data: chars } = await supabase.from("characters").select("id, name, owner_id, template, sheet").eq("campaign_id", campaignId).in("id", ids);
   const changed: GrantChange[] = [];
   let skipped = 0;
-  for (const c of (chars ?? []) as Array<{ id: string; name: string; template: CampaignSystem; sheet: unknown }>) {
+  for (const c of (chars ?? []) as Array<{ id: string; name: string; owner_id: string | null; template: CampaignSystem; sheet: unknown }>) {
+    if (!isMaster && c.owner_id !== profile.id) {
+      skipped++;
+      continue;
+    }
     const before = loadValues(config, c.sheet, c.template);
-    const after = grant(config, before, input.key, input.delta, automation);
+    const after = changeValue(config, before, input.key, { mode, amount: input.delta }, automation);
     if (!after) {
       skipped++;
       continue;
@@ -380,7 +391,7 @@ export async function grantAction(
       .filter((n) => n.key !== input.key)
       .map((n) => ({ label: n.label, antes: rawNumber(n, before.valores[n.id]), depois: rawNumber(n, after.valores[n.id]) }))
       .filter((e) => e.antes !== e.depois);
-    changed.push({ id: c.id, name: c.name, efeitos });
+    changed.push({ id: c.id, name: c.name, antes: rawNumber(target, before.valores[target.id]), depois: rawNumber(target, after.valores[target.id]), efeitos });
   }
   revalidatePath(campaignAppHref(spaceId, campaignId, "personagens"));
   return { changed, skipped: skipped + (ids.length - (chars?.length ?? 0)) };
