@@ -48,6 +48,9 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois, ⏸️ desligada (o código cont
   - A cena começa coberta; a primeira pincelada liga a névoa.
   - O mestre vê através (translúcida); os jogadores não veem o mapa, os desenhos nem as fichas debaixo dela (as do próprio jogador continuam visíveis).
 - ✅ Desenhos, áreas, névoa e réguas são desenhados pela placa de vídeo (PixiJS), por cima das fichas, sem pesar no arrasto e no zoom.
+- ✅ **Importar mapas** (em Cenas → Importar mapas): arquivos Universal VTT (.dd2vtt do Dungeondraft e do Dungeon Alchemist, .uvtt, .df2vtt) entram com a imagem do tamanho certo (a grade casa sozinha), as paredes, os objetos que bloqueiam a visão, as portas e as luzes. Imagens também, várias de uma vez (uma cena para cada, com o nome do arquivo). As cenas ficam escondidas até o mestre mostrar.
+  - Em "Ajustar cena" o mestre vê as paredes (azul), objetos (lilás), portas (laranja fechada, verde aberta) e luzes; clica no botão da porta para abrir ou fechar; "Tirar paredes e luzes" limpa a geometria (a imagem fica).
+  - Guardadas em `map_walls` e `map_lights` (em quadrados), prontas para a visão dinâmica.
 - 💭 Visão das fichas:
   - paredes desenhadas pelo mestre;
   - o campo de visão de cada ficha abre a névoa;
