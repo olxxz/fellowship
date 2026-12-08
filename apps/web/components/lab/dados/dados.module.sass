@@ -1,0 +1,97 @@
+// Laboratório de dados: três mesas iguais lado a lado (no celular, uma embaixo da outra).
+.page
+  min-height: 100dvh
+  padding: 24px max(16px, 3vw) 32px
+  background: #121116
+  color: #ececf1
+  h1
+    margin: 0
+    font-family: var(--font-display)
+    font-size: clamp(26px, 3vw, 36px)
+    letter-spacing: -0.02em
+  h2
+    margin: 0
+    font-family: var(--font-display)
+    font-size: 18px
+
+.head
+  display: flex
+  flex-wrap: wrap
+  gap: 16px
+  justify-content: space-between
+  align-items: flex-end
+
+.muted
+  margin: 4px 0 0
+  color: #a3a4ae
+  font-size: 14px
+  max-width: 70ch
+
+.controls
+  display: flex
+  flex-wrap: wrap
+  gap: 10px
+  align-items: flex-end
+  label
+    display: grid
+    gap: 4px
+    font-size: 13px
+    color: #a3a4ae
+  select
+    height: 40px
+    padding: 0 10px
+    border-radius: 10px
+    border: 1px solid #2c2b33
+    background: #1b1a20
+    color: #ececf1
+    font: inherit
+    font-size: 15px
+
+.roll
+  height: 40px
+  padding: 0 18px
+  border: 0
+  border-radius: 10px
+  background: #d4a24c
+  color: #1a1408
+  font: inherit
+  font-weight: 700
+  cursor: pointer
+  &:focus-visible
+    outline: 2px solid #a99cf5
+    outline-offset: 2px
+
+.result
+  margin: 14px 0 0
+  font-variant-numeric: tabular-nums
+
+.grid
+  display: grid
+  grid-template-columns: repeat(3, minmax(0, 1fr))
+  gap: 16px
+  margin-top: 18px
+  @media (max-width: 1000px)
+    grid-template-columns: minmax(0, 1fr)
+
+.panel
+  display: grid
+  gap: 6px
+  align-content: start
+
+.stage
+  position: relative
+  height: 380px
+  margin-top: 6px
+  border-radius: 14px
+  overflow: hidden
+  background: radial-gradient(circle at 40% 35%, #2a5a43, #173426)
+  box-shadow: inset 0 0 0 1px #2c2b33
+  canvas
+    display: block
+
+.error
+  position: absolute
+  inset: auto 12px 12px
+  margin: 0
+  color: #ff8f8f
+  font-size: 13px
