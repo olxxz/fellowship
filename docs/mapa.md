@@ -166,6 +166,23 @@ imagens (importadas, pintadas no construtor ou geradas).
 `apps/web/components/lab/mesa/` (cada arquivo começa explicando o que faz). Abas abertas no mesmo navegador ficam
 sincronizadas: dá para abrir o mestre numa e um jogador noutra.
 
+## Palco (Mesa 1.0)
+
+Em `/c/<espaço>/k/<campanha>/palco`, com os dados de verdade. A Mesa beta segue em `/c/<espaço>/k/<campanha>` até o
+Palco fazer tudo o que ela faz (há um link "Mesa beta" no alto). As duas leem o mesmo (`lib/app/mesa-loader.ts`).
+
+- ✅ A cena ocupa a tela: o mapa (com as cenas importadas, paredes e portas) ou, sem mapa, a imagem da cena passeando
+  devagar de um lado para o outro (só desliza, sem aproximar).
+- ✅ Clima por cima de tudo (chuva, neve, brasas, névoa), escolhido pelo mestre e igual para todos (`campaigns.scene_weather`).
+- ✅ Rostos do grupo no alto, com a vida no anel; em combate, a barra de iniciativa toma o lugar deles. "Sua vez" aparece no turno do jogador.
+- ✅ Cartão do personagem embaixo, à esquerda (o mesmo da beta: vida, recursos, rolagens rápidas).
+- ✅ Dock: dados, chat, ficha e, para o mestre, a gaveta (Cenas, Mapa, Ambiente, Sessão).
+- ✅ Legendas: falas e rolagens do Ingame aparecem e somem; o mestre escrevendo sem personagem vira narração grande.
+- ✅ Chat (Ingame e Outgame) numa gaveta à direita, com /r. O /add ainda não chegou: vida e recursos mudam pelo cartão.
+- 🔜 Fichas fixadas, marcadores, transcrição, rolagem rápida (Ctrl D), compositor sem abrir o chat, câmeras.
+
+O código fica em `apps/web/components/palco/`. `PalcoRoom.tsx` só junta as peças; cada uma mora no seu arquivo.
+
 ## Integrações (ideias)
 
 - **Assets globais do app:** biblioteca compartilhada de criaturas e objetos. Ao pôr um "lobo" numa campanha que não tem um, ele busca um lobo compatível com a ficha do sistema da campanha, ou oferece:

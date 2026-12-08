@@ -9,7 +9,7 @@ import { useTable } from "./LabMesa";
 import { Actions, authorOf, Bars, ChatPanel, initiativeList, Letter, MasterPanel, PortraitOf, SoundButton, SpectatorBar, Spotlight, summary, type Viewer } from "./parts";
 import { SceneArt } from "./SceneArt";
 import { colorOf, lab, nameOf } from "./store";
-import { Weather } from "./Weather";
+import { Weather } from "@/components/palco/Weather";
 import styles from "./lab.module.sass";
 
 // Modelo A · Palco: a cena é a tela inteira e o resto aparece só quando é preciso. Retratos (que viram a ordem

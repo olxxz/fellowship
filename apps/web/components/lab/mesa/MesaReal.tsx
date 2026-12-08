@@ -9,7 +9,7 @@ import { useTable } from "./LabMesa";
 import { Actions, authorOf, Bars, ChatPanel, Letter, MasterPanel, PortraitOf, SoundButton, SpectatorBar, Spotlight, summary, type Viewer } from "./parts";
 import { SceneArt } from "./SceneArt";
 import { lab } from "./store";
-import { Weather } from "./Weather";
+import { Weather } from "@/components/palco/Weather";
 import styles from "./lab.module.sass";
 
 // Modelo B · Mesa de verdade: uma mesa de madeira vista de cima. Cada jogador tem a sua cadeira (retrato, vida,

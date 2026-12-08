@@ -1,11 +1,11 @@
 // Protótipo da Mesa 1.0 (laboratório): dados de exemplo. Nada aqui vai ao banco; serve para sentir a interface
 // (dois modelos de tela) com uma cena pronta: três personagens, dois carniçais e uma cripta.
-import type { RollPayload } from "@fellowship/db";
+import type { RollPayload, SceneWeather } from "@fellowship/db";
 import type { PlayerColor } from "@fellowship/ui";
 
 export type LabRole = "mestre" | "jogador" | "espectador";
 export type LabModel = "palco" | "mesa";
-export type Weather = "nenhum" | "chuva" | "neve" | "brasas" | "nevoa";
+export type Weather = SceneWeather;
 export type Sound = "nenhum" | "chuva" | "vento" | "fogueira" | "masmorra";
 export type Music = "nenhuma" | "calma" | "tensao";
 

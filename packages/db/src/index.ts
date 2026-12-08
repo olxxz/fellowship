@@ -121,6 +121,9 @@ export interface Channel {
 export type CampaignSystem = "homebrew" | "dnd2024" | "blocos";
 export type CampaignRole = "mestre" | "jogador" | "espectador";
 
+/** Clima da cena: partículas por cima do mapa ou da imagem (chuva, neve, brasas subindo, névoa passando). */
+export type SceneWeather = "nenhum" | "chuva" | "neve" | "brasas" | "nevoa";
+
 export interface Campaign {
   id: string;
   space_id: string;
@@ -137,6 +140,8 @@ export interface Campaign {
   /** Cena atual da Mesa: nome e imagem de fundo. */
   scene_name: string | null;
   scene_url: string | null;
+  /** Clima por cima do palco (Mesa 1.0). Opcional: some até a migração do clima chegar ao banco. */
+  scene_weather?: SceneWeather;
   /** Cena do mapa que os jogadores veem (null = sem mapa no palco). */
   map_scene_id: string | null;
   /** Próxima sessão marcada pelo mestre. */

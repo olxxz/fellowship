@@ -1,11 +1,22 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { Weather as WeatherKind } from "./data";
-import styles from "./lab.module.sass";
+import type { SceneWeather as WeatherKind } from "@fellowship/db";
 
 // Clima por cima da cena (chuva, neve, brasas subindo, névoa passando), num canvas 2D: leve, sem WebGL. Com
-// "reduzir movimento" no sistema, menos partículas e mais devagar.
+// "reduzir movimento" no sistema, menos partículas e mais devagar. Usado no Palco (Mesa 1.0) e no laboratório.
+//
+// Para um clima novo: ponha o nome em SceneWeather (packages/db) e na migração, a quantidade em COUNT, como nasce
+// em spawn() e como se desenha em tick(). O resto (tamanho da tela, reduzir movimento) já vale para ele.
+
+/** Os climas, na ordem do seletor do mestre, com o nome que aparece na tela. */
+export const WEATHERS: Array<{ id: WeatherKind; label: string }> = [
+  { id: "nenhum", label: "Sem clima" },
+  { id: "chuva", label: "Chuva" },
+  { id: "neve", label: "Neve" },
+  { id: "brasas", label: "Brasas" },
+  { id: "nevoa", label: "Névoa" },
+];
 
 interface P {
   x: number;
@@ -108,5 +119,6 @@ export function Weather({ kind }: { kind: WeatherKind }) {
   }, [kind]);
 
   if (kind === "nenhum") return null;
-  return <canvas ref={canvas} className={styles.weather} aria-hidden="true" />;
+  // Estilo inline (e não um .sass): o clima é uma camada que cobre o pai inteiro, onde quer que ele esteja.
+  return <canvas ref={canvas} aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 2 }} />;
 }

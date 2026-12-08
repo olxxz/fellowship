@@ -1389,7 +1389,7 @@ function MapToolbar({
  * Abrir, encerrar (dois cliques, em vermelho) ou reabrir a última sessão (encerrada sem querer, queda de
  * internet ou de luz). No mapa, um botão de ícone.
  */
-function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { spaceId: string; campaign: Campaign; session: CampaignSession | null; compact?: boolean; side?: "top" | "bottom" }) {
+export function SessionButton({ spaceId, campaign, session, compact, side = "top" }: { spaceId: string; campaign: Campaign; session: CampaignSession | null; compact?: boolean; side?: "top" | "bottom" }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [title, setTitle] = useState("");

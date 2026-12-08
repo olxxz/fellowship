@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon, IconButton, Popover, toast } from "@fellowship/ui";
+import { Button, cx, Icon, IconButton, Popover, toast } from "@fellowship/ui";
 import type { Character, MapToken, MapTokenNotes } from "@fellowship/db";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -118,6 +118,7 @@ export function ActorCard({
   onRoll,
   onOpenSheet,
   onSpeakAs,
+  className,
 }: {
   spaceId: string;
   campaignId: string;
@@ -135,6 +136,8 @@ export function ActorCard({
   onRoll: (r: CardRoll | { formula: string; label: string }) => void;
   onOpenSheet: (characterId: string) => void;
   onSpeakAs?: (c: { id: string; name: string }) => void;
+  /** Classe a mais no cartão (o Palco usa para pôr o cartão no lugar dele, em vez do lugar da Mesa beta). */
+  className?: string;
 }) {
   const initial = actor?.type === "character" ? (characters.find((c) => c.id === actor.id) ?? null) : null;
   const [row, setRow] = useLiveCharacter(initial);
@@ -162,7 +165,7 @@ export function ActorCard({
   if (!actor || (actor.type === "character" && !row) || (actor.type === "token" && !token)) {
     if (!isMaster) return null;
     return (
-      <div className={styles.ghIdle} role="status" data-peca="personagem" data-peca-nome="Seu personagem">
+      <div className={cx(styles.ghIdle, className)} role="status" data-peca="personagem" data-peca-nome="Seu personagem">
         <Icon name="quote" size={14} />
         Narrador · selecione uma ficha no mapa para agir como ela
       </div>
@@ -179,7 +182,7 @@ export function ActorCard({
   const onBump = (m: CardMeter, d: number) => (token && !row ? void bumpToken(d) : void bump(m.key, d));
 
   return (
-    <section className={styles.gameHud} aria-label={`Em cena: ${name}`} style={{ ["--actor" as string]: color }} data-peca="personagem" data-peca-nome="Seu personagem">
+    <section className={cx(styles.gameHud, className)} aria-label={`Em cena: ${name}`} style={{ ["--actor" as string]: color }} data-peca="personagem" data-peca-nome="Seu personagem">
       <button type="button" className={styles.ghFace} onClick={() => row && onOpenSheet(row.id)} disabled={!row} title={row ? `Abrir a ficha de ${name}` : name} aria-label={row ? `Abrir a ficha de ${name}` : name}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {portrait ? <img src={portrait} alt="" /> : <span aria-hidden="true">{name.charAt(0).toUpperCase()}</span>}

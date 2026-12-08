@@ -1,6 +1,6 @@
 "use client";
 
-import type { Campaign } from "@fellowship/db";
+import type { Campaign, SceneWeather } from "@fellowship/db";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -23,6 +23,8 @@ const WATCHED: Array<keyof Campaign> = ["name", "color", "banner_url", "system",
 export function useCampaignLive(campaign: Campaign) {
   const router = useRouter();
   const [pause, setPause] = useState<MesaPause | null>(null);
+  // Clima da cena (Palco): vem com a página e muda na hora, pelo mesmo aviso de campaigns, sem recarregar nada.
+  const [weather, setWeather] = useState<SceneWeather>(campaign.scene_weather ?? "nenhum");
   // Sobe a cada mudança nas sessões (quem lê algo da sessão à parte, como o "Anteriormente em…", lê de novo).
   const [sessionsVersion, setSessionsVersion] = useState(0);
   const current = useRef(campaign);
@@ -60,6 +62,7 @@ export function useCampaignLive(campaign: Campaign) {
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaign.id}` }, (p) => {
           const row = p.new as Partial<Campaign> & { pausa_ate?: string | null; pausa_nota?: string | null };
           readPause(row);
+          if (row.scene_weather) setWeather(row.scene_weather);
           if (WATCHED.some((k) => k in row && row[k] !== current.current[k])) refresh();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "campaign_sessions", filter: `campaign_id=eq.${campaign.id}` }, () => {
@@ -86,5 +89,5 @@ export function useCampaignLive(campaign: Campaign) {
     };
   }, [campaign.id, router]);
 
-  return { pause, setPause, sessionsVersion };
+  return { pause, setPause, sessionsVersion, weather, setWeather };
 }
