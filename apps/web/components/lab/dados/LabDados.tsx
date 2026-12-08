@@ -26,13 +26,15 @@ const SIDES = new Set([4, 6, 8, 10, 12, 20]);
 /** Temas oficiais da Babylon (pacote @3d-dice/dice-themes, MIT), copiados em public/dice-box/themes. */
 const BABYLON_THEMES = [
   { id: "default", nome: "Padrão (cor do material)" },
-  { id: "gemstone", nome: "Pedra preciosa" },
-  { id: "gemstoneMarble", nome: "Mármore" },
-  { id: "blueGreenMetal", nome: "Metal azul e verde" },
+  { id: "gemstone", nome: "Pedra preciosa (cristal)" },
+  { id: "gemstoneMarble", nome: "Mármore (cristal)" },
+  { id: "smooth", nome: "Liso (arredondado)" },
+  { id: "rock", nome: "Rocha (arredondado)" },
+  { id: "wooden", nome: "Madeira (arredondado)" },
+  { id: "blueGreenMetal", nome: "Metal azul e verde (arredondado)" },
+  { id: "diceOfRolling", nome: "Dice of Rolling (arredondado)" },
+  { id: "smooth-pip", nome: "d6 com pintas" },
   { id: "rust", nome: "Ferrugem" },
-  { id: "wooden", nome: "Madeira" },
-  { id: "smooth", nome: "Liso" },
-  { id: "diceOfRolling", nome: "Dice of Rolling" },
 ] as const;
 
 export function LabDados() {
@@ -71,9 +73,18 @@ export function LabDados() {
     void (async () => {
       try {
         const { default: DiceBox } = await import("@3d-dice/dice-box");
-        // Tamanho dos dados: ?escala= na URL (para testar), senão 16.
-        const scale = Number(new URLSearchParams(window.location.search).get("escala")) || 16;
-        const box = new DiceBox({ container: `#${babylonId}`, assetPath: "/dice-box/", theme: "default", scale, offscreen: true });
+        if (!alive) return;
+        // Um canvas só: tira o de uma montagem anterior (o React monta duas vezes em desenvolvimento).
+        document.querySelectorAll(`#${babylonId} canvas`).forEach((c) => c.remove());
+        // Tamanho dos dados: ?escala= na URL (para testar), senão 7.
+        const scale = Number(new URLSearchParams(window.location.search).get("escala")) || 7;
+        // Física: a padrão da biblioteca deixa os dados lentos, como se flutuassem (gravidade 1 e muito
+        // amortecimento). Aqui mais pesada e rápida; ?fisica=original volta à padrão, para comparar.
+        const physics =
+          new URLSearchParams(window.location.search).get("fisica") === "original"
+            ? {}
+            : { gravity: 3, mass: 1, friction: 0.6, restitution: 0.25, linearDamping: 0.12, angularDamping: 0.15, throwForce: 7, spinForce: 5, startingHeight: 7, settleTimeout: 3000 };
+        const box = new DiceBox({ container: `#${babylonId}`, assetPath: "/dice-box/", theme: "default", scale, offscreen: true, ...physics });
         await box.init();
         // A biblioteca só entende um grupo por notação ("1d4"); "1d4+1d6" vira uma lista.
         // O tema precisa estar carregado antes de rolar (a biblioteca não espera sozinha).
@@ -88,6 +99,7 @@ export function LabDados() {
     return () => {
       alive = false;
       babylon.current = null;
+      document.querySelectorAll(`#${babylonId} canvas`).forEach((c) => c.remove());
     };
   }, [babylonId]);
 

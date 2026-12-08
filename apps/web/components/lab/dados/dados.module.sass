@@ -86,8 +86,13 @@
   overflow: hidden
   background: radial-gradient(circle at 40% 35%, #2a5a43, #173426)
   box-shadow: inset 0 0 0 1px #2c2b33
+  // O canvas ocupa o painel inteiro: a Babylon calcula as paredes da mesa pelo tamanho dele ao iniciar.
   canvas
+    position: absolute
+    inset: 0
     display: block
+    width: 100%
+    height: 100%
 
 .error
   position: absolute

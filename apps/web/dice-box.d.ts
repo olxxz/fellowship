@@ -10,8 +10,18 @@ declare module "@3d-dice/dice-box" {
     themeColor?: string;
     scale?: number;
     offscreen?: boolean;
-    gravity?: number;
     enableShadows?: boolean;
+    /** Física (padrões da biblioteca entre parênteses): gravidade (1), amortecimento (0,5 e 0,4), força do arremesso (5), giro (6). */
+    gravity?: number;
+    mass?: number;
+    friction?: number;
+    restitution?: number;
+    linearDamping?: number;
+    angularDamping?: number;
+    throwForce?: number;
+    spinForce?: number;
+    startingHeight?: number;
+    settleTimeout?: number;
     /** Temas para carregar já no início. */
     preloadThemes?: string[];
   }
