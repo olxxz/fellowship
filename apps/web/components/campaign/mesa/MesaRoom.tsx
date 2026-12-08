@@ -29,7 +29,6 @@ import { parseDiceView, VIEW_KEY } from "@/lib/dice3d";
 import styles from "./Mesa.module.sass";
 import { useMesaFeed } from "./useMesaFeed";
 import { MapBoard, type GridSpec } from "./map/MapBoard";
-import { MesaFeed, type FeedMsg } from "./MesaFeed";
 import { InitiativeBar, ordered, useCombats } from "./Initiative";
 import { HandoutComposer, HandoutView, useHandoutPopup } from "@/components/campaign/Handouts";
 import { NotesModal, SceneSettingsPanel, ScenesPanel, TokenModal, TokensPanel } from "./map/MapPanels";
@@ -44,7 +43,6 @@ import { PauseBanner, PauseButton } from "./Pause";
 import { SafetyButton, useXCard, XCardNotice } from "./Safety";
 import { RecapCard, RecapField, useSessionRecap } from "./Recap";
 import { ActorCard, type MesaActor } from "./ActorCard";
-import { freeLayoutCss, LayoutButton, layoutAttrs, LayoutEditor, useMesaLayout } from "./Layout";
 import { EmojiText } from "@/components/chat/room/EmojiGlyph";
 import { COMMAND_HELP, parseCommand, resolveTargets, type MesaCommand } from "@/lib/mesa/commands";
 import { useSpaceGroups } from "@/lib/mesa/groups";
@@ -139,10 +137,7 @@ export function MesaRoom(props: {
   const { pause, setPause, sessionsVersion } = useCampaignLive(campaign);
   const recap = useSessionRecap(session?.id ?? null, sessionsVersion);
   const xCard = useXCard(campaign.id);
-  const [layout, setLayout] = useMesaLayout();
   const groups = useSpaceGroups(spaceId);
-  const [arranging, setArranging] = useState(false);
-  const stageRef = useRef<HTMLElement>(null);
   const activeCombat = combat.combats.find((c) => c.scene_id === (scene?.id ?? null)) ?? combat.combats.find((c) => c.scene_id === null) ?? null;
   const currentCombatant = activeCombat ? (ordered(combat.combatants.filter((c) => c.combat_id === activeCombat.id))[activeCombat.turn] ?? null) : null;
   const grid: GridSpec = gridPreview ?? { cell: scene?.grid_cell ?? null, x: 0, y: 0, show: scene?.grid_show ?? true };
@@ -296,34 +291,21 @@ export function MesaRoom(props: {
     setTimeout(() => setBubbles((all) => all.filter((x) => x.id !== b.id)), 6400);
   }
 
-  // Chat sobre o mapa: ingame e outgame juntos (só as mensagens). Começa com o que já veio do servidor.
-  const [feed, setFeed] = useState<FeedMsg[]>(() =>
-    [...(ingame?.messages ?? []).map((m) => ({ ...m, scope: "ingame" as const, arrived: 0 })), ...(outgame?.messages ?? []).map((m) => ({ ...m, scope: "outgame" as const, arrived: 0 }))].sort(
-      (a, b) => a.created_at.localeCompare(b.created_at),
-    ),
-  );
-  const pushFeed = (m: ChatMsg, scope: "ingame" | "outgame") =>
-    setFeed((all) => (all.some((x) => x.id === m.id) ? all : [...all, { ...m, scope, character_id: m.character_id ?? null, arrived: Date.now() }].slice(-200)));
-  useMesaFeed(outgame?.channel.id, (m) => pushFeed(m, "outgame"));
   const [speakAs, setSpeakAs] = useState<{ id: string; name: string } | null>(null);
-  const masterIds = useMemo(() => new Set(members.filter((m) => m.role === "mestre").map((m) => m.user_id)), [members]);
 
   // Falas e rolagens novas do ingame: dados 3D para todos; bolhas quando o chat não está à vista.
   const chatVisible = useRef(false);
   useEffect(() => {
-    // No mapa as falas aparecem no chat flutuante (MesaFeed), não em bolhas.
-    chatVisible.current = (chatOpen && chatTab === "ingame") || mobileTab === "chat" || mapMode;
-  }, [chatOpen, chatTab, mobileTab, mapMode]);
+    chatVisible.current = (chatOpen && chatTab === "ingame") || mobileTab === "chat";
+  }, [chatOpen, chatTab, mobileTab]);
   useMesaFeed(ingame?.channel.id, (m) => {
     const author = profiles[m.author_id];
-    if (m.kind !== "rolagem") pushFeed(m, "ingame");
     if (m.kind === "rolagem") {
       try {
         const roll = JSON.parse(m.content) as RollPayload;
         // O valor só aparece no chat quando os dados param (antes ele estragava a surpresa).
         const landed = dice.current?.show(roll, roll.character?.color ?? author?.color, roll.character?.name ?? author?.display_name, m.author_id);
         const reveal = () => {
-          pushFeed(m, "ingame");
           if (chatVisible.current) return;
           bubble({
             id: m.id,
@@ -336,7 +318,6 @@ export function MesaRoom(props: {
         else reveal();
       } catch {
         // rolagem oculta para quem não pode ver: o servidor nem manda o conteúdo
-        pushFeed(m, "ingame");
       }
       return;
     }
@@ -557,7 +538,6 @@ export function MesaRoom(props: {
 
   const appActions = (
     <span className={styles.dim}>
-      {mapMode && <LayoutButton layout={layout} onChange={setLayout} onEdit={() => setArranging(true)} />}
       <IconButton variant="ghost" icon="grid" label={portraits ? "Mostrar cards completos" : "Mostrar só os retratos"} aria-pressed={portraits} onClick={() => setPortraits(!portraits)} />
       <IconButton
         className={styles.hideMobile}
@@ -668,7 +648,7 @@ export function MesaRoom(props: {
           </Popover.Popup>
         </Popover.Root>
       )}
-      {(mapMode || !chatOpen) && (ingame?.canSend || outgame?.canSend) && (
+      {!chatOpen && (ingame?.canSend || outgame?.canSend) && (
         <MesaComposer
           ingameId={ingame?.canSend ? ingame.channel.id : null}
           outgameId={outgame?.canSend ? outgame.channel.id : null}
@@ -858,9 +838,7 @@ export function MesaRoom(props: {
           ))}
         </div>
 
-        <section className={cx(styles.stage, mapMode && styles.stageMap)} aria-label={mapMode ? "Mapa" : "Participantes"} style={playerColorStyle(campaign.color)} {...layoutAttrs(layout, arranging && mapMode)} ref={stageRef}>
-          {mapMode && Object.keys(layout.pos).length > 0 && <style>{freeLayoutCss(layout.pos)}</style>}
-          {mapMode && arranging && <LayoutEditor stage={stageRef} layout={layout} onChange={setLayout} onDone={() => setArranging(false)} />}
+        <section className={cx(styles.stage, mapMode && styles.stageMap)} aria-label={mapMode ? "Mapa" : "Participantes"} style={playerColorStyle(campaign.color)}>
           {mapMode && scene ? (
             <>
               <MapBoard
@@ -972,7 +950,6 @@ export function MesaRoom(props: {
                 />
               )}
               {controls}
-              <MesaFeed messages={feed} open={chatOpen && !compact} profiles={profiles} characters={characters} masterIds={masterIds} narratorColor={campaign.color} />
             </>
           ) : (
             <>
@@ -1082,7 +1059,7 @@ export function MesaRoom(props: {
           )}
         </section>
 
-        {((chatOpen && !mapMode) || mobileTab === "chat") && (
+        {(chatOpen || mobileTab === "chat") && (
           <aside className={styles.chat} aria-label="Chat da campanha">
             <Tabs.Root className={styles.chatTabs} value={chatTab} onValueChange={(v) => setChatTab(String(v))}>
               <Tabs.List>

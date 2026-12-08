@@ -1,5 +1,11 @@
 "use client";
 
+// DESLIGADO DA MESA (dezembro de 2026): o código funciona, mas nada o usa. Fica guardado para religar à mão na
+// Mesa 1.0. Para religar no MesaRoom: `const [layout, setLayout] = useMesaLayout()`, um estado `arranging`, o
+// `<LayoutButton>` nas ações do app, `{...layoutAttrs(layout, arranging)}` e um ref no palco, `<style>{freeLayoutCss(layout.pos)}</style>`
+// e `<LayoutEditor>` dentro dele. As peças que se movem são os elementos com `data-peca` (já marcados na Mesa).
+// O CSS está em Mesa.module.sass, na seção "Organizar a tela".
+
 import { Button, IconButton, Popover } from "@fellowship/ui";
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import styles from "./Mesa.module.sass";

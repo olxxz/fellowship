@@ -599,26 +599,6 @@
   &:hover > *, > *:hover, > *:focus-visible, > [aria-pressed="true"]
     opacity: 1
 
-// Chat no mapa (desktop): flutua por cima, translúcido, sem roubar área do mapa.
-@include desktop
-  .mapMode
-    position: relative
-    grid-template-columns: minmax(0, 1fr)
-    .chat
-      // Sem área de grade: com grid-area o painel absoluto media 0 px de largura (a coluna "chat" vazia) e sumia.
-      grid-area: auto
-      position: absolute
-      top: var(--space-3)
-      right: var(--space-3)
-      bottom: calc(var(--space-3) + 64px)
-      z-index: 6
-      width: min(360px, 34vw)
-      border: 1px solid color-mix(in srgb, var(--border) 70%, transparent)
-      border-radius: var(--radius-xl)
-      background: color-mix(in srgb, var(--bg-content) 95%, transparent)
-      box-shadow: 0 10px 30px rgb(0 0 0 / 0.35)
-      overflow: hidden
-
 // Ficha fixada: janela por cima de tudo, arrastável pelo título e redimensionável pelo canto.
 .pinned
   position: fixed

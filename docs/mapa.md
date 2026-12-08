@@ -18,7 +18,7 @@ O mapa é o palco da Mesa: ocupa a tela toda, e o resto (câmeras, botões) flut
 
 ## Funcionalidades
 
-Legenda: ✅ feita, 🔜 próxima, 💭 depois.
+Legenda: ✅ feita, 🔜 próxima, 💭 depois, ⏸️ desligada (o código continua funcionando, mas nada o usa; religar à mão na Mesa 1.0).
 
 ### Mapa e cenas
 - ✅ Cenas salvas:
@@ -116,7 +116,7 @@ Legenda: ✅ feita, 🔜 próxima, 💭 depois.
 - ✅ Ações do app (voz, sessão, sair) no canto inferior esquerdo e ações do jogo (dados, falar, ficha) embaixo no centro. As do app ficam apagadas até passar o mouse.
 - ✅ Zoom compacto: só a porcentagem; ao passar o mouse aparecem +, − e encaixar. Fundo pontilhado seguindo a grade.
 - ✅ Câmeras só de quem está na chamada.
-- ✅ Chat flutuante e translúcido sobre o mapa (não rouba área).
+- ⏸️ Chat flutuante e translúcido sobre o mapa: desligado (o código fica em `MesaFeed.tsx`); no mapa o chat é a coluna ao lado.
 - ✅ Ficha: arrastar a borda para alargar; fixar fichas na mesa (janelas arrastáveis e redimensionáveis).
 - ✅ Dicas ao passar o mouse em todos os botões de ícone.
 - ✅ Encerrar sessão em vermelho, com confirmação; reabrir a última sessão.
@@ -139,8 +139,8 @@ Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas 
 - barra de ferramentas do mapa fina e flutuante, embaixo no centro, só com ícones.
 
 - ✅ **HUD do personagem** (embaixo à esquerda, estilo jogo, sem caixa em volta): retrato redondo e barras coloridas com o nome e o número por dentro (vida, mana, balas…), − e + nas pontas ao passar o mouse, e as rolagens rápidas embaixo. A engrenagem escolhe quais barras aparecem (até 6, inclusive números como nível) e se as rolagens aparecem; fica guardado por pessoa, neste aparelho. O jogador vê o dele (com mais de um, escolhe na engrenagem); o mestre, a ficha que selecionou no mapa até selecionar outra (token avulso: a vida das notas). Tocar no retrato abre a ficha; o × do mestre volta a narrar.
-- ✅ **Organizar a tela** (botão de mover no alto, no mapa): arranjos prontos (padrão, espelhado, chat à esquerda), com miniatura de cada um, e o que mostrar (retratos e câmeras, seu personagem, chat flutuante). Guardado neste aparelho; "Voltar ao padrão".
-- ✅ **Arrastar as peças** (em Organizar a tela): ferramentas, retratos e câmeras, seu personagem, chat e a barra do jogo vão para onde a pessoa quiser; o canto de baixo à direita muda o tamanho (o chat em largura e altura; as outras peças crescem ou diminuem por igual, de 70% a 180%). Ao soltar, a peça prende ao canto mais perto, então fica no lugar quando a janela muda e nunca sai da tela. Passou do meio, vira: o chat põe as mensagens à esquerda, o HUD põe o retrato à direita. Setas movem a última tocada (Shift: mais longe); Esc ou "Pronto" sai. Vale no computador (no celular o arranjo é fixo).
+- ⏸️ **Organizar a tela** (desligado; o código fica em `Layout.tsx`, com o passo a passo para religar no topo do arquivo): arranjos prontos (padrão, espelhado, chat à esquerda), com miniatura de cada um, e o que mostrar (retratos e câmeras, seu personagem, chat flutuante). Guardado neste aparelho; "Voltar ao padrão".
+- ⏸️ **Arrastar as peças** (desligado junto com Organizar a tela): ferramentas, retratos e câmeras, seu personagem, chat e a barra do jogo vão para onde a pessoa quiser; o canto de baixo à direita muda o tamanho (o chat em largura e altura; as outras peças crescem ou diminuem por igual, de 70% a 180%). Ao soltar, a peça prende ao canto mais perto, então fica no lugar quando a janela muda e nunca sai da tela. Passou do meio, vira: o chat põe as mensagens à esquerda, o HUD põe o retrato à direita. Setas movem a última tocada (Shift: mais longe); Esc ou "Pronto" sai. Vale no computador (no celular o arranjo é fixo).
 - 💭 Guardar a organização na conta (para valer em todo aparelho).
 - ✅ **Comandos no campo de escrever da Mesa** (a lista aparece ao digitar `/`; `/ajuda` também):
   - `/r 2d6+3 Rótulo` rola como o personagem do cartão;
@@ -151,6 +151,12 @@ Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas 
 - ✅ **Grupos e instituições** (no compêndio): o tipo "Grupo" (o grupo de aventureiros, uma tripulação) e "Facção ou instituição" (guilda, igreja, reino) têm **membros**: personagens das campanhas do Cenário ou entradas do compêndio (NPCs, criaturas, outros grupos), com papel opcional ("líder"). Quem cuida do compêndio põe, muda o papel e tira; NPC escondido não aparece para os jogadores nem como "alguém". Na Mesa, `/add vida +2 &Os Lanternas` mira os personagens do grupo nesta campanha (inclusive os de grupos dentro dele), e os nomes aparecem nas sugestões.
 - ✅ **Ficha ↔ compêndio** ligados: na ficha, "Pôr no compêndio" (o mestre) cria a entrada; ligada, vira "Abrir no compêndio (&N)". Na entrada de personagem ou criatura aparecem as fichas dela (uma por campanha) e, no compêndio da campanha, "Criar ficha nesta campanha" (NPC escondido, no modelo da campanha, com a vida e o texto da entrada). Criar a ficha pelo compêndio da Mesa também liga. Ligados, nome, imagem e cor andam juntos: mudou num lado, muda no outro.
 - 💭 **Gravar a sessão e clipes:** um atalho grava a sessão (voz e mapa) e outro salva os últimos X minutos como clipe. Por enquanto só anotado.
+
+## Laboratório da Mesa 1.0
+
+`/lab/mesa` tem dois protótipos jogáveis (Palco e Mesa de verdade) com dados de exemplo, sem banco. O código fica em
+`apps/web/components/lab/mesa/` (cada arquivo começa explicando o que faz). Abas abertas no mesmo navegador ficam
+sincronizadas: dá para abrir o mestre numa e um jogador noutra.
 
 ## Integrações (ideias)
 

@@ -1,5 +1,9 @@
 "use client";
 
+// DESLIGADO DA MESA (dezembro de 2026): o chat flutuante por cima do mapa. Funciona, mas nada o usa: no mapa o
+// chat voltou a ser a coluna ao lado. Para religar no MesaRoom: guardar as mensagens num estado `FeedMsg[]`
+// (ingame e outgame, com `useMesaFeed`) e pôr `<MesaFeed messages={…} open={chatOpen} …/>` dentro do palco do mapa.
+
 import { EmojiText } from "@/components/chat/room/EmojiGlyph";
 import { hideSpoilers } from "@fellowship/core";
 import type { Character, RollPayload } from "@fellowship/db";
