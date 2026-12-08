@@ -1,0 +1,1302 @@
+@use "@fellowship/ui/styles/mixins" as *
+
+// Laboratório da Mesa 1.0. Dois mundos: o Palco (vidro escuro sobre a cena, dourado da mesa) e a Mesa de verdade
+// (madeira, feltro, pergaminho). Movimento só de entrar e sair (opacidade e deslize), nada que pule ou cresça.
+
+$glass: rgba(16, 15, 20, .78)
+$line: rgba(255, 255, 255, .09)
+$ink: #ececf1
+$muted: #a3a4ae
+$gold: #d4a24c
+
+@mixin glass
+  background: $glass
+  border: 1px solid $line
+  backdrop-filter: blur(10px)
+  -webkit-backdrop-filter: blur(10px)
+  border-radius: 14px
+  color: $ink
+
+@keyframes fadeIn
+  from
+    opacity: 0
+  to
+    opacity: 1
+
+@keyframes slideUp
+  from
+    opacity: 0
+    transform: translateY(8px)
+  to
+    opacity: 1
+    transform: none
+
+// Entra, fica e some sozinho (legendas e balões).
+@keyframes linger
+  0%
+    opacity: 0
+    transform: translateY(6px)
+  8%, 82%
+    opacity: 1
+    transform: none
+  100%
+    opacity: 0
+
+@keyframes pulse
+  0%, 100%
+    opacity: .45
+  50%
+    opacity: 1
+
+@keyframes flicker
+  0%, 100%
+    opacity: .85
+  30%
+    opacity: .65
+  55%
+    opacity: 1
+  75%
+    opacity: .72
+
+@keyframes drift
+  from
+    transform: translateX(0)
+  to
+    transform: translateX(-400px)
+
+@keyframes driftSlow
+  0%, 100%
+    transform: translateX(0)
+  50%
+    transform: translateX(-24px)
+
+.muted
+  color: $muted
+  font-size: 13px
+
+.grow
+  flex: 1
+
+// ---------------------------------------------------------------------------------------------------------------
+// Mapa, cena e clima
+
+.map
+  position: absolute
+  inset: 0
+  overflow: hidden
+  touch-action: none
+  user-select: none
+  cursor: grab
+  background: #0b0a08
+  &[data-tool="apontar"]
+    cursor: crosshair
+  &[data-tool="medir"]
+    cursor: crosshair
+  &[data-tool="ver"]
+    cursor: default
+
+.mapSvg
+  display: block
+
+.camera
+  transform-origin: 0 0
+  &[data-follow]
+    transition: transform 900ms cubic-bezier(.3, .7, .2, 1)
+  @include reduced-motion
+    transition: none !important
+
+.mapToken
+  &[data-down]
+    opacity: .55
+  &[data-drag]
+    opacity: .85
+
+.turnRing
+  fill: none
+  stroke: $gold
+  stroke-width: 5
+  animation: pulse 1.6s ease-in-out infinite
+
+.flicker
+  animation: flicker 2.4s ease-in-out infinite
+
+.twinkle
+  animation: pulse 3s ease-in-out infinite
+
+.flame
+  animation: flicker .9s ease-in-out infinite
+
+.drift
+  animation: drift 60s linear infinite alternate
+
+.driftSlow
+  animation: driftSlow 30s ease-in-out infinite
+
+.ping
+  animation: linger 2.6s ease-out forwards
+
+.rulerText
+  fill: #fff
+  font-weight: 700
+  paint-order: stroke
+  stroke: rgba(0, 0, 0, .8)
+  stroke-width: 5px
+
+.art
+  position: absolute
+  inset: 0
+  width: 100%
+  height: 100%
+  display: block
+
+.weather
+  position: absolute
+  inset: 0
+  width: 100%
+  height: 100%
+  pointer-events: none
+  z-index: 2
+
+@include reduced-motion
+  .drift, .driftSlow, .twinkle, .flicker, .flame, .turnRing
+    animation: none
+
+// ---------------------------------------------------------------------------------------------------------------
+// Peças comuns
+
+.chip
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  min-height: 32px
+  padding: 0 12px
+  border-radius: 999px
+  border: 1px solid $line
+  background: rgba(255, 255, 255, .05)
+  color: $ink
+  font: inherit
+  font-size: 13px
+  cursor: pointer
+  white-space: nowrap
+  &:hover
+    background: rgba(255, 255, 255, .1)
+  &[aria-pressed="true"]
+    background: $gold
+    border-color: $gold
+    color: #1a1408
+  &:focus-visible
+    @include focus-ring
+
+.chips
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+
+.iconBtn
+  display: inline-grid
+  place-items: center
+  width: 30px
+  height: 30px
+  border-radius: 8px
+  border: 0
+  background: transparent
+  color: $muted
+  cursor: pointer
+  &:hover
+    background: rgba(255, 255, 255, .08)
+    color: $ink
+  &:focus-visible
+    @include focus-ring
+
+.pill, .pillGhost
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  min-height: 36px
+  padding: 0 14px
+  border-radius: 999px
+  font: inherit
+  font-size: 14px
+  font-weight: 600
+  cursor: pointer
+  border: 1px solid $gold
+  &:focus-visible
+    @include focus-ring
+
+.pill
+  background: $gold
+  color: #1a1408
+  &[aria-pressed="true"]
+    background: transparent
+    color: $gold
+
+.pillGhost
+  background: transparent
+  color: $gold
+
+.row
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 8px
+
+// Chat
+.chat
+  @include glass
+  display: flex
+  flex-direction: column
+  min-height: 0
+
+.chatHead
+  display: flex
+  align-items: center
+  gap: 6px
+  padding: 10px 12px 8px 16px
+  border-bottom: 1px solid $line
+  font-family: var(--font-display)
+
+.chatList
+  flex: 1
+  min-height: 0
+  overflow-y: auto
+  list-style: none
+  margin: 0
+  padding: 10px 12px
+  display: grid
+  align-content: start
+  gap: 10px
+
+.chatItem
+  animation: fadeIn 200ms ease-out
+
+.line
+  display: flex
+  gap: 10px
+  align-items: flex-start
+  p
+    margin: 2px 0 0
+    font-size: 14px
+    line-height: 1.45
+    overflow-wrap: anywhere
+
+.lineBody
+  min-width: 0
+  flex: 1
+  strong
+    font-size: 13px
+
+.system
+  margin: 0
+  font-size: 13px
+  color: $muted
+  text-align: center
+
+.narration
+  margin: 0
+  padding: 8px 12px
+  border-radius: 10px
+  background: rgba(212, 162, 76, .1)
+  color: #f0d9a8
+  font-family: var(--font-display)
+  font-size: 15px
+  line-height: 1.4
+
+.composer
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+  padding: 10px 12px
+  border-top: 1px solid $line
+
+.input
+  flex: 1
+  min-width: 0
+  height: 40px
+  border-radius: 10px
+  border: 1px solid $line
+  background: rgba(0, 0, 0, .3)
+  color: $ink
+  padding: 0 12px
+  font: inherit
+  font-size: 16px
+  &:focus-visible
+    @include focus-ring
+
+.send, .narrate
+  display: inline-grid
+  place-items: center
+  width: 40px
+  height: 40px
+  border-radius: 10px
+  border: 1px solid $line
+  background: rgba(255, 255, 255, .06)
+  color: $ink
+  cursor: pointer
+  &:focus-visible
+    @include focus-ring
+
+.send
+  background: $gold
+  border-color: $gold
+  color: #1a1408
+
+.narrate[aria-pressed="true"]
+  background: rgba(212, 162, 76, .25)
+  border-color: $gold
+  color: $gold
+
+.error
+  flex-basis: 100%
+  margin: 0
+  color: #ff8f8f
+  font-size: 13px
+
+.chatNote
+  margin: 0
+  padding: 12px 16px
+  color: $muted
+  font-size: 13px
+  border-top: 1px solid $line
+
+.chatWindow
+  position: fixed
+  inset: 0
+  padding: 8px
+  display: flex
+  background: #121116
+  > *
+    flex: 1
+
+// Barras
+.bars
+  display: grid
+  gap: 5px
+  min-width: 0
+
+.bar
+  display: flex
+  align-items: center
+  gap: 4px
+  &[data-tone="hp"]
+    --fill: linear-gradient(90deg, #b8343a, #e05a5a)
+  &[data-tone="mana"]
+    --fill: linear-gradient(90deg, #3d6fd6, #6f9bf2)
+
+.barTrack
+  position: relative
+  flex: 1
+  height: 22px
+  border-radius: 6px
+  background: rgba(0, 0, 0, .55)
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08)
+  overflow: hidden
+
+.barsCompact .barTrack
+  height: 16px
+
+.barsCompact .barBtn
+  display: none
+
+.barFill
+  position: absolute
+  inset: 0 auto 0 0
+  background: var(--fill)
+  transition: width 400ms ease-out
+
+.barText
+  position: relative
+  display: block
+  padding: 0 8px
+  font-size: 12px
+  font-weight: 600
+  line-height: 22px
+  color: #fff
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7)
+  white-space: nowrap
+  .barsCompact &
+    line-height: 16px
+    font-size: 11px
+
+.barBtn
+  width: 22px
+  height: 22px
+  border-radius: 6px
+  border: 0
+  background: rgba(255, 255, 255, .08)
+  color: $ink
+  font: inherit
+  font-weight: 700
+  cursor: pointer
+  opacity: 0
+  transition: opacity 150ms
+  .bar:hover &, &:focus-visible
+    opacity: 1
+  @media (pointer: coarse)
+    opacity: 1
+
+.actions
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+  margin-top: 4px
+
+.action
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  min-height: 34px
+  padding: 0 12px
+  border-radius: 9px
+  border: 1px solid rgba(212, 162, 76, .35)
+  background: rgba(212, 162, 76, .12)
+  color: #f0d9a8
+  font: inherit
+  font-size: 13px
+  font-weight: 600
+  cursor: pointer
+  &:hover
+    background: rgba(212, 162, 76, .25)
+  &[data-tipo="cura"]
+    border-color: rgba(126, 224, 161, .4)
+    background: rgba(126, 224, 161, .12)
+    color: #b8f0cb
+  &:focus-visible
+    @include focus-ring
+
+.target
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  padding-left: 10px
+  border-radius: 999px
+  background: rgba(224, 90, 90, .18)
+  color: #ffb3b3
+  font-size: 13px
+
+// Gaveta do mestre
+.master
+  display: grid
+  gap: 18px
+  padding: 14px 16px 18px
+  overflow-y: auto
+
+.group
+  display: grid
+  gap: 8px
+  h3
+    margin: 0
+    font-family: var(--font-display)
+    font-size: 15px
+
+.scenes
+  display: grid
+  gap: 6px
+
+.sceneBtn
+  display: flex
+  align-items: center
+  gap: 8px
+  min-height: 40px
+  padding: 0 12px
+  border-radius: 10px
+  border: 1px solid $line
+  background: rgba(255, 255, 255, .04)
+  color: $ink
+  font: inherit
+  font-size: 14px
+  cursor: pointer
+  text-align: left
+  &[aria-pressed="true"]
+    border-color: $gold
+    background: rgba(212, 162, 76, .14)
+  &:focus-visible
+    @include focus-ring
+
+.choice
+  display: grid
+  gap: 4px
+
+.reset
+  justify-self: start
+  border: 0
+  background: none
+  color: $muted
+  font: inherit
+  font-size: 13px
+  text-decoration: underline
+  cursor: pointer
+
+// Espectador
+.spectator
+  @include glass
+  display: flex
+  align-items: center
+  gap: 8px
+  flex-wrap: wrap
+  padding: 8px 10px
+  border-radius: 999px
+
+.live
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  padding: 0 6px
+  font-size: 13px
+  font-weight: 700
+  color: #ff8f8f
+  &::before
+    content: ""
+    width: 8px
+    height: 8px
+    border-radius: 50%
+    background: #e05a5a
+    animation: pulse 1.6s ease-in-out infinite
+
+.faceBtn
+  padding: 2px
+  border-radius: 50%
+  border: 2px solid transparent
+  background: none
+  cursor: pointer
+  &[aria-pressed="true"]
+    border-color: $gold
+  &:focus-visible
+    @include focus-ring
+
+.spotlight
+  display: flex
+  align-items: center
+  gap: 14px
+  padding: 12px 16px 12px 12px
+  animation: slideUp 400ms ease-out
+  > svg
+    box-shadow: 0 0 0 3px var(--who), 0 0 24px color-mix(in srgb, var(--who) 50%, transparent)
+
+.spotBody
+  display: grid
+  gap: 4px
+  min-width: 190px
+
+.spotName
+  font-family: var(--font-display)
+  font-size: 24px
+  line-height: 1.05
+  letter-spacing: -.02em
+
+.spotRoll
+  font-size: 13px
+  color: $muted
+  b
+    color: $gold
+    font-size: 16px
+
+.letter
+  position: absolute
+  left: 50%
+  top: 50%
+  z-index: 20
+  width: min(440px, calc(100% - 32px))
+  max-height: calc(100% - 32px)
+  overflow-y: auto
+  translate: -50% -50%
+  padding: 28px 30px 24px
+  border-radius: 6px
+  background: linear-gradient(180deg, #efe3c4, #e2d2ab)
+  color: #2a2015
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6)
+  animation: fadeIn 350ms ease-out
+  h3
+    margin: 0 0 12px
+    font-family: var(--font-display)
+    font-size: 20px
+  p
+    margin: 0 0 12px
+    font-size: 16px
+    line-height: 1.55
+  .pillGhost
+    color: #6b4a14
+    border-color: #6b4a14
+
+.sound
+  display: inline-flex
+  align-items: center
+  gap: 6px
+
+.volume
+  width: 80px
+  accent-color: $gold
+
+// Barra do laboratório
+.labBar
+  position: fixed
+  left: 50%
+  top: 10px
+  z-index: 60
+  translate: -50% 0
+  max-width: calc(100vw - 24px)
+  summary
+    @include glass
+    display: flex
+    align-items: center
+    gap: 6px
+    min-height: 30px
+    padding: 0 12px
+    border-radius: 999px
+    font-size: 12px
+    color: $muted
+    cursor: pointer
+    list-style: none
+    white-space: nowrap
+    &::-webkit-details-marker
+      display: none
+    &:focus-visible
+      @include focus-ring
+  &[open] summary
+    color: $ink
+
+.labMenu
+  @include glass
+  display: grid
+  gap: 8px
+  margin-top: 6px
+  padding: 12px 14px
+  width: min(440px, calc(100vw - 24px))
+  animation: fadeIn 150ms ease-out
+
+.labLink
+  color: $gold
+  font-size: 13px
+
+// ---------------------------------------------------------------------------------------------------------------
+// Modelo A · Palco
+
+.palco
+  position: fixed
+  inset: 0
+  overflow: hidden
+  background: #0b0a08
+  color: $ink
+
+.stage
+  position: absolute
+  inset: 0
+
+.vignette
+  position: absolute
+  inset: 0
+  pointer-events: none
+  z-index: 3
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55) 100%)
+
+.pTopLeft
+  position: absolute
+  left: 14px
+  top: 12px
+  z-index: 10
+  display: flex
+  align-items: center
+  gap: 10px
+  flex-wrap: wrap
+  max-width: calc(100% - 28px)
+
+.faces
+  display: flex
+  gap: 8px
+  list-style: none
+  margin: 0
+  padding: 0
+
+.face
+  position: relative
+  padding: 3px
+  border: 0
+  border-radius: 50%
+  cursor: pointer
+  background: conic-gradient(var(--who) calc(var(--hp) * 360deg), rgba(255, 255, 255, .12) 0)
+  &[data-turn]
+    box-shadow: 0 0 0 3px #0b0a08, 0 0 0 5px $gold, 0 0 18px rgba(212, 162, 76, .6)
+  &[data-down]
+    filter: grayscale(1)
+    opacity: .5
+  &:focus-visible
+    @include focus-ring
+
+.round
+  @include glass
+  padding: 4px 10px
+  border-radius: 999px
+  font-size: 12px
+  color: $gold
+
+.pTopRight
+  position: absolute
+  right: 14px
+  top: 12px
+  z-index: 10
+  display: flex
+  align-items: center
+  gap: 8px
+  flex-wrap: wrap
+  justify-content: flex-end
+  .chip
+    @include glass
+    border-radius: 999px
+    &[aria-pressed="true"]
+      background: $gold
+      color: #1a1408
+
+.sceneName
+  font-family: var(--font-display)
+  font-size: 15px
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .9)
+
+.palco[data-chat] .pTopRight
+  right: 384px
+
+.yourTurn
+  position: absolute
+  left: 50%
+  top: 64px
+  z-index: 10
+  translate: -50% 0
+  padding: 8px 18px
+  border-radius: 999px
+  background: $gold
+  color: #1a1408
+  font-family: var(--font-display)
+  font-weight: 700
+  animation: slideUp 300ms ease-out
+
+.captions
+  position: absolute
+  left: 50%
+  bottom: 96px
+  z-index: 8
+  translate: -50% 0
+  width: min(760px, calc(100% - 32px))
+  display: grid
+  justify-items: center
+  gap: 6px
+  pointer-events: none
+
+.bigCaption
+  margin: 0 0 8px
+  padding: 10px 20px
+  border-radius: 12px
+  background: rgba(8, 8, 10, .62)
+  font-family: var(--font-display)
+  font-size: clamp(18px, 2.2vw, 26px)
+  line-height: 1.3
+  text-align: center
+  color: #f4e4c1
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .8)
+  animation: linger 9s ease-out forwards
+
+.caption
+  margin: 0
+  max-width: 100%
+  padding: 4px 12px
+  border-radius: 8px
+  background: rgba(8, 8, 10, .66)
+  font-size: 14px
+  animation: linger 7s ease-out forwards
+  &[data-tipo="sistema"]
+    color: $muted
+
+.pHud
+  @include glass
+  position: absolute
+  left: 14px
+  bottom: 14px
+  z-index: 10
+  display: flex
+  align-items: center
+  gap: 12px
+  padding: 12px 14px 12px 12px
+  width: min(420px, calc(100% - 28px))
+  animation: slideUp 300ms ease-out
+
+.hudFace
+  padding: 3px
+  border: 0
+  border-radius: 50%
+  background: var(--who)
+  cursor: pointer
+  flex: none
+  &:focus-visible
+    @include focus-ring
+
+.hudBody
+  display: grid
+  gap: 6px
+  min-width: 0
+  flex: 1
+
+.hudName
+  font-family: var(--font-display)
+  font-size: 18px
+  .muted
+    font-family: var(--font-sans)
+    font-weight: 400
+
+.dockWrap
+  position: absolute
+  left: 50%
+  bottom: 18px
+  z-index: 11
+  translate: -50% 0
+  max-width: calc(100% - 28px)
+
+.dock
+  @include glass
+  display: flex
+  align-items: center
+  gap: 4px
+  padding: 6px
+  border-radius: 999px
+
+.dockBtn
+  display: inline-grid
+  place-items: center
+  width: 42px
+  height: 42px
+  border-radius: 50%
+  border: 0
+  background: transparent
+  color: $ink
+  cursor: pointer
+  &:hover
+    background: rgba(255, 255, 255, .1)
+  &[aria-pressed="true"]
+    background: rgba(212, 162, 76, .22)
+    color: $gold
+  &:focus-visible
+    @include focus-ring
+
+.dockDice
+  background: $gold
+  color: #1a1408
+  &:hover
+    background: #e2b363
+
+.dockSep
+  width: 1px
+  height: 24px
+  margin: 0 4px
+  background: $line
+
+.dockNext
+  min-height: 36px
+  padding: 0 14px
+  margin-left: 4px
+  border-radius: 999px
+  border: 1px solid $gold
+  background: transparent
+  color: $gold
+  font: inherit
+  font-size: 13px
+  font-weight: 600
+  cursor: pointer
+  white-space: nowrap
+
+.diceWrap
+  position: relative
+
+.diceMenu
+  @include glass
+  position: absolute
+  bottom: calc(100% + 10px)
+  left: 50%
+  translate: -50% 0
+  display: flex
+  gap: 4px
+  padding: 6px
+  border-radius: 999px
+  animation: fadeIn 150ms ease-out
+
+.drawerLeft, .drawerRight
+  position: absolute
+  top: 56px
+  bottom: 14px
+  z-index: 30
+  width: min(360px, calc(100% - 28px))
+  animation: fadeIn 200ms ease-out
+
+.drawerLeft
+  @include glass
+  left: 14px
+  display: flex
+  flex-direction: column
+
+.drawerRight
+  right: 14px
+
+@include mobile
+  .pTopLeft
+    top: 50px
+  .pTopRight
+    top: 100px
+  .face svg
+    width: 32px
+    height: 32px
+  .sceneName
+    display: none
+  .hudFace svg
+    width: 52px
+    height: 52px
+  .yourTurn
+    top: 100px
+  .pHud
+    bottom: 76px
+    width: calc(100% - 28px)
+  .captions
+    bottom: 220px
+  .palco[data-chat] .pTopRight
+    right: 14px
+  .drawerLeft, .drawerRight
+    top: 56px
+    left: 8px
+    right: 8px
+    width: auto
+    bottom: 8px
+
+// ---------------------------------------------------------------------------------------------------------------
+// Modelo B · Mesa de verdade
+
+.mesa
+  position: fixed
+  inset: 0
+  overflow: hidden
+  display: grid
+  grid-template-columns: 236px minmax(0, 1fr) 260px
+  grid-template-rows: minmax(0, 1fr) auto auto
+  grid-template-areas: "seats board head" "seats hand head" "tools tools tools"
+  gap: 14px
+  padding: 48px 16px 12px
+  color: $ink
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 190, 110, .12), transparent 60%), repeating-linear-gradient(92deg, rgba(0, 0, 0, .12) 0 2px, transparent 2px 46px, rgba(255, 255, 255, .025) 46px 48px, transparent 48px 120px), linear-gradient(180deg, #4a2f1c, #3a2414)
+
+.candle
+  position: absolute
+  inset: 0
+  pointer-events: none
+  background: radial-gradient(circle at 50% 45%, rgba(255, 180, 90, .08), transparent 55%)
+  animation: flicker 4s ease-in-out infinite
+
+.seats
+  grid-area: seats
+  display: grid
+  align-content: start
+  gap: 12px
+  min-height: 0
+
+.seat
+  position: relative
+  display: flex
+  gap: 10px
+  align-items: center
+  padding: 10px
+  border-radius: 14px
+  background: linear-gradient(180deg, #2c1d12, #24170e)
+  border: 2px solid #6e4a2c
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .4)
+  transition: box-shadow 300ms, border-color 300ms
+  &[data-turn], &[data-focus]
+    border-color: $gold
+    box-shadow: 0 0 0 1px $gold, 0 0 28px rgba(255, 190, 100, .35)
+  &[data-mine]::after
+    content: "você"
+    position: absolute
+    right: 10px
+    top: 8px
+    font-size: 11px
+    color: $gold
+
+.seatFace
+  padding: 3px
+  border: 0
+  border-radius: 50%
+  background: var(--who)
+  cursor: pointer
+  flex: none
+  &:focus-visible
+    @include focus-ring
+
+.seatBody
+  display: grid
+  gap: 3px
+  min-width: 0
+  flex: 1
+  strong
+    font-family: var(--font-display)
+
+.bubble
+  position: absolute
+  left: calc(100% + 12px)
+  top: 10px
+  z-index: 12
+  width: max-content
+  max-width: 260px
+  margin: 0
+  padding: 8px 12px
+  border-radius: 12px 12px 12px 2px
+  background: #f4ecd8
+  color: #2a2015
+  font-size: 14px
+  line-height: 1.35
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .45)
+  animation: linger 7s ease-out forwards
+  pointer-events: none
+
+.masterSeat .bubble
+  left: auto
+  right: calc(100% + 12px)
+  border-radius: 12px 12px 2px 12px
+
+.board
+  grid-area: board
+  position: relative
+  min-height: 0
+  padding: 12px
+  border-radius: 10px
+  background: linear-gradient(180deg, #2a1a0f, #1f130b)
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .55), inset 0 0 0 2px #5a3a20
+
+.boardInner
+  position: relative
+  width: 100%
+  height: 100%
+  overflow: hidden
+  border-radius: 4px
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, .7)
+
+.parchment
+  position: absolute
+  left: 50%
+  top: 12px
+  z-index: 6
+  translate: -50% 0
+  width: min(620px, calc(100% - 32px))
+  margin: 0
+  padding: 10px 18px
+  border-radius: 4px
+  background: linear-gradient(180deg, #efe3c4, #e2d2ab)
+  color: #2a2015
+  font-family: var(--font-display)
+  font-size: 16px
+  line-height: 1.35
+  text-align: center
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .5)
+  animation: linger 10s ease-out forwards
+  pointer-events: none
+
+.boardName
+  position: absolute
+  right: 12px
+  bottom: 10px
+  z-index: 6
+  font-family: var(--font-display)
+  font-size: 14px
+  color: rgba(255, 255, 255, .7)
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .9)
+  pointer-events: none
+
+.head
+  grid-area: head
+  display: flex
+  flex-direction: column
+  gap: 12px
+  min-height: 0
+
+.masterSeat
+  position: relative
+  display: flex
+  align-items: center
+  gap: 10px
+  padding: 10px
+  border-radius: 14px
+  background: linear-gradient(180deg, #2c1d12, #24170e)
+  border: 2px solid #6e4a2c
+  > div
+    display: grid
+  strong
+    font-family: var(--font-display)
+
+.order
+  list-style: none
+  margin: 0
+  padding: 8px
+  display: grid
+  gap: 4px
+  border-radius: 12px
+  background: rgba(0, 0, 0, .25)
+  overflow-y: auto
+  min-height: 0
+  li
+    display: flex
+    align-items: center
+    gap: 8px
+    padding: 4px 8px 4px 4px
+    border-radius: 999px
+    font-size: 13px
+    &[data-turn]
+      background: rgba(212, 162, 76, .22)
+      color: #f0d9a8
+      box-shadow: inset 0 0 0 1px $gold
+    &[data-down]
+      opacity: .45
+      text-decoration: line-through
+
+.tray
+  margin-top: auto
+  display: grid
+  gap: 6px
+
+.trayFelt
+  position: relative
+  height: 190px
+  border-radius: 16px
+  border: 10px solid #6e4a2c
+  background: radial-gradient(circle at 40% 35%, #2f6b4a, #1b4430)
+  box-shadow: inset 0 6px 18px rgba(0, 0, 0, .55), 0 10px 24px rgba(0, 0, 0, .45)
+  overflow: hidden
+
+.trayRim
+  display: flex
+  justify-content: space-between
+  gap: 4px
+
+.trayDie
+  flex: 1
+  min-height: 32px
+  border-radius: 8px
+  border: 1px solid #8a6a40
+  background: #2c1d12
+  color: #f0d9a8
+  font: inherit
+  font-size: 13px
+  font-weight: 700
+  cursor: pointer
+  &:hover
+    background: #3a2717
+  &:focus-visible
+    @include focus-ring
+
+.hand
+  grid-area: hand
+  display: flex
+  align-items: center
+  justify-content: center
+  gap: 12px
+  flex-wrap: wrap
+
+.handCard
+  display: flex
+  align-items: center
+  gap: 12px
+  margin: 0
+  padding: 12px 14px 12px 12px
+  width: min(560px, 100%)
+  border-radius: 12px
+  background: linear-gradient(180deg, #f1e6c9, #e3d4ae)
+  color: #2a2015
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .5)
+  animation: slideUp 300ms ease-out
+  > svg
+    box-shadow: 0 0 0 3px var(--who, #6e4a2c)
+  .muted
+    color: #6b5a3e
+  .barTrack
+    background: rgba(42, 32, 21, .75)
+  .action
+    background: #2c1d12
+    border-color: #2c1d12
+    color: #f0d9a8
+  .spotRoll
+    color: #6b5a3e
+  .target
+    background: rgba(160, 40, 40, .15)
+    color: #8a2222
+
+.tableTools
+  grid-area: tools
+  display: flex
+  align-items: center
+  gap: 8px
+  flex-wrap: wrap
+  .chip
+    background: #2c1d12
+    border-color: #6e4a2c
+    &[aria-pressed="true"]
+      background: $gold
+      color: #1a1408
+
+.woodBtn, .woodWide
+  display: inline-flex
+  align-items: center
+  justify-content: center
+  gap: 6px
+  min-width: 40px
+  height: 40px
+  border-radius: 10px
+  border: 1px solid #8a6a40
+  background: linear-gradient(180deg, #3a2717, #2c1d12)
+  color: #f0d9a8
+  font: inherit
+  font-size: 14px
+  font-weight: 600
+  cursor: pointer
+  &[aria-pressed="true"]
+    background: $gold
+    color: #1a1408
+    border-color: $gold
+  &:focus-visible
+    @include focus-ring
+
+.woodWide
+  padding: 0 14px
+
+.notebook
+  background: rgba(30, 22, 15, .94)
+  border-color: #6e4a2c
+
+.mesa .drawerLeft
+  top: 48px
+  bottom: 64px
+  background: rgba(30, 22, 15, .96)
+  border-color: #6e4a2c
+
+.mesa .drawerRight
+  top: 48px
+  bottom: 64px
+
+@media (max-width: 1100px)
+  .mesa
+    grid-template-columns: 200px minmax(0, 1fr) 220px
+
+@media (max-width: 860px)
+  .mesa
+    display: flex
+    flex-direction: column
+    overflow-y: auto
+    padding-top: 52px
+    > *
+      flex: none
+  .board
+    height: 62vh
+    min-height: 360px
+  .seats
+    display: flex
+    overflow-x: auto
+    padding: 0 0 4px
+  .seat
+    min-width: 230px
+  .bubble
+    left: 10px
+    top: auto
+    bottom: calc(100% + 8px)
+  .masterSeat .bubble
+    right: auto
+    left: 10px
+  .trayFelt
+    height: 160px
