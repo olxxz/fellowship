@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HandoutComposer, HandoutView, useHandoutPopup } from "@/components/campaign/Handouts";
-import { ActorCard, type MesaActor } from "@/components/campaign/mesa/ActorCard";
+import type { MesaActor } from "@/components/campaign/mesa/ActorCard";
 import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/DiceStage";
 import { InitiativeBar, ordered, useCombats } from "@/components/campaign/mesa/Initiative";
 import { MapBoard, type GridSpec } from "@/components/campaign/mesa/map/MapBoard";
@@ -28,6 +28,7 @@ import { useVoice } from "@/lib/livekit/VoiceProvider";
 import { COMMAND_HELP, parseCommand } from "@/lib/mesa/commands";
 import { appSpaceHref } from "@/lib/routes";
 import { useMesaPresence } from "@/lib/useMesaPresence";
+import { HeroCard } from "./HeroCard";
 import { MasterDrawer } from "./MasterDrawer";
 import { Party } from "./Party";
 import { rollOnTable, type RollRequest } from "./roll";
@@ -299,25 +300,26 @@ export function PalcoRoom(props: MesaProps) {
         )}
       </div>
 
-      {/* ---- Embaixo, à esquerda: o cartão de quem age (vida, recursos, rolagens rápidas) ---- */}
+      {/* ---- Embaixo, à esquerda: o cartão de quem age (vida, recursos, rolagens rápidas): HeroCard ---- */}
       {(isMaster || myCharacters.length > 0) && (
-        <ActorCard
-          className={styles.hud}
-          spaceId={spaceId}
-          campaignId={campaign.id}
-          model={model}
-          automation={campaign.sheet_automation ?? true}
-          actor={actor}
-          characters={characters}
-          token={actorToken}
-          note={actorToken ? map.data.notes[actorToken.id] : undefined}
-          isMaster={isMaster}
-          meId={me.id}
-          myCharacters={myCharacters}
-          onPick={setActor}
-          onRoll={(r) => void roll({ formula: r.formula, label: r.label, faixas: "faixas" in r ? r.faixas : undefined })}
-          onOpenSheet={setSheetId}
-        />
+        <div className={styles.hud}>
+          <HeroCard
+            spaceId={spaceId}
+            campaignId={campaign.id}
+            model={model}
+            automation={campaign.sheet_automation ?? true}
+            actor={actor}
+            characters={characters}
+            token={actorToken}
+            note={actorToken ? map.data.notes[actorToken.id] : undefined}
+            isMaster={isMaster}
+            meId={me.id}
+            myCharacters={myCharacters}
+            onPick={setActor}
+            onRoll={(r) => void roll({ formula: r.formula, label: r.label, faixas: "faixas" in r ? r.faixas : undefined })}
+            onOpenSheet={setSheetId}
+          />
+        </div>
       )}
 
       {/* ---- Embaixo, no centro: o dock ---- */}

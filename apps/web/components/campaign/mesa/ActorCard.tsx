@@ -98,28 +98,8 @@ function useLiveCharacter(initial: Row | null) {
   return [row, setRow] as const;
 }
 
-/**
- * Cartão no HUD: o personagem em cena, com retrato, recursos (−/+) e rolagens rápidas. O jogador vê o dele; o
- * mestre, a ficha que selecionou no mapa até escolher outra (as rolagens saem como ela). Sem ninguém: "Narrador".
- */
-export function ActorCard({
-  spaceId,
-  campaignId,
-  model,
-  automation,
-  actor,
-  characters,
-  token,
-  note,
-  isMaster,
-  meId,
-  myCharacters,
-  onPick,
-  onRoll,
-  onOpenSheet,
-  onSpeakAs,
-  className,
-}: {
+/** O que um cartão de personagem recebe (o da Mesa beta e o do Palco recebem o mesmo). */
+export interface ActorCardProps {
   spaceId: string;
   campaignId: string;
   model: SheetModel;
@@ -136,9 +116,18 @@ export function ActorCard({
   onRoll: (r: CardRoll | { formula: string; label: string }) => void;
   onOpenSheet: (characterId: string) => void;
   onSpeakAs?: (c: { id: string; name: string }) => void;
-  /** Classe a mais no cartão (o Palco usa para pôr o cartão no lugar dele, em vez do lugar da Mesa beta). */
-  className?: string;
-}) {
+}
+
+/**
+ * O cérebro do cartão, sem desenho: a ficha ao vivo, as barras escolhidas (com − e +), as rolagens rápidas e as
+ * preferências de cada um. Cada Mesa desenha o cartão do seu jeito (ActorCard aqui, HeroCard no Palco) a partir disto.
+ *
+ * - `kind: "idle"`: o mestre sem ninguém em cena (narrando).
+ * - `kind: "none"`: o jogador sem personagem (sem cartão).
+ * - `kind: "actor"`: alguém em cena; o resto dos campos vale.
+ */
+export function useActorCard(p: ActorCardProps) {
+  const { spaceId, campaignId, model, automation, actor, characters, token, note, isMaster, meId } = p;
   const initial = actor?.type === "character" ? (characters.find((c) => c.id === actor.id) ?? null) : null;
   const [row, setRow] = useLiveCharacter(initial);
   const values = useMemo(() => (row ? loadValues(model.config, row.sheet, row.template) : null), [row, model.config]);
@@ -162,25 +151,93 @@ export function ActorCard({
   }
 
   // Ninguém em cena: o mestre narra; o jogador sem personagem não tem cartão.
-  if (!actor || (actor.type === "character" && !row) || (actor.type === "token" && !token)) {
-    if (!isMaster) return null;
+  if (!actor || (actor.type === "character" && !row) || (actor.type === "token" && !token)) return isMaster ? { kind: "idle" as const } : { kind: "none" as const };
+
+  const loose = !!token && !row; // token avulso, sem ficha: só a vida, nas notas
+  const all: CardMeter[] = loose ? (note?.hp_max ? [{ key: "vida", label: "Vida", valor: note.hp ?? note.hp_max, max: note.hp_max, cor: "#d6455d" }] : []) : (data?.meters ?? []);
+  // Sem escolha: as primeiras barras com máximo (vida, mana, balas…); números soltos (nível, XP) só se escolher.
+  const meters = prefs.keys ? all.filter((m) => prefs.keys!.includes(m.key)) : all.filter((m) => m.max !== null).slice(0, DEFAULT_METERS);
+  // As rolagens rápidas da ficha; o token avulso rola um d20 com o nome dele.
+  const rolls: Array<CardRoll | { key: string; label: string; badge: string; formula: string }> = !prefs.rolls
+    ? []
+    : loose
+      ? [{ key: "d20", label: "Rolar", badge: "d20", formula: "1d20" }]
+      : (data?.rolls ?? []);
+  return {
+    kind: "actor" as const,
+    row,
+    name: row?.name ?? token!.label,
+    color: row?.color ?? token!.color,
+    portrait: row?.portrait_url ?? token?.image_url ?? null,
+    /** Todas as barras que a ficha tem (para escolher) e as que aparecem. */
+    all,
+    meters,
+    rolls,
+    hasRolls: loose || !!data?.rolls.length,
+    prefs,
+    setPrefs,
+    /** Esta barra tem − e +? (quem pode editar a ficha; no token avulso, o mestre e a vida das notas) */
+    canBump: (m: CardMeter) => (loose ? !!note?.hp_max : canEdit && m.key !== ""),
+    bump: (m: CardMeter, d: number) => (loose ? void bumpToken(d) : void bump(m.key, d)),
+    /** Rola: a da ficha como está; a do token avulso com o nome dele no chat. */
+    roll: (r: (typeof rolls)[number]) => p.onRoll("faixas" in r ? r : { formula: r.formula, label: loose ? token!.label : r.label }),
+  };
+}
+
+export type ActorCardState = Extract<ReturnType<typeof useActorCard>, { kind: "actor" }>;
+
+/** As opções do cartão (o que mostrar, agir como outro personagem, falar como): igual nas duas Mesas. */
+export function ActorCardOptions({ card, props }: { card: ActorCardState; props: ActorCardProps }) {
+  const { isMaster, myCharacters, onPick, onSpeakAs } = props;
+  const { row, name } = card;
+  return (
+    <HudOptions
+      meters={card.all}
+      chosen={card.meters.map((m) => m.key)}
+      rolls={card.prefs.rolls}
+      hasRolls={card.hasRolls}
+      onChange={card.setPrefs}
+      extra={
+        <>
+          {!isMaster && myCharacters.length > 1 && (
+            <label className={styles.ghOption}>
+              <span>Agir como</span>
+              <select className={styles.ghSelect} value={row?.id} onChange={(e) => onPick({ type: "character", id: e.target.value })}>
+                {myCharacters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {isMaster && row && onSpeakAs && (
+            <Button variant="secondary" icon="chat" onClick={() => onSpeakAs({ id: row.id, name })}>
+              Falar como {name}
+            </Button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Cartão no HUD da Mesa beta: o personagem em cena, com retrato, recursos (−/+) e rolagens rápidas. O jogador vê o
+ * dele; o mestre, a ficha que selecionou no mapa até escolher outra (as rolagens saem como ela). Sem ninguém: "Narrador".
+ */
+export function ActorCard(props: ActorCardProps & { className?: string }) {
+  const { className, isMaster, onPick, onOpenSheet } = props;
+  const card = useActorCard(props);
+  if (card.kind === "none") return null;
+  if (card.kind === "idle")
     return (
       <div className={cx(styles.ghIdle, className)} role="status" data-peca="personagem" data-peca-nome="Seu personagem">
         <Icon name="quote" size={14} />
         Narrador · selecione uma ficha no mapa para agir como ela
       </div>
     );
-  }
-
-  const name = row?.name ?? token!.label;
-  const color = row?.color ?? token!.color;
-  const portrait = row?.portrait_url ?? token?.image_url ?? null;
-  const all: CardMeter[] = token && !row ? (note?.hp_max ? [{ key: "vida", label: "Vida", valor: note.hp ?? note.hp_max, max: note.hp_max, cor: "#d6455d" }] : []) : (data?.meters ?? []);
-  // Sem escolha: as primeiras barras com máximo (vida, mana, balas…); números soltos (nível, XP) só se escolher.
-  const chosen = prefs.keys ? all.filter((m) => prefs.keys!.includes(m.key)) : all.filter((m) => m.max !== null).slice(0, DEFAULT_METERS);
-  const canBump = (m: CardMeter) => (token && !row ? !!note?.hp_max : canEdit && m.key !== "");
-  const onBump = (m: CardMeter, d: number) => (token && !row ? void bumpToken(d) : void bump(m.key, d));
-
+  const { row, name, color, portrait } = card;
   return (
     <section className={cx(styles.gameHud, className)} aria-label={`Em cena: ${name}`} style={{ ["--actor" as string]: color }} data-peca="personagem" data-peca-nome="Seu personagem">
       <button type="button" className={styles.ghFace} onClick={() => row && onOpenSheet(row.id)} disabled={!row} title={row ? `Abrir a ficha de ${name}` : name} aria-label={row ? `Abrir a ficha de ${name}` : name}>
@@ -193,59 +250,25 @@ export function ActorCard({
           <Popover.Root>
             <Popover.Trigger render={<IconButton icon="settings" variant="ghost" className={styles.ghIcon} label="O que mostrar" />} />
             <Popover.Popup side="top" align="start" title="O que mostrar">
-              <HudOptions
-                meters={all}
-                chosen={chosen.map((m) => m.key)}
-                rolls={prefs.rolls}
-                hasRolls={!!data?.rolls.length}
-                onChange={setPrefs}
-                extra={
-                  <>
-                    {!isMaster && myCharacters.length > 1 && (
-                      <label className={styles.ghOption}>
-                        <span>Agir como</span>
-                        <select className={styles.ghSelect} value={row?.id} onChange={(e) => onPick({ type: "character", id: e.target.value })}>
-                          {myCharacters.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    {isMaster && row && onSpeakAs && (
-                      <Button variant="secondary" icon="chat" onClick={() => onSpeakAs({ id: row.id, name })}>
-                        Falar como {name}
-                      </Button>
-                    )}
-                  </>
-                }
-              />
+              <ActorCardOptions card={card} props={props} />
             </Popover.Popup>
           </Popover.Root>
           {isMaster && <IconButton icon="close" variant="ghost" className={styles.ghIcon} label="Voltar a narrar (sem personagem)" onClick={() => onPick(null)} />}
         </div>
-        {chosen.length > 0 && (
+        {card.meters.length > 0 && (
           <ul className={styles.ghBars}>
-            {chosen.map((m) => (
-              <HudBar key={m.key} m={m} onBump={canBump(m) ? (d) => onBump(m, d) : undefined} />
+            {card.meters.map((m) => (
+              <HudBar key={m.key} m={m} onBump={card.canBump(m) ? (d) => card.bump(m, d) : undefined} />
             ))}
           </ul>
         )}
-        {prefs.rolls && data && data.rolls.length > 0 && (
+        {card.rolls.length > 0 && (
           <div className={styles.ghRolls} role="group" aria-label="Rolagens rápidas">
-            {data.rolls.map((r) => (
-              <button key={r.key} type="button" className={styles.ghRoll} title={`${r.label}: ${r.formula}`} onClick={() => onRoll(r)}>
+            {card.rolls.map((r) => (
+              <button key={r.key} type="button" className={styles.ghRoll} title={`${r.label}: ${r.formula}`} onClick={() => card.roll(r)}>
                 {r.label} <strong>{r.badge}</strong>
               </button>
             ))}
-          </div>
-        )}
-        {prefs.rolls && !row && token && (
-          <div className={styles.ghRolls}>
-            <button type="button" className={styles.ghRoll} onClick={() => onRoll({ formula: "1d20", label: token.label })}>
-              Rolar <strong>d20</strong>
-            </button>
           </div>
         )}
       </div>

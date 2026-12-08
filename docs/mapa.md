@@ -175,11 +175,12 @@ Palco fazer tudo o que ela faz (há um link "Mesa beta" no alto). As duas leem o
   devagar de um lado para o outro (só desliza, sem aproximar).
 - ✅ Clima por cima de tudo (chuva, neve, brasas, névoa), escolhido pelo mestre e igual para todos (`campaigns.scene_weather`).
 - ✅ Rostos do grupo no alto, com a vida no anel; em combate, a barra de iniciativa toma o lugar deles. "Sua vez" aparece no turno do jogador.
-- ✅ Cartão do personagem embaixo, à esquerda (o mesmo da beta: vida, recursos, rolagens rápidas).
+- ✅ Cartão do personagem embaixo, à esquerda (HeroCard): retrato com a vida no anel, barras com − e +, rolagens rápidas
+  em dourado. A lógica é a mesma do cartão da beta (`useActorCard`, em ActorCard.tsx); só o desenho muda.
 - ✅ Dock: dados, chat, ficha e, para o mestre, a gaveta (Cenas, Mapa, Ambiente, Sessão).
 - ✅ Legendas: falas e rolagens do Ingame aparecem e somem; o mestre escrevendo sem personagem vira narração grande.
 - ✅ Chat (Ingame e Outgame) numa gaveta à direita, com /r. O /add ainda não chegou: vida e recursos mudam pelo cartão.
-- 🔜 Fichas fixadas, marcadores, transcrição, rolagem rápida (Ctrl D), compositor sem abrir o chat, câmeras.
+- 🔜 "Anteriormente em…" ao abrir, fichas fixadas, marcadores, transcrição, rolagem rápida (Ctrl D), compositor sem abrir o chat, câmeras.
 
 O código fica em `apps/web/components/palco/`. `PalcoRoom.tsx` só junta as peças; cada uma mora no seu arquivo.
 

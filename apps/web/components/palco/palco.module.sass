@@ -307,13 +307,15 @@ $edge: 14px
 
 // ---- O cartão de quem age (ActorCard) -------------------------------------------------------------------------
 
-// Duas classes: vale mais que a posição do cartão na Mesa beta (.gameHud).
-.palco .hud
+// O lugar do cartão (o desenho dele está em HeroCard.module.sass). Em telas estreitas, sobe para cima do dock.
+.hud
+  position: absolute
   left: $edge
   bottom: $edge
   z-index: 10
-  max-width: min(380px, calc(100% - 28px))
-  animation: slideUp 300ms ease-out
+  max-width: calc(100% - 28px)
+  @media (max-width: 1080px)
+    bottom: 76px
 
 // ---- O dock ---------------------------------------------------------------------------------------------------
 
@@ -490,13 +492,12 @@ $edge: 14px
     display: none
   .palco[data-chat] .topRight
     right: $edge
+  // No celular o cartão ocupa a largura embaixo: as ferramentas sobem para debaixo dos rostos.
   .tools
-    top: auto
-    bottom: 150px
+    top: 64px
     translate: none
-  .palco .hud
-    bottom: 76px
-    max-width: calc(100% - 28px)
+  .hud
+    right: $edge
   .captions
     bottom: 200px
   .drawer, .drawerRight
