@@ -1,18 +1,16 @@
 "use client";
 
 import { roll as rollFormula } from "@fellowship/core";
-import type { RollPayload } from "@fellowship/db";
 import { useEffect, useId, useRef, useState } from "react";
-import { DiceStage, type DiceStageHandle } from "@/components/campaign/mesa/DiceStage";
 import type { DieSides } from "@/lib/dice/geometry";
 import { FellowshipDice, type SkinId, SKINS } from "./FellowshipDice";
 import styles from "./dados.module.sass";
 
-// Laboratório de dados: as três tecnologias lado a lado, rolando a mesma coisa.
-// 1. A de hoje (@3d-dice/dice-box-threejs, three.js de 2022), com o estilo de dados de quem está vendo.
-// 2. A nossa (three.js + cannon-es, FellowshipDice.ts): luz de ambiente, materiais físicos, quinas chanfradas.
-// 3. Babylon.js (@3d-dice/dice-box 1.1, a biblioteca nova do mesmo autor), com o tema padrão dela.
-// A de hoje e a nossa param no mesmo resultado (sorteado aqui); a Babylon rola os próprios números.
+// Laboratório de dados: as duas tecnologias candidatas lado a lado, grandes, rolando a mesma coisa.
+// - A nossa (three.js + cannon-es, FellowshipDice.ts): luz de ambiente, materiais físicos, quinas chanfradas.
+// - Babylon.js (@3d-dice/dice-box 1.1, a biblioteca nova do mesmo autor), com os temas oficiais.
+// A nossa para no resultado sorteado aqui; a Babylon rola os próprios números.
+// (A de hoje, dice-box-threejs, continua na Mesa; saiu daqui para dar espaço.)
 
 const PRESETS = [
   { id: "d20", nome: "1d20", formula: "1d20" },
@@ -42,7 +40,6 @@ export function LabDados() {
   const [skin, setSkin] = useState<SkinId>("marfim");
   const [last, setLast] = useState<string | null>(null);
   const [theme, setTheme] = useState<(typeof BABYLON_THEMES)[number]["id"]>("gemstone");
-  const today = useRef<DiceStageHandle>(null);
   const ours = useRef<FellowshipDice | null>(null);
   const oursHost = useRef<HTMLDivElement>(null);
   const babylon = useRef<{ roll: (n: string, color: string, theme: string) => void } | null>(null);
@@ -110,9 +107,7 @@ export function LabDados() {
   function rollAll() {
     const formula = PRESETS.find((p) => p.id === preset)!.formula;
     const r = rollFormula(formula);
-    const payload: RollPayload = { formula: r.formula, label: "Laboratório", total: r.total, modifier: r.modifier, dice: r.dice };
     setLast(`${r.dice.map((d) => `d${d.sides}: ${d.value}`).join(" · ")} = ${r.total}`);
-    void today.current?.show(payload, SKINS[skin].corpo, "Laboratório");
     ours.current?.setSkin(skin);
     void ours.current?.roll(r.dice.filter((d) => SIDES.has(d.sides)).map((d) => ({ sides: d.sides as DieSides, value: d.value })));
     babylon.current?.roll(formula, SKINS[skin].corpo, theme);
@@ -123,7 +118,7 @@ export function LabDados() {
       <header className={styles.head}>
         <div>
           <h1>Laboratório de dados</h1>
-          <p className={styles.muted}>Os três rolam ao mesmo tempo. O de hoje e o nosso param no mesmo resultado; o Babylon rola os próprios números (só para comparar o visual).</p>
+          <p className={styles.muted}>Os dois rolam ao mesmo tempo, grandes e na qualidade máxima. O nosso para no resultado sorteado; o Babylon rola os próprios números (só para comparar o visual).</p>
         </div>
         <div className={styles.controls}>
           <label>
@@ -157,28 +152,21 @@ export function LabDados() {
             </select>
           </label>
           <button type="button" className={styles.roll} onClick={rollAll}>
-            Rolar nos três
+            Rolar nos dois
           </button>
         </div>
       </header>
       {last && <p className={styles.result}>Sorteado: {last}</p>}
       <div className={styles.grid}>
         <section className={styles.panel}>
-          <h2>1 · Hoje</h2>
-          <p className={styles.muted}>dice-box-threejs (three.js de 2022). Usa o seu estilo de dados e some depois de alguns segundos, como na Mesa; o material ao lado só muda a cor.</p>
-          <div className={styles.stage}>
-            <DiceStage ref={today} />
-          </div>
-        </section>
-        <section className={styles.panel}>
-          <h2>2 · Nosso (three.js melhorado)</h2>
+          <h2>Nosso (three.js)</h2>
           <p className={styles.muted}>Luz de ambiente, materiais físicos (verniz, vidro, metal), quinas chanfradas, números gravados.</p>
           <div ref={oursHost} className={styles.stage}>
             {failed.ours && <p className={styles.error}>Não abriu: {failed.ours}</p>}
           </div>
         </section>
         <section className={styles.panel}>
-          <h2>3 · Babylon.js</h2>
+          <h2>Babylon.js</h2>
           <p className={styles.muted}>@3d-dice/dice-box 1.1 com os temas oficiais (física em segundo plano). No tema padrão, o material ao lado muda a cor.</p>
           <div id={babylonId} className={styles.stage}>
             {failed.babylon && <p className={styles.error}>Não abriu: {failed.babylon}</p>}

@@ -66,7 +66,8 @@ export class FellowshipDice {
     this.T = T;
     this.C = C;
     const r = new T.WebGLRenderer({ antialias: true, alpha: true });
-    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    // Qualidade máxima: a resolução real da tela (até 3×) e sombras de 2048.
+    r.setPixelRatio(Math.min(3, window.devicePixelRatio || 1));
     r.outputEncoding = T.sRGBEncoding;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
@@ -89,7 +90,7 @@ export class FellowshipDice {
     const key = new T.DirectionalLight(0xfff4e0, 2.6);
     key.position.set(5, 14, 6);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.left = -12;
     key.shadow.camera.right = 12;
     key.shadow.camera.top = 12;

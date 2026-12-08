@@ -1,0 +1,11 @@
+Texturas de Poly Haven (https://polyhaven.com), licença CC0 (domínio público).
+Reduzidas para 512 px e convertidas para WebP.
+
+grama.webp    leafy_grass        https://polyhaven.com/a/leafy_grass
+floresta.webp forest_leaves_02   https://polyhaven.com/a/forest_leaves_02
+campo.webp    aerial_grass_rock  https://polyhaven.com/a/aerial_grass_rock
+deserto.webp  aerial_sand        https://polyhaven.com/a/aerial_sand
+rocha.webp    aerial_rocks_02    https://polyhaven.com/a/aerial_rocks_02
+neve.webp     snow_field_aerial  https://polyhaven.com/a/snow_field_aerial
+praia.webp    aerial_beach_01    https://polyhaven.com/a/aerial_beach_01
+terra.webp    dirt_aerial_02     https://polyhaven.com/a/dirt_aerial_02
