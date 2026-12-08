@@ -1,9 +1,9 @@
-// Camada desenhada pela placa de vídeo (PixiJS/WebGL) por cima das fichas: desenhos e áreas, névoa de guerra, réguas
-// e a prévia do que está sendo feito. As fichas e as imagens continuam em HTML (acessíveis por teclado e leitor de
+// Camada desenhada pela placa de vídeo (PixiJS/WebGL) por cima das fichas: desenhos e áreas, névoa de guerra, réguas,
+// a prévia do que está sendo feito e (para o mestre ajustando a cena) as paredes, portas e luzes. As fichas e as imagens continuam em HTML (acessíveis por teclado e leitor de
 // tela, e baratas depois que a vista saiu do React). A biblioteca só baixa quando o mapa abre.
 //
 // Nada aqui roda sozinho: o mapa chama setView/set* e render() quando algo muda, e a camada desenha um quadro.
-import type { MapDrawing, MapFogOp } from "@fellowship/db";
+import type { MapDrawing, MapFogOp, MapLight, MapWall } from "@fellowship/db";
 import type * as PIXI from "pixi.js";
 import { areaPolygon, type Pt } from "@/lib/map/geometry";
 
@@ -42,6 +42,8 @@ export class MapLayer {
   private readonly cell: number;
   private readonly world: PIXI.Container;
   private readonly drawingsLayer: PIXI.Container;
+  private readonly structure: PIXI.Graphics;
+  private structureKey: unknown = null;
   private readonly previewWorld: PIXI.Graphics;
   private readonly fogRoot: PIXI.Container;
   private readonly fogBase: PIXI.Graphics;
@@ -65,8 +67,9 @@ export class MapLayer {
     this.cell = cell;
     this.world = new P.Container();
     this.drawingsLayer = new P.Container();
+    this.structure = new P.Graphics();
     this.previewWorld = new P.Graphics();
-    this.world.addChild(this.drawingsLayer, this.previewWorld);
+    this.world.addChild(this.drawingsLayer, this.structure, this.previewWorld);
 
     // Névoa: desenhada numa textura à parte (o filtro faz isso), onde "revelar" apaga (blend erase) a cobertura.
     this.fogRoot = new P.Container();
@@ -189,6 +192,39 @@ export class MapLayer {
       if (keep.has(id)) continue;
       e.g.destroy();
       this.fogDrawn.delete(id);
+    }
+  }
+
+  /**
+   * Paredes, portas e luzes da cena (o mestre ajustando a cena vê; o resto, não). Parede em azul, objeto em lilás,
+   * porta fechada em laranja e aberta em verde; a luz é um círculo do alcance dela, na cor dela.
+   */
+  setStructure(walls: readonly MapWall[], lights: readonly MapLight[], visible: boolean) {
+    this.structure.visible = visible;
+    const key = visible ? [walls, lights] : null;
+    if (!visible || (Array.isArray(this.structureKey) && this.structureKey[0] === walls && this.structureKey[1] === lights)) return;
+    this.structureKey = key;
+    const g = this.structure;
+    const c = this.cell;
+    g.clear();
+    for (const l of lights) {
+      g.circle(l.x * c, l.y * c, l.raio * c).fill({ color: toColor(l.cor), alpha: 0.07 });
+      g.circle(l.x * c, l.y * c, l.raio * c).stroke({ width: 0.03 * c, color: toColor(l.cor), alpha: 0.35 });
+      g.circle(l.x * c, l.y * c, 0.12 * c).fill({ color: toColor(l.cor), alpha: 0.9 });
+    }
+    for (const w of walls) {
+      if (w.points.length < 2) continue;
+      const [x0, y0] = w.points[0]!;
+      g.moveTo(x0 * c, y0 * c);
+      for (let i = 1; i < w.points.length; i++) g.lineTo(w.points[i]![0] * c, w.points[i]![1] * c);
+      const door = w.kind === "porta";
+      g.stroke({
+        width: (door ? 0.16 : 0.08) * c,
+        color: door ? (w.aberta ? 0x7ee0a1 : 0xf2994a) : w.kind === "objeto" ? 0xb38cff : 0x5ad1ff,
+        alpha: door && w.aberta ? 0.7 : 0.95,
+        cap: "round",
+        join: "round",
+      });
     }
   }
 

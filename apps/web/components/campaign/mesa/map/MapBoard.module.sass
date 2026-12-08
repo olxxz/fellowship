@@ -616,3 +616,23 @@
   display: grid
   grid-template-columns: 1fr 1fr
   gap: var(--space-2)
+
+// Porta de um mapa importado (o mestre ajustando a cena): um botão no meio dela abre e fecha.
+.door
+  position: absolute
+  width: 22px
+  height: 22px
+  margin: -11px 0 0 -11px
+  // Mesmo tamanho na tela com qualquer zoom (a camada inteira está escalada por --z).
+  scale: calc(1 / var(--z, 1))
+  border-radius: 50%
+  border: 2px solid #1a1408
+  background: #f2994a
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.5)
+  cursor: pointer
+  pointer-events: auto
+  &[data-open]
+    background: #7ee0a1
+  &:focus-visible
+    outline: 2px solid var(--focus-ring)
+    outline-offset: 2px

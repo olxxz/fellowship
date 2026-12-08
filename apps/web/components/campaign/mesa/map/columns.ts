@@ -3,3 +3,5 @@ export const SCENE_COLUMNS = "id, campaign_id, name, url, grid_cell, grid_x, gri
 export const PRESET_COLUMNS = "id, campaign_id, label, kind, color, image_url, size, notes, hp_max, icon, fill, icon_color, icon_fill, border";
 export const DRAWING_COLUMNS = "id, campaign_id, scene_id, author_id, kind, points, color, width, mestre, created_at";
 export const FOG_COLUMNS = "id, campaign_id, scene_id, mode, shape, points, radius";
+export const WALL_COLUMNS = "id, campaign_id, scene_id, kind, points, aberta";
+export const LIGHT_COLUMNS = "id, campaign_id, scene_id, x, y, raio, cor, intensidade";

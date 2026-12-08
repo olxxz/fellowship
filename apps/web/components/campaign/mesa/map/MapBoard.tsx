@@ -172,6 +172,10 @@ export function MapBoard({
   const tiles = sceneTokens.filter((t) => t.kind === "mapa");
   const sceneDrawings = useMemo(() => data.drawings.filter((d) => d.scene_id === scene.id), [data.drawings, scene.id]);
   const sceneFog = useMemo(() => data.fog.filter((f) => f.scene_id === scene.id), [data.fog, scene.id]);
+  const sceneWalls = useMemo(() => data.walls.filter((w) => w.scene_id === scene.id), [data.walls, scene.id]);
+  const sceneLights = useMemo(() => data.lights.filter((l) => l.scene_id === scene.id), [data.lights, scene.id]);
+  // Paredes, portas e luzes (de mapas importados): o mestre vê enquanto ajusta a cena, e ali abre e fecha as portas.
+  const showStructure = isMaster && editTiles;
   // Jogador com névoa na cena: as fichas e objetos debaixo dela não aparecem (as do próprio jogador, sempre).
   const fogged = useMemo(() => {
     const out = new Set<string>();
@@ -316,8 +320,9 @@ export function MapBoard({
     if (!layer) return;
     layer.setDrawings(sceneDrawings);
     layer.setFog(scene.fog, sceneFog, isMaster);
+    layer.setStructure(sceneWalls, sceneLights, showStructure);
     layer.render();
-  }, [layer, sceneDrawings, sceneFog, scene.fog, isMaster]);
+  }, [layer, sceneDrawings, sceneFog, scene.fog, isMaster, sceneWalls, sceneLights, showStructure]);
 
   const tokensRef = useRef(tokens);
   useEffect(() => {
@@ -1028,6 +1033,30 @@ export function MapBoard({
             ))}
 
             {fichas.filter((t) => !overFog(t)).map(renderFicha)}
+
+            {showStructure &&
+              sceneWalls
+                .filter((w) => w.kind === "porta")
+                .map((w) => {
+                  const [[ax, ay], [bx, by]] = w.points as [[number, number], [number, number]];
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      className={styles.door}
+                      data-open={w.aberta || undefined}
+                      style={{ left: ((ax + bx) / 2) * CELL, top: ((ay + by) / 2) * CELL }}
+                      aria-label={w.aberta ? "Fechar a porta" : "Abrir a porta"}
+                      title={w.aberta ? "Porta aberta: clique para fechar" : "Porta fechada: clique para abrir"}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => {
+                        // Na hora nesta tela; o tempo real leva às outras.
+                        api.patch((d) => ({ ...d, walls: d.walls.map((x) => (x.id === w.id ? { ...x, aberta: !w.aberta } : x)) }));
+                        void api.call("set_map_door", { p_wall: w.id, p_open: !w.aberta }).then((r) => "error" in r && void api.reload());
+                      }}
+                    />
+                  );
+                })}
 
             {pings
               .filter((p) => p.sceneId === scene.id)

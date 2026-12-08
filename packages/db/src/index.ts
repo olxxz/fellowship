@@ -214,6 +214,29 @@ export type TokenHpVisibility = "mestre" | "estado" | "barra" | "numeros";
 /** A vida que chega a quem não é mestre, já filtrada pelo banco. Estado: 0 ileso, 1 ferido, 2 muito ferido, 3 caído. */
 export type TokenHpPublic = { estado: 0 | 1 | 2 | 3 } | { pct: number; atual?: number; max?: number };
 
+/** Parede, objeto que bloqueia a visão ou porta de uma cena (em quadrados). Vêm da importação de mapas. */
+export interface MapWall {
+  id: string;
+  campaign_id: string;
+  scene_id: string;
+  kind: "parede" | "objeto" | "porta";
+  points: Array<[number, number]>;
+  /** Só portas: aberta deixa ver e passar. */
+  aberta: boolean;
+}
+
+/** Luz de uma cena (em quadrados). */
+export interface MapLight {
+  id: string;
+  campaign_id: string;
+  scene_id: string;
+  x: number;
+  y: number;
+  raio: number;
+  cor: string;
+  intensidade: number;
+}
+
 export type MapFloor = "grama" | "terra" | "pedra" | "madeira" | "lajota" | "areia" | "neve" | "agua" | "masmorra";
 
 /** Notas e vida de uma ficha (só o mestre). */

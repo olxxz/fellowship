@@ -1,13 +1,13 @@
 "use client";
 
-import type { MapDrawing, MapFogOp, MapScene, MapToken, MapTokenNotes, TokenPreset } from "@fellowship/db";
+import type { MapDrawing, MapFogOp, MapLight, MapScene, MapToken, MapTokenNotes, MapWall, TokenPreset } from "@fellowship/db";
 import { toast } from "@fellowship/ui";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { joinRealtime, leaveRealtime } from "@/lib/supabase/realtime";
 import type { Pt } from "@/lib/map/geometry";
-import { DRAWING_COLUMNS, FOG_COLUMNS, PRESET_COLUMNS, SCENE_COLUMNS, TOKEN_COLUMNS } from "./columns";
+import { DRAWING_COLUMNS, FOG_COLUMNS, LIGHT_COLUMNS, PRESET_COLUMNS, SCENE_COLUMNS, TOKEN_COLUMNS, WALL_COLUMNS } from "./columns";
 
 export interface MapData {
   activeId: string | null;
@@ -19,6 +19,9 @@ export interface MapData {
   drawings: MapDrawing[];
   /** Pinceladas da névoa, em ordem (por id). */
   fog: MapFogOp[];
+  /** Paredes, objetos que bloqueiam a visão e portas (vêm da importação de mapas). */
+  walls: MapWall[];
+  lights: MapLight[];
 }
 
 /** Régua de outra pessoa, ao vivo (só pelo canal; não fica guardada). */
@@ -68,7 +71,7 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
 
   const reload = useCallback(async () => {
     const supabase = getBrowserClient();
-    const [c, s, t, n, p, d, f] = await Promise.all([
+    const [c, s, t, n, p, d, f, w, l] = await Promise.all([
       supabase.from("campaigns").select("map_scene_id").eq("id", campaignId).maybeSingle(),
       supabase.from("map_scenes").select(SCENE_COLUMNS).eq("campaign_id", campaignId).order("position"),
       supabase.from("map_tokens").select(TOKEN_COLUMNS).eq("campaign_id", campaignId),
@@ -76,6 +79,8 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
       isMaster ? supabase.from("token_presets").select(PRESET_COLUMNS).eq("campaign_id", campaignId).order("label") : Promise.resolve({ data: [] }),
       supabase.from("map_drawings").select(DRAWING_COLUMNS).eq("campaign_id", campaignId).order("created_at").limit(6000),
       supabase.from("map_fog").select(FOG_COLUMNS).eq("campaign_id", campaignId).order("id").limit(20000),
+      supabase.from("map_walls").select(WALL_COLUMNS).eq("campaign_id", campaignId).limit(20000),
+      supabase.from("map_lights").select(LIGHT_COLUMNS).eq("campaign_id", campaignId).limit(5000),
     ]);
     if (s.error || t.error) return;
     setData((cur) => {
@@ -90,6 +95,8 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
         // Sem as tabelas novas (migração ainda não aplicada), o resto do mapa segue funcionando.
         drawings: d.error ? cur.drawings : mergePending(cur.drawings, (d.data ?? []) as MapDrawing[]),
         fog: f.error ? cur.fog : mergePendingFog(cur.fog, (f.data ?? []) as MapFogOp[]),
+        walls: w.error ? cur.walls : ((w.data ?? []) as MapWall[]),
+        lights: l.error ? cur.lights : ((l.data ?? []) as MapLight[]),
       };
     });
   }, [campaignId, isMaster]);
@@ -151,6 +158,11 @@ export function useMapData(campaignId: string, initial: MapData, isMaster: boole
             const base = row.shape === "tudo" ? d.fog.filter((x) => x.scene_id !== row.scene_id) : d.fog;
             return { ...d, fog: [...base, row].sort(byFogOrder) };
           });
+        })
+        // Portas abrindo e fechando (importar e tirar paredes avisam com "sync": são muitas linhas de uma vez).
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "map_walls", filter: `campaign_id=eq.${campaignId}` }, (p) => {
+          const row = p.new as MapWall;
+          setData((d) => ({ ...d, walls: d.walls.map((x) => (x.id === row.id ? row : x)) }));
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "map_token_notes", filter: `campaign_id=eq.${campaignId}` }, (p) => {
           if (p.eventType === "DELETE") return;

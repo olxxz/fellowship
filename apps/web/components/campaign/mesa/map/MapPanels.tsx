@@ -12,6 +12,7 @@ import { TokenFace } from "./TokenFace";
 import { HP_VISIBILITY } from "./TokenHp";
 import { useEffect, useRef, useState } from "react";
 import { prepareImage, prepareMapImage, prepareObjectImage, uploadPublic } from "@/lib/upload";
+import { ImportMaps } from "./ImportMaps";
 import type { GridSpec } from "./MapBoard";
 import { addPreset, mapCenter } from "./MapBoard";
 import type { MapApi } from "./useMapData";
@@ -158,6 +159,10 @@ export function ScenesPanel({ api, campaignId, viewId, setViewId, folder }: { ap
           Em branco
         </Button>
       </div>
+      <div className={styles.sep} />
+      <p className={styles.title}>Importar</p>
+      <p className={styles.help}>Mapas do Dungeondraft, Dungeon Alchemist e outros (Universal VTT: .dd2vtt, .uvtt) entram com a grade, as paredes, as portas e as luzes. Imagens também: várias de uma vez, uma cena para cada.</p>
+      <ImportMaps api={api} campaignId={campaignId} folder={folder} onImported={setViewId} />
     </div>
   );
 }
@@ -186,6 +191,8 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
   const [g, setG] = useState<GridSpec>({ cell: scene.grid_cell, x: 0, y: 0, show: scene.grid_show });
   const [saving, setSaving] = useState(false);
   const tiles = api.data.tokens.filter((t) => t.scene_id === scene.id && t.kind === "mapa");
+  const walls = api.data.walls.filter((w) => w.scene_id === scene.id).length;
+  const lights = api.data.lights.filter((l) => l.scene_id === scene.id).length;
 
   useEffect(() => {
     onPreview(g);
@@ -263,6 +270,17 @@ export function SceneSettingsPanel({ api, scene, folder, onPreview }: { api: Map
           ))}
         </div>
       </div>
+      {(walls > 0 || lights > 0) && (
+        <div className={styles.field}>
+          <span>Paredes e luzes do mapa importado</span>
+          <p className={styles.help}>
+            {walls} {walls === 1 ? "parede ou porta" : "paredes e portas"} e {lights} {lights === 1 ? "luz" : "luzes"}. Com este painel aberto você as vê no mapa (só você) e clica numa porta para abrir ou fechar. Elas vão servir para a visão das fichas.
+          </p>
+          <Button variant="ghost" onClick={() => void api.call("clear_map_structure", { p_scene: scene.id }).then((r) => !("error" in r) && void api.refresh())}>
+            Tirar paredes e luzes
+          </Button>
+        </div>
+      )}
       <div className={styles.sep} />
       <label className={styles.check}>
         <input type="checkbox" role="switch" checked={!!g.cell} onChange={(e) => setG({ ...g, cell: e.target.checked ? 1 : null })} /> Usar grade (as fichas encaixam nos quadrados)
