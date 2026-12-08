@@ -12,12 +12,15 @@ declare module "@3d-dice/dice-box" {
     offscreen?: boolean;
     gravity?: number;
     enableShadows?: boolean;
+    /** Temas para carregar já no início. */
+    preloadThemes?: string[];
   }
   export default class DiceBox {
     constructor(config: DiceBoxConfig);
     init(): Promise<unknown>;
-    roll(notation: string | string[], options?: { themeColor?: string }): Promise<unknown>;
+    roll(notation: string | string[], options?: { theme?: string; themeColor?: string }): Promise<unknown>;
     clear(): void;
+    loadTheme(name: string): Promise<unknown>;
     onRollComplete?: (results: unknown) => void;
   }
 }

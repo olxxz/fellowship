@@ -46,8 +46,11 @@ export class FellowshipDice {
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly ro: ResizeObserver;
-  private readonly geometries = new Map<DieSides, { die: ChamferedDie; geometry: THREE.BufferGeometry }>();
+  /** Geometria de cada tipo de dado e, por face numerada, a base do número (t1 = direita, t2 = para cima do número). */
+  private readonly geometries = new Map<DieSides, { die: ChamferedDie; geometry: THREE.BufferGeometry; basis: Array<{ t1: THREE.Vector3; t2: THREE.Vector3 }> }>();
   private readonly textures = new Map<string, THREE.Texture>();
+  /** Texturas giradas da face sorteada: só desta rolagem (somem com ela, não entram no cache). */
+  private rollTextures: THREE.Texture[] = [];
   private shown: Shown[] = [];
   private skin: SkinId = "marfim";
   private bounds = { w: 7, d: 4.5 };
@@ -134,7 +137,7 @@ export class FellowshipDice {
     this.clear();
     const sim = this.simulate(list);
     this.shown = sim.map((s, i) => {
-      const mesh = this.mesh(list[i]!.sides, s.labels);
+      const mesh = this.mesh(list[i]!.sides, s.labels, s.upright);
       this.scene.add(mesh);
       return { mesh, frames: s.frames };
     });
@@ -198,14 +201,24 @@ export class FellowshipDice {
       still = bodies.every((b) => b.sleepState === C.Body.SLEEPING) ? still + 1 : 0;
     }
 
+    const T = this.T;
+    const camUp = new T.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     return bodies.map((b, i) => {
-      const { die } = this.geometry(list[i]!.sides);
+      const { die, basis } = this.geometry(list[i]!.sides);
       const labels = [...die.values];
-      const top = upFace(die.normals as Vec3[], [b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w]);
-      // A face de cima mostra o valor sorteado: troca de número com a face que o tinha.
+      const q: [number, number, number, number] = [b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w];
+      // A face que mais olha para a câmera (não para o teto: a câmera é inclinada) mostra o valor sorteado:
+      // troca de número com a face que o tinha.
+      const toCam = this.camera.position.clone().sub(new T.Vector3(b.position.x, b.position.y, b.position.z)).normalize();
+      const top = upFace(die.normals as Vec3[], q, [toCam.x, toCam.y, toCam.z]);
       const at = labels.indexOf(list[i]!.value);
       if (top >= 0 && at >= 0) [labels[top], labels[at]] = [labels[at]!, labels[top]!];
-      return { frames: Float32Array.from(frames[i]!), labels };
+      // E o número dessa face fica de pé para quem vê: gira até o "para cima" dele apontar para o alto da tela.
+      const rot = new T.Quaternion(...q);
+      const t1 = basis[top]!.t1.clone().applyQuaternion(rot);
+      const t2 = basis[top]!.t2.clone().applyQuaternion(rot);
+      const angle = Math.atan2(camUp.dot(t1), camUp.dot(t2));
+      return { frames: Float32Array.from(frames[i]!), labels, upright: { face: top, angle } };
     });
   }
 
@@ -219,6 +232,7 @@ export class FellowshipDice {
     const uv: number[] = [];
     const g = new T.BufferGeometry();
     let index = 0;
+    const basis: Array<{ t1: THREE.Vector3; t2: THREE.Vector3 }> = [];
     // Primeiro as faces numeradas (um grupo e um material para cada), depois os chanfros (grupo 0).
     const order = [...die.polygons.filter((p) => p.face >= 0), ...die.polygons.filter((p) => p.face < 0)];
     for (const poly of order) {
@@ -228,6 +242,7 @@ export class FellowshipDice {
       const t1 = new T.Vector3(...pts[0]!).sub(new T.Vector3(...c)).normalize();
       const t2 = new T.Vector3().crossVectors(n, t1);
       const R = Math.max(...pts.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])));
+      if (poly.face >= 0) basis[poly.face] = { t1: t1.clone(), t2: t2.clone() };
       const start = index;
       for (let k = 1; k < pts.length - 1; k++) {
         for (const p of [pts[0]!, pts[k]!, pts[k + 1]!]) {
@@ -243,19 +258,20 @@ export class FellowshipDice {
     g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
     g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    entry = { die, geometry: g };
+    entry = { die, geometry: g, basis };
     this.geometries.set(sides, entry);
     return entry;
   }
 
   /** Textura de um número: `kind` "cor" (corpo e número), "relevo" (número afundado), "mascara" (número em preto). */
-  private texture(sides: DieSides, value: number, kind: "cor" | "relevo" | "mascara" | "brilho") {
+  private texture(sides: DieSides, value: number, kind: "cor" | "relevo" | "mascara" | "brilho", angle = 0) {
     const skin = SKINS[this.skin];
     const key = `${this.skin}:${sides}:${value}:${kind}`;
-    const cached = this.textures.get(key);
+    const cached = angle ? undefined : this.textures.get(key);
     if (cached) return cached;
     const T = this.T;
-    const size = 256;
+    // 512 px e mipmaps: o número fica liso de perto e de longe.
+    const size = 512;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext("2d")!;
@@ -267,6 +283,11 @@ export class FellowshipDice {
     const text = String(value);
     const px = size * die.textScale * (text.length > 1 ? 0.62 : 0.8);
     ctx.fillStyle = fg;
+    ctx.translate(size / 2, size / 2);
+    ctx.rotate(angle);
+    ctx.translate(-size / 2, -size / 2);
+    // O relevo vem levemente borrado: a borda do número afunda em rampa, sem serrilhar.
+    if (kind === "relevo") ctx.filter = "blur(3px)";
     ctx.font = `700 ${px}px "Space Grotesk", system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -275,8 +296,9 @@ export class FellowshipDice {
     if ((value === 6 || value === 9) && sides > 6) ctx.fillRect(size / 2 - px * 0.22, size / 2 + px * 0.45, px * 0.44, px * 0.07);
     const tex = new T.CanvasTexture(canvas);
     if (kind === "cor") tex.encoding = T.sRGBEncoding;
-    tex.anisotropy = 4;
-    this.textures.set(key, tex);
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    if (angle) this.rollTextures.push(tex);
+    else this.textures.set(key, tex);
     return tex;
   }
 
@@ -285,7 +307,7 @@ export class FellowshipDice {
     return new this.T.Color(hex).convertSRGBToLinear();
   }
 
-  private mesh(sides: DieSides, labels: number[]) {
+  private mesh(sides: DieSides, labels: number[], upright: { face: number; angle: number }) {
     const T = this.T;
     const skin = SKINS[this.skin];
     const { geometry } = this.geometry(sides);
@@ -308,14 +330,15 @@ export class FellowshipDice {
     };
     const body = base();
     body.color = this.color(skin.corpo);
-    const faces = labels.map((value) => {
+    const faces = labels.map((value, face) => {
       const m = base();
-      m.map = this.texture(sides, value, "cor");
-      m.bumpMap = this.texture(sides, value, "relevo");
+      const angle = face === upright.face ? upright.angle : 0;
+      m.map = this.texture(sides, value, "cor", angle);
+      m.bumpMap = this.texture(sides, value, "relevo", angle);
       m.bumpScale = 0.8;
       // Números pintados: opacos no vidro, de ouro na pedra.
-      if (skin.kind === "vidro") m.transmissionMap = this.texture(sides, value, "mascara");
-      if (skin.kind === "pedra") m.metalnessMap = this.texture(sides, value, "brilho");
+      if (skin.kind === "vidro") m.transmissionMap = this.texture(sides, value, "mascara", angle);
+      if (skin.kind === "pedra") m.metalnessMap = this.texture(sides, value, "brilho", angle);
       if (skin.kind === "pedra") m.metalness = 1;
       return m;
     });
@@ -332,6 +355,8 @@ export class FellowshipDice {
       for (const m of s.mesh.material as THREE.Material[]) m.dispose();
     }
     this.shown = [];
+    for (const t of this.rollTextures) t.dispose();
+    this.rollTextures = [];
   }
 
   destroy() {

@@ -23,14 +23,27 @@ const PRESETS = [
 
 const SIDES = new Set([4, 6, 8, 10, 12, 20]);
 
+/** Temas oficiais da Babylon (pacote @3d-dice/dice-themes, MIT), copiados em public/dice-box/themes. */
+const BABYLON_THEMES = [
+  { id: "default", nome: "Padrão (cor do material)" },
+  { id: "gemstone", nome: "Pedra preciosa" },
+  { id: "gemstoneMarble", nome: "Mármore" },
+  { id: "blueGreenMetal", nome: "Metal azul e verde" },
+  { id: "rust", nome: "Ferrugem" },
+  { id: "wooden", nome: "Madeira" },
+  { id: "smooth", nome: "Liso" },
+  { id: "diceOfRolling", nome: "Dice of Rolling" },
+] as const;
+
 export function LabDados() {
   const [preset, setPreset] = useState<(typeof PRESETS)[number]["id"]>("set");
   const [skin, setSkin] = useState<SkinId>("marfim");
   const [last, setLast] = useState<string | null>(null);
+  const [theme, setTheme] = useState<(typeof BABYLON_THEMES)[number]["id"]>("gemstone");
   const today = useRef<DiceStageHandle>(null);
   const ours = useRef<FellowshipDice | null>(null);
   const oursHost = useRef<HTMLDivElement>(null);
-  const babylon = useRef<{ roll: (n: string, color: string) => void } | null>(null);
+  const babylon = useRef<{ roll: (n: string, color: string, theme: string) => void } | null>(null);
   const babylonId = `babylon-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [failed, setFailed] = useState<{ ours?: string; babylon?: string }>({});
 
@@ -58,10 +71,16 @@ export function LabDados() {
     void (async () => {
       try {
         const { default: DiceBox } = await import("@3d-dice/dice-box");
-        const box = new DiceBox({ container: `#${babylonId}`, assetPath: "/dice-box/", theme: "default", scale: 11, offscreen: true });
+        // Tamanho dos dados: ?escala= na URL (para testar), senão 16.
+        const scale = Number(new URLSearchParams(window.location.search).get("escala")) || 16;
+        const box = new DiceBox({ container: `#${babylonId}`, assetPath: "/dice-box/", theme: "default", scale, offscreen: true });
         await box.init();
         // A biblioteca só entende um grupo por notação ("1d4"); "1d4+1d6" vira uma lista.
-        if (alive) babylon.current = { roll: (n, color) => void box.roll(n.split("+"), { themeColor: color }) };
+        // O tema precisa estar carregado antes de rolar (a biblioteca não espera sozinha).
+        if (alive)
+          babylon.current = {
+            roll: (n, color, t) => void box.loadTheme(t).then(() => box.roll(n.split("+"), { theme: t, themeColor: color })),
+          };
       } catch (e) {
         if (alive) setFailed((f) => ({ ...f, babylon: String(e) }));
       }
@@ -84,7 +103,7 @@ export function LabDados() {
     void today.current?.show(payload, SKINS[skin].corpo, "Laboratório");
     ours.current?.setSkin(skin);
     void ours.current?.roll(r.dice.filter((d) => SIDES.has(d.sides)).map((d) => ({ sides: d.sides as DieSides, value: d.value })));
-    babylon.current?.roll(formula, SKINS[skin].corpo);
+    babylon.current?.roll(formula, SKINS[skin].corpo, theme);
   }
 
   return (
@@ -115,6 +134,16 @@ export function LabDados() {
               ))}
             </select>
           </label>
+          <label>
+            Tema do Babylon
+            <select value={theme} onChange={(e) => setTheme(e.target.value as typeof theme)}>
+              {BABYLON_THEMES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nome}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="button" className={styles.roll} onClick={rollAll}>
             Rolar nos três
           </button>
@@ -138,7 +167,7 @@ export function LabDados() {
         </section>
         <section className={styles.panel}>
           <h2>3 · Babylon.js</h2>
-          <p className={styles.muted}>@3d-dice/dice-box 1.1 com o tema padrão dela (física em segundo plano). O material ao lado só muda a cor.</p>
+          <p className={styles.muted}>@3d-dice/dice-box 1.1 com os temas oficiais (física em segundo plano). No tema padrão, o material ao lado muda a cor.</p>
           <div id={babylonId} className={styles.stage}>
             {failed.babylon && <p className={styles.error}>Não abriu: {failed.babylon}</p>}
           </div>
