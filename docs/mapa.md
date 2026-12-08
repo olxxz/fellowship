@@ -157,6 +157,11 @@ Inspiração (não cópia): mesas virtuais com mapas bonitos e barras finas nas 
 
 ## Laboratório da Mesa 1.0
 
+**Decidido (08/12):** a Mesa 1.0 segue o modelo **Palco** (a cena ocupa a tela, retratos que viram a iniciativa, dock
+embaixo, HUD do personagem, chat como legenda e narração grande). A "Mesa de verdade" (mesa de madeira, cadeiras,
+bandeja de feltro) fica como ideia para depois. As cenas ilustradas do protótipo são só código; as de verdade virão de
+imagens (importadas, pintadas no construtor ou geradas).
+
 `/lab/mesa` tem dois protótipos jogáveis (Palco e Mesa de verdade) com dados de exemplo, sem banco. O código fica em
 `apps/web/components/lab/mesa/` (cada arquivo começa explicando o que faz). Abas abertas no mesmo navegador ficam
 sincronizadas: dá para abrir o mestre numa e um jogador noutra.
