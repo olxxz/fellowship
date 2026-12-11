@@ -16,28 +16,33 @@ const smoothstep = (a: number, b: number, x: number) => {
 /**
  * Deixa uma textura emendável: repetida lado a lado, não aparece costura.
  *
- * Como: a imagem deslocada pela metade (a borda vira o meio) não tem costura nas bordas, mas tem uma cruz no meio;
- * a original é o contrário. Misturando as duas (a original no centro, a deslocada perto das bordas), some a costura
- * dos dois lados. A textura e o mapa de altura dela passam pela mesma conta e continuam alinhados.
+ * Como, em duas etapas (primeiro na horizontal, depois na vertical): a imagem deslocada pela metade (a borda vira o
+ * meio) não tem costura nas bordas, mas tem uma no meio; a original é o contrário. Misturando as duas (a original no
+ * centro, a deslocada perto das bordas), some a costura dos dois lados. Uma direção por vez: misturar as duas
+ * direções de uma vez deixava a costura do meio aparecendo perto das bordas de cima e de baixo.
+ * A textura e o mapa de altura dela passam pela mesma conta e continuam alinhados.
  */
 export function makeTileable(img: Pixels): Pixels {
+  return blendAxis(blendAxis(img, "x"), "y");
+}
+
+function blendAxis(img: Pixels, axis: "x" | "y"): Pixels {
   const { width: w, height: h, data } = img;
   const out = new Uint8ClampedArray(data.length);
-  const hw = w / 2;
-  const hh = h / 2;
-  for (let y = 0; y < h; y++) {
-    // Peso da original: 1 no meio, 0 na borda (a metade de fora mistura devagar).
-    const wy = 1 - smoothstep(0.45, 1, Math.abs(y + 0.5 - hh) / hh);
-    const oy = (y + Math.floor(hh)) % h;
+  const n = axis === "x" ? w : h;
+  const half = n / 2;
+  const shift = Math.floor(half);
+  // Peso da original em cada coluna (ou linha): 1 no meio, 0 na borda.
+  const weight = Array.from({ length: n }, (_, i) => 1 - smoothstep(0.4, 1, Math.abs(i + 0.5 - half) / half));
+  for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const wx = 1 - smoothstep(0.45, 1, Math.abs(x + 0.5 - hw) / hw);
-      const k = wx * wy;
-      const ox = (x + Math.floor(hw)) % w;
+      const k = weight[axis === "x" ? x : y]!;
+      const ox = axis === "x" ? (x + shift) % w : x;
+      const oy = axis === "y" ? (y + shift) % h : y;
       const i = (y * w + x) * 4;
       const j = (oy * w + ox) * 4;
       for (let c = 0; c < 4; c++) out[i + c] = Math.round(data[i + c]! * k + data[j + c]! * (1 - k));
     }
-  }
   return { width: w, height: h, data: out };
 }
 

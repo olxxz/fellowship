@@ -19,6 +19,28 @@ describe("makeTileable", () => {
     expect(seamScore(makeTileable(img))).toBeLessThan(2);
   });
 
+  it("não deixa costura no meio da textura (nem perto das bordas de cima e de baixo)", () => {
+    // Ruído com manchas grandes, que não emenda em nenhum dos dois sentidos.
+    const rand = seeded(11);
+    // Blocos de 7 px: a coluna do meio (31/32) cai dentro de um bloco, então qualquer salto ali é costura.
+    const base = Array.from({ length: 10 * 10 }, () => rand() * 200);
+    const img = image(64, 64, (x, y) => {
+      const v = base[Math.floor(y / 7) * 10 + Math.floor(x / 7)]! + rand() * 4;
+      return [v, v, v, 255];
+    });
+    const out = makeTileable(img);
+    const at = (x: number, y: number) => out.data[(y * 64 + x) * 4]!;
+    // Salto entre as colunas 31 e 32 (o meio), nas linhas de cima: tem que ser parecido com o salto entre vizinhas comuns.
+    let mid = 0;
+    let usual = 0;
+    for (let y = 0; y < 4; y++) {
+      mid += Math.abs(at(32, y) - at(31, y));
+      usual += Math.abs(at(20, y) - at(19, y)) + Math.abs(at(44, y) - at(43, y));
+    }
+    expect(mid).toBeLessThan(usual + 20);
+    expect(seamScore(out)).toBeLessThan(2);
+  });
+
   it("não mexe no meio da imagem", () => {
     const img = image(32, 32, (x, y) => [x * 8, y * 8, 0, 255]);
     const out = makeTileable(img);
