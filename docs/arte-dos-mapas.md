@@ -15,7 +15,9 @@ SpriteCook) ou de um artista. Servem para os assets combinarem entre si e funcio
    cabana 3×4, carroça 2×3, tufo 0,5×0,5).
 5. **Recorte:** PNG com transparência de verdade (sem o xadrez desenhado), borda limpa, sem pontinhos soltos.
 6. **Texturas de chão:** emendáveis nos quatro lados, 1024×1024, contraste baixo, nada que denuncie a repetição.
-   Detalhes grandes (trevos, flores, pedras) viram carimbos separados.
+   Detalhes grandes (trevos, flores, pedras) viram carimbos separados. **O chão também é visto de cima:** grama é um
+   tapete de pontas e folhinhas em todas as direções; nada de fios em pé, faixas horizontais ou "horizonte" (isso é
+   vista de lado e briga com os tufos e as árvores).
 7. **Peças separadas:** o que pode existir sozinho é um asset próprio (tapete, móvel, barril). Nada vem colado no chão.
 8. **Faixas** (estrada, margem de rio, topo de parede, espuma): 2048 px de comprimento, emendáveis só no comprimento,
    sumindo em transparente nas laterais.
