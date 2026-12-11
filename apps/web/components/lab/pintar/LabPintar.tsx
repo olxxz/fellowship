@@ -2,9 +2,9 @@
 
 import { Icon, type IconName } from "@fellowship/ui";
 import { useEffect, useRef, useState } from "react";
-import { ASSETS, DETAIL_SETS, LIGHTS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
+import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, ROOFS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
-import { PaintMap, type Brushable, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
+import { PaintMap, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
 
 // Laboratório de pintura de mapas: o painel à esquerda escolhe a ferramenta; o mapa (PaintMap) faz o resto.
@@ -16,6 +16,7 @@ const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }
   { id: "detalhes", nome: "Detalhes", icon: "sparkle", dica: "Espalha tufos, trevos e flores sem amontoar." },
   { id: "arvores", nome: "Árvores", icon: "tree", dica: "Planta árvores variadas onde passar." },
   { id: "objeto", nome: "Objeto", icon: "box", dica: "Clique para pôr. O último posto fica selecionado: R gira, + e − mudam o tamanho, Delete apaga." },
+  { id: "casa", nome: "Casas", icon: "doorOpen", dica: "Arraste para desenhar uma casa na grade. Clique numa casa para ver dentro e arrastar; Delete apaga." },
   { id: "luz", nome: "Luzes", icon: "sun", dica: "Clique para pôr uma luz; arraste para mudar de lugar, Delete apaga. À noite é ela que ilumina." },
   { id: "selecionar", nome: "Selecionar", icon: "pointer", dica: "Clique num objeto para mover, girar (R) ou apagar (Delete)." },
   { id: "apagarObjetos", nome: "Apagar objetos", icon: "eraser", dica: "Tira árvores e detalhes onde passar." },
@@ -59,6 +60,10 @@ export function LabPintar() {
   const [lightKind, setLightKind] = useState("tocha");
   const [sizeVar, setSizeVar] = useState(0.3);
   const [colorVar, setColorVar] = useState(0.1);
+  const [houseMode, setHouseMode] = useState<HouseMode>("desenhar");
+  const [floor, setFloor] = useState(FLOORS[0]!.id);
+  const [roof, setRoof] = useState(ROOFS[0]!.id);
+  const [roofs, setRoofs] = useState(true);
 
   useEffect(() => {
     let alive = true;
@@ -96,6 +101,19 @@ export function LabPintar() {
   useEffect(() => map.current?.setTime(hour), [hour, ready]);
   useEffect(() => map.current?.setLightKind(lightKind), [lightKind, ready]);
   useEffect(() => map.current?.setVariation(sizeVar, colorVar), [sizeVar, colorVar, ready]);
+  useEffect(() => map.current?.setHouseMode(houseMode), [houseMode, ready]);
+  useEffect(() => map.current?.setHouseMaterials(floor, roof), [floor, roof, ready]);
+  useEffect(() => map.current?.setShowRoofs(roofs), [roofs, ready]);
+  // Selecionou uma casa: o painel mostra os materiais dela (mudar ali muda a casa).
+  const houseId = status?.selectedHouse?.id ?? null;
+  const [lastHouse, setLastHouse] = useState<number | null>(null);
+  if (houseId !== lastHouse) {
+    setLastHouse(houseId);
+    if (status?.selectedHouse) {
+      setFloor(status.selectedHouse.floor);
+      setRoof(status.selectedHouse.roof);
+    }
+  }
 
   const start = (kind: Starter) => {
     const s = SIZES[size]!;
@@ -219,6 +237,62 @@ export function LabPintar() {
                 Apagar
               </button>
             </div>
+          </section>
+        )}
+
+        {tool === "casa" && (
+          <section className={styles.group}>
+            <h2>Casa</h2>
+            <div className={styles.chips} role="radiogroup" aria-label="O que fazer">
+              {(
+                [
+                  ["desenhar", "Desenhar"],
+                  ["porta", "Porta"],
+                  ["janela", "Janela"],
+                ] as const
+              ).map(([id, nome]) => (
+                <button key={id} type="button" role="radio" aria-checked={houseMode === id} className={styles.chip} onClick={() => setHouseMode(id)}>
+                  {nome}
+                </button>
+              ))}
+            </div>
+            <p className={styles.muted}>
+              {houseMode === "desenhar"
+                ? "Arraste para desenhar (no mínimo 2×2 quadrados). As paredes e o telhado saem sozinhos."
+                : `Clique perto de uma parede para pôr ${houseMode === "porta" ? "uma porta" : "uma janela"}; clique de novo para tirar.`}
+            </p>
+            <h2>Piso</h2>
+            <div className={styles.swatches} role="radiogroup" aria-label="Piso">
+              {FLOORS.map((f) => (
+                <button key={f.id} type="button" role="radio" aria-checked={floor === f.id} className={styles.swatch} onClick={() => setFloor(f.id)}>
+                  <span className={styles.swatchImg} style={{ backgroundImage: `url(${f.url})` }} />
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <h2>Telhado</h2>
+            <div className={styles.swatches} role="radiogroup" aria-label="Telhado">
+              {ROOFS.map((r) => (
+                <button key={r.id} type="button" role="radio" aria-checked={roof === r.id} className={styles.swatch} onClick={() => setRoof(r.id)}>
+                  <span className={styles.swatchImg} style={{ backgroundImage: `url(${r.url})` }} />
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <label className={styles.check}>
+              <input type="checkbox" checked={roofs} onChange={(e) => setRoofs(e.target.checked)} />
+              Mostrar os telhados
+            </label>
+            {status?.selectedHouse && (
+              <>
+                <p className={styles.muted}>
+                  Casa de {status.selectedHouse.w}×{status.selectedHouse.h} quadrados. O telhado dela some enquanto você edita.
+                </p>
+                <button type="button" className={styles.danger} onClick={() => map.current?.deleteSelectedHouse()}>
+                  Apagar esta casa
+                </button>
+              </>
+            )}
           </section>
         )}
 

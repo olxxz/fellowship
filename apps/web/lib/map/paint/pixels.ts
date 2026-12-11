@@ -26,6 +26,11 @@ export function makeTileable(img: Pixels): Pixels {
   return blendAxis(blendAxis(img, "x"), "y");
 }
 
+/** Emendável só na horizontal (para faixas: topo de parede, estrada, margem de rio). */
+export function makeTileableX(img: Pixels): Pixels {
+  return blendAxis(img, "x");
+}
+
 function blendAxis(img: Pixels, axis: "x" | "y"): Pixels {
   const { width: w, height: h, data } = img;
   const out = new Uint8ClampedArray(data.length);

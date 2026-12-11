@@ -10,13 +10,18 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, DETAIL_SETS, KIND_ORDER, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, DETAIL_SETS, FLOORS, KIND_ORDER, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
+import { houseAt, nearestWallCell, toggleOpening, type House } from "@/lib/map/paint/houses";
 import { cleanAlpha, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
 import { fbm, noise2 } from "@/lib/map/worldgen";
+import { HouseLayer } from "./HouseLayer";
+import { canvas, loadPixels } from "./images";
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
 
-export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "luz" | "selecionar" | "apagarObjetos" | "mover";
+export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover";
+/** O que a ferramenta Casa faz ao clicar: desenhar (ou selecionar e mover) uma casa, ou pôr porta ou janela. */
+export type HouseMode = "desenhar" | "porta" | "janela";
 export type PaintShape = "retangulo" | "elipse" | "laco";
 /** O que o pincel de terreno pinta: um terreno, ou água (apaga a terra). */
 export type Brushable = TerrainId | "agua";
@@ -48,6 +53,7 @@ export interface PaintStatus {
   canRedo: boolean;
   selected: MapObject | null;
   selectedLight: MapLight | null;
+  selectedHouse: House | null;
   cols: number;
   rows: number;
 }
@@ -68,29 +74,10 @@ const SHADOW: Record<AssetKind, { offset: number; alpha: number } | null> = {
   arvore: { offset: 0.09, alpha: 0.42 },
 };
 
-const canvas = (w: number, h: number) => {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return c;
-};
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-
-/** Lê os pixels de uma imagem do servidor (sem mexer na transparência). */
-async function loadPixels(url: string): Promise<Pixels> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Não carregou ${url}`);
-  const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-  const c = canvas(bmp.width, bmp.height);
-  const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(bmp, 0, 0);
-  const d = ctx.getImageData(0, 0, bmp.width, bmp.height);
-  bmp.close();
-  return { width: d.width, height: d.height, data: d.data };
-}
 
 /** Uma textura de terreno pronta para o shader: a cor (emendável) com a altura no canal alfa. */
 async function loadTerrain(id: TerrainId): Promise<Pixels> {
@@ -188,6 +175,7 @@ interface Snapshot {
   weights: Uint8Array;
   objects: MapObject[];
   lights: MapLight[];
+  houses: House[];
 }
 
 /** Resolução das luzes: 1 ponto do mapa de luz para 16 pixels da arte (a luz é suave, não precisa de mais). */
@@ -212,7 +200,16 @@ export class PaintMap {
   private coast = new Uint8Array(0);
   private objects: MapObject[] = [];
   private lights: MapLight[] = [];
+  private houses: House[] = [];
   private nextId = 1;
+
+  // As casas.
+  private readonly houseLayer: HouseLayer;
+  private houseMode: HouseMode = "desenhar";
+  private floorMat = FLOORS[0]!.id;
+  private roofMat = ROOFS[0]!.id;
+  private selectedHouse: number | null = null;
+  private showRoofs = true;
 
   // A luz: a hora do dia (0 a 24) e o que sai dela (cor do ambiente, direção e tamanho das sombras).
   private hour = 14;
@@ -251,7 +248,7 @@ export class PaintMap {
   private beach = true;
   private showGrid = true;
   private selected: number | null = null;
-  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
+  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
   private pan: { x: number; y: number; vx: number; vy: number } | null = null;
   private pointer: [number, number] | null = null;
   private spaceDown = false;
@@ -267,8 +264,8 @@ export class PaintMap {
     const app = new P.Application();
     await app.init({ resizeTo: host, background: "#16232c", antialias: true, autoDensity: true, resolution: Math.min(2, window.devicePixelRatio || 1), preference: "webgl" });
     host.appendChild(app.canvas);
-    const [terrains, sprites] = await Promise.all([Promise.all(TERRAIN_IDS.map(loadTerrain)), Promise.all(ASSETS.map(async (a) => [a, await loadSprite(a)] as const))]);
-    return new PaintMap(P, app, terrains, sprites, onStatus);
+    const [terrains, sprites, houses] = await Promise.all([Promise.all(TERRAIN_IDS.map(loadTerrain)), Promise.all(ASSETS.map(async (a) => [a, await loadSprite(a)] as const)), HouseLayer.load(P)]);
+    return new PaintMap(P, app, terrains, sprites, houses, onStatus);
   }
 
   private constructor(
@@ -276,8 +273,10 @@ export class PaintMap {
     app: PIXI.Application,
     terrains: Pixels[],
     sprites: ReadonlyArray<readonly [AssetDef, Awaited<ReturnType<typeof loadSprite>>]>,
+    houseLayer: HouseLayer,
     onStatus: (s: PaintStatus) => void,
   ) {
+    this.houseLayer = houseLayer;
     this.P = P;
     this.app = app;
     this.onStatus = onStatus;
@@ -315,7 +314,20 @@ export class PaintMap {
     };
     this.grid = new P.Graphics();
     this.overlay = new P.Graphics();
-    this.content.addChild(this.layers.detalhe, this.layers.sombras, this.layers.objeto, this.layers.estrutura, this.layers.arvore, this.grid);
+    // De baixo para cima: tufos, piso e paredes das casas, sombras, objetos, (luz das tochas), telhados, construções
+    // prontas, copas, grade.
+    this.content.addChild(
+      this.layers.detalhe,
+      houseLayer.floors,
+      houseLayer.walls,
+      houseLayer.shadows,
+      this.layers.sombras,
+      this.layers.objeto,
+      houseLayer.roofs,
+      this.layers.estrutura,
+      this.layers.arvore,
+      this.grid,
+    );
     this.view.addChild(this.overlay);
     // O brilho de uma luz: um degradê redondo, do centro (cheio) até a borda (nada), desenhado uma vez.
     const g = canvas(128, 128);
@@ -360,7 +372,11 @@ export class PaintMap {
     this.tool = t;
     if (t !== "selecionar" && t !== "objeto") this.select(null);
     if (t !== "luz") this.selectedLight = null;
-    this.app.canvas.style.cursor = t === "mover" ? "grab" : t === "selecionar" || t === "luz" ? "default" : "crosshair";
+    if (t !== "casa" && this.selectedHouse !== null) {
+      this.selectedHouse = null;
+      this.redrawHouses();
+    }
+    this.app.canvas.style.cursor = t === "mover" ? "grab" : t === "selecionar" || t === "luz" || t === "casa" ? "default" : "crosshair";
   }
   setTerrain(t: Brushable) {
     this.brushTerrain = t;
@@ -395,6 +411,8 @@ export class PaintMap {
     this.resize(cols, rows);
     this.objects = [];
     this.lights = [];
+    this.houses = [];
+    this.selectedHouse = null;
     this.syncLights();
     if (kind === "mar") this.weights.fill(0);
     else this.generate(kind);
@@ -446,8 +464,14 @@ export class PaintMap {
   async exportPng(scale = 0.5): Promise<Blob> {
     const gridWas = this.grid.visible;
     this.grid.visible = false;
+    // Na imagem, o telhado da casa em edição volta (some só na tela do mestre).
+    const editing = this.selectedHouse;
+    this.selectedHouse = null;
+    this.redrawHouses();
     const c = this.app.renderer.extract.canvas({ target: this.content, frame: new this.P.Rectangle(0, 0, this.cols * CELL, this.rows * CELL), resolution: scale }) as HTMLCanvasElement;
     this.grid.visible = gridWas;
+    this.selectedHouse = editing;
+    this.redrawHouses();
     return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("Não deu para gerar a imagem."))), "image/png"));
   }
 
@@ -465,6 +489,7 @@ export class PaintMap {
     this.coastSource?.destroy();
     this.lightLow?.rt.destroy(true);
     this.glow?.destroy(true);
+    this.houseLayer.destroy();
   }
 
   // ───────────────────────────── O chão ─────────────────────────────
@@ -658,7 +683,7 @@ export class PaintMap {
     overlay.scale.set(LM);
     overlay.blendMode = "multiply";
     this.lightLow = { scene: new P.Container(), rt, overlay };
-    this.content.addChildAt(overlay, this.content.getChildIndex(this.layers.estrutura));
+    this.content.addChildAt(overlay, this.content.getChildIndex(this.houseLayer.roofs));
     this.glows.clear();
     this.syncLights();
   }
@@ -691,6 +716,7 @@ export class PaintMap {
     }
     // Os altos mudam a cor dos telhados e das copas.
     for (const o of this.objects) if (this.isHigh(o)) this.placeShown(o);
+    this.redrawHouses();
   }
 
   private isHigh(o: MapObject) {
@@ -741,9 +767,52 @@ export class PaintMap {
       this.uniforms.uRelief = this.day.shadowStrength;
     }
     for (const o of this.objects) this.placeShown(o);
+    this.redrawHouses();
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 800);
   }
+  // ── Casas ──
+  setHouseMode(m: HouseMode) {
+    this.houseMode = m;
+  }
+  /** Os materiais das próximas casas (e da selecionada, se houver). */
+  setHouseMaterials(floor: string, roof: string) {
+    this.floorMat = floor;
+    this.roofMat = roof;
+    const h = this.houses.find((x) => x.id === this.selectedHouse);
+    if (h && (h.floor !== floor || h.roof !== roof)) {
+      this.pushUndo();
+      this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, floor, roof } : x));
+      this.redrawHouses();
+      this.changed();
+    }
+  }
+  setShowRoofs(on: boolean) {
+    this.showRoofs = on;
+    this.redrawHouses();
+  }
+  deleteSelectedHouse() {
+    const id = this.selectedHouse;
+    if (id === null) return;
+    this.pushUndo();
+    this.houses = this.houses.filter((h) => h.id !== id);
+    this.selectedHouse = null;
+    this.redrawHouses();
+    this.changed();
+  }
+  /** Redesenha as casas (o telhado da que está sendo editada some, para ver dentro). */
+  private redrawHouses() {
+    this.houseLayer.draw(this.houses, { hideRoof: this.tool === "casa" ? this.selectedHouse : null, showRoofs: this.showRoofs, day: this.day, highLight: (x, y) => this.highLightAt(x, y) });
+  }
+  /** Um retângulo na grade a partir de dois pontos (em pixels da arte): de linha em linha da grade. */
+  private gridRect(a: [number, number], b: [number, number]) {
+    const x0 = Math.round(Math.min(a[0], b[0]) / CELL);
+    const y0 = Math.round(Math.min(a[1], b[1]) / CELL);
+    const x1 = Math.round(Math.max(a[0], b[0]) / CELL);
+    const y1 = Math.round(Math.max(a[1], b[1]) / CELL);
+    return { x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(this.cols, x1) - Math.max(0, x0), h: Math.min(this.rows, y1) - Math.max(0, y0) };
+  }
+
   /** A hora guardada com o mapa (o painel começa nela). */
   get currentHour() {
     return this.hour;
@@ -858,6 +927,7 @@ export class PaintMap {
     for (const kind of KIND_ORDER) for (const o of this.objects.filter((x) => assetById(x.asset)?.kind === kind)) this.showObject(o);
     this.splatSource?.update();
     this.rebuildCoast();
+    this.redrawHouses();
   }
 
   /** O objeto sob o ponto (o de cima primeiro), pelo retângulo girado dele. Detalhes só se não houver outro. */
@@ -906,7 +976,7 @@ export class PaintMap {
   // ───────────────────────────── Desfazer, guardar ─────────────────────────────
 
   private snapshot(): Snapshot {
-    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })) };
+    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })), houses: this.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) })) };
   }
   private pushUndo() {
     if (this.mw) this.undoStack.push(this.snapshot());
@@ -921,6 +991,8 @@ export class PaintMap {
     this.weights.set(s.weights);
     this.objects = s.objects.map((o) => ({ ...o }));
     this.lights = s.lights.map((l) => ({ ...l }));
+    this.houses = s.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) }));
+    this.selectedHouse = null;
     this.select(null);
     this.selectedLight = null;
     this.refreshAll();
@@ -935,11 +1007,11 @@ export class PaintMap {
     this.saveTimer = setTimeout(() => this.save(), 800);
   }
   private emit() {
-    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, cols: this.cols, rows: this.rows });
+    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, selectedHouse: this.houses.find((h) => h.id === this.selectedHouse) ?? null, cols: this.cols, rows: this.rows });
   }
   private save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), objects: this.objects, lights: this.lights, hour: this.hour }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), objects: this.objects, lights: this.lights, houses: this.houses, hour: this.hour }));
     } catch {
       // Sem espaço ou sem armazenamento (aba anônima): o mapa vale só até fechar.
     }
@@ -948,14 +1020,16 @@ export class PaintMap {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; objects: MapObject[]; lights?: MapLight[]; hour?: number };
+      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; hour?: number };
       const weights = fromBase64(s.weights);
       if (weights.length !== s.cols * MASK * s.rows * MASK * 4) return false;
       this.resize(s.cols, s.rows);
       this.weights.set(weights);
       this.objects = s.objects.filter((o) => assetById(o.asset));
       this.lights = (s.lights ?? []).filter((l) => lightById(l.kind));
-      this.nextId = Math.max(0, ...this.objects.map((o) => o.id), ...this.lights.map((l) => l.id)) + 1;
+      this.houses = s.houses ?? [];
+      this.nextId = Math.max(0, ...this.objects.map((o) => o.id), ...this.lights.map((l) => l.id), ...this.houses.map((h) => h.id)) + 1;
+      this.redrawHouses();
       if (typeof s.hour === "number") this.setTime(s.hour);
       this.syncLights();
       this.refreshAll();
@@ -1010,6 +1084,26 @@ export class PaintMap {
         [-hw, hh],
       ].flatMap(([x, y]) => [sel.x + x! * c - y! * n, sel.y + x! * n + y! * c]);
       g.poly(pts, true).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
+    }
+    // Casas: o retângulo sendo desenhado (já na grade), a casa selecionada e, com porta/janela, o quadrado da parede.
+    if (this.stroke?.kind === "casa") {
+      const r = this.gridRect(this.stroke.start, this.stroke.last);
+      g.rect(r.x * CELL, r.y * CELL, r.w * CELL, r.h * CELL).stroke({ width: line * 1.5, color: r.w >= 2 && r.h >= 2 ? 0xffffff : 0xf08a8a, alpha: 0.95 });
+    }
+    const selH = this.houses.find((h) => h.id === this.selectedHouse);
+    if (selH && this.tool === "casa") g.rect(selH.x * CELL, selH.y * CELL, selH.w * CELL, selH.h * CELL).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
+    if (this.tool === "casa" && this.houseMode !== "desenhar" && this.pointer) {
+      for (const h of [...this.houses].reverse()) {
+        const cell = nearestWallCell(h, this.pointer[0] / CELL, this.pointer[1] / CELL);
+        if (!cell) continue;
+        const horizontal = cell.side === "n" || cell.side === "s";
+        const ax = cell.side === "l" ? h.x + h.w : h.x;
+        const ay = cell.side === "s" ? h.y + h.h : h.y;
+        const cx = (horizontal ? ax + cell.at + 0.5 : ax) * CELL;
+        const cy = (horizontal ? ay : ay + cell.at + 0.5) * CELL;
+        g.rect(cx - (horizontal ? CELL / 2 : CELL * 0.2), cy - (horizontal ? CELL * 0.2 : CELL / 2), horizontal ? CELL : CELL * 0.4, horizontal ? CELL * 0.4 : CELL).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
+        break;
+      }
     }
     // As luzes: um ponto da cor delas (some na imagem exportada); a selecionada mostra o alcance.
     for (const l of this.lights) {
@@ -1080,6 +1174,40 @@ export class PaintMap {
           this.changed();
           break;
         }
+        case "casa": {
+          const sx = w[0] / CELL;
+          const sy = w[1] / CELL;
+          if (this.houseMode === "desenhar") {
+            const h = houseAt(this.houses, sx, sy);
+            if (h) {
+              // Clicou numa casa: seleciona (o telhado some para ver dentro) e pode arrastar para mudar de lugar.
+              this.pushUndo();
+              this.selectedHouse = h.id;
+              this.redrawHouses();
+              this.emit();
+              this.stroke = { kind: "moverCasa", ...base, grab: [sx - h.x, sy - h.y] };
+            } else {
+              this.selectedHouse = null;
+              this.redrawHouses();
+              this.emit();
+              this.stroke = { kind: "casa", ...base };
+            }
+            break;
+          }
+          // Porta ou janela: na parede mais perto do clique (por dentro ou por fora), em qualquer casa.
+          for (const h of [...this.houses].reverse()) {
+            const cell = nearestWallCell(h, sx, sy);
+            if (!cell) continue;
+            this.pushUndo();
+            const next = toggleOpening(h, cell.side, cell.at, this.houseMode);
+            this.houses = this.houses.map((x) => (x.id === h.id ? next : x));
+            this.selectedHouse = h.id;
+            this.redrawHouses();
+            this.changed();
+            break;
+          }
+          break;
+        }
         case "luz": {
           // Perto de uma luz: seleciona e arrasta. Longe: põe uma nova do tipo escolhido.
           this.pushUndo();
@@ -1134,6 +1262,17 @@ export class PaintMap {
       } else if (st.kind === "forma") {
         st.last = w;
         if (this.shape === "laco" && dist > WS * 2) st.points.push(w);
+      } else if (st.kind === "casa") {
+        st.last = w;
+      } else if (st.kind === "moverCasa" && st.grab) {
+        const h = this.houses.find((x) => x.id === this.selectedHouse);
+        const nx = Math.round(w[0] / CELL - st.grab[0]);
+        const ny = Math.round(w[1] / CELL - st.grab[1]);
+        if (h && (nx !== h.x || ny !== h.y)) {
+          this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, x: Math.max(0, Math.min(this.cols - x.w, nx)), y: Math.max(0, Math.min(this.rows - x.h, ny)) } : x));
+          this.redrawHouses();
+        }
+        st.last = w;
       } else if (st.kind === "arrastar" && this.tool === "luz") {
         const l = this.lights.find((x) => x.id === this.selectedLight);
         if (l && st.grab) {
@@ -1176,6 +1315,17 @@ export class PaintMap {
             ctx.closePath();
           });
       }
+      if (st.kind === "casa") {
+        const r = this.gridRect(st.start, st.last);
+        if (r.w < 2 || r.h < 2) return;
+        this.pushUndo();
+        const h: House = { id: this.nextId++, ...r, floor: this.floorMat, roof: this.roofMat, openings: [] };
+        this.houses.push(h);
+        // O que estava no terreno da casa (árvores, tufos, objetos) sai: ninguém constrói em cima de um carvalho.
+        this.removeObjects((o) => o.x > r.x * CELL && o.x < (r.x + r.w) * CELL && o.y > r.y * CELL && o.y < (r.y + r.h) * CELL);
+        this.selectedHouse = h.id;
+        this.redrawHouses();
+      }
       if (st.kind === "pintar" || st.kind === "forma") this.rebuildCoast();
       this.changed();
     };
@@ -1210,6 +1360,8 @@ export class PaintMap {
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         this.redo();
+      } else if (this.selectedHouse !== null && (e.key === "Delete" || e.key === "Backspace")) {
+        this.deleteSelectedHouse();
       } else if (this.selectedLight !== null && (e.key === "Delete" || e.key === "Backspace")) {
         this.deleteSelectedLight();
       } else if (this.selected !== null) {

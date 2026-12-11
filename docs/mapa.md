@@ -184,6 +184,12 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
 - ✅ **Luzes** (tocha, fogueira, lampião alto, luz mágica) com tremido nas chamas e altura: as do chão iluminam o chão
   e os objetos, mas não os telhados nem as copas; o lampião alto ilumina tudo.
 - ✅ Pincéis de árvores e detalhes com variação de tamanho e de cor.
+- ✅ **Casas** (ferramenta Casas): desenha-se o retângulo na grade e saem o piso, as paredes e o telhado de quatro
+  águas, iluminado pela hora do dia (cada água clareia ou escurece conforme está virada para o sol), com sombra.
+  Porta e janela clicando na parede; o telhado some enquanto a casa é editada (ou todos, pela opção). A geometria
+  fica em `lib/map/paint/houses.ts` (com testes), incluindo as paredes de verdade para a Mesa (`wallsForMesa`).
+- 🔜 Sombras projetadas de verdade (mapa de alturas do mundo + raio em direção ao sol; tronco aparecendo na sombra
+  com o sol baixo), móveis, casas em L ou livres, "Usar como cena" levando as paredes das casas para a Mesa.
 - 🔜 Areia, mar e espuma com a arte do pacote, estrada e rio por traço com margens, "Usar como cena" na Mesa.
 
 ## Palco (Mesa 1.0)

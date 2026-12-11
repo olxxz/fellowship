@@ -90,3 +90,26 @@ export const LIGHTS: LightDef[] = [
 ];
 
 export const lightById = (id: string) => LIGHTS.find((l) => l.id === id);
+
+/**
+ * Materiais das casas: o piso e o telhado (texturas emendáveis, 1024 px = 4 quadrados), o topo da parede (faixa) e
+ * as peças das aberturas (porta e janela, 1 quadrado). Um material novo é só mais uma linha.
+ */
+export interface MaterialDef {
+  id: string;
+  label: string;
+  url: string;
+}
+export const FLOORS: MaterialDef[] = [
+  { id: "madeira", label: "Tábuas", url: `${BASE}/material_piso_madeira_01.webp` },
+  { id: "pedra", label: "Pedra", url: `${BASE}/material_piso_pedra_01.webp` },
+];
+export const ROOFS: MaterialDef[] = [
+  { id: "palha", label: "Palha", url: `${BASE}/material_telhado_palha_01.webp` },
+  { id: "barro", label: "Telha de barro", url: `${BASE}/material_telhado_barro_01.webp` },
+];
+export const WALL_URL = `${BASE}/material_parede_madeira_01.webp`;
+export const DOOR_URL = `${BASE}/porta_madeira_01.webp`;
+export const WINDOW_URL = `${BASE}/janela_madeira_01.webp`;
+/** Altura das coisas, em metros (para as sombras: quanto mais alto, mais longe ela vai). */
+export const HOUSE_HEIGHT_M = 5;
