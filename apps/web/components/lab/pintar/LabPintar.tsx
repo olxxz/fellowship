@@ -2,7 +2,8 @@
 
 import { Icon, type IconName } from "@fellowship/ui";
 import { useEffect, useRef, useState } from "react";
-import { ASSETS, DETAIL_SETS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
+import { ASSETS, DETAIL_SETS, LIGHTS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
+import { dayLight, formatHour } from "@/lib/map/paint/daylight";
 import { PaintMap, type Brushable, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
 
@@ -15,6 +16,7 @@ const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }
   { id: "detalhes", nome: "Detalhes", icon: "sparkle", dica: "Espalha tufos, trevos e flores sem amontoar." },
   { id: "arvores", nome: "Árvores", icon: "tree", dica: "Planta árvores variadas onde passar." },
   { id: "objeto", nome: "Objeto", icon: "box", dica: "Clique para pôr. O último posto fica selecionado: R gira, + e − mudam o tamanho, Delete apaga." },
+  { id: "luz", nome: "Luzes", icon: "sun", dica: "Clique para pôr uma luz; arraste para mudar de lugar, Delete apaga. À noite é ela que ilumina." },
   { id: "selecionar", nome: "Selecionar", icon: "pointer", dica: "Clique num objeto para mover, girar (R) ou apagar (Delete)." },
   { id: "apagarObjetos", nome: "Apagar objetos", icon: "eraser", dica: "Tira árvores e detalhes onde passar." },
   { id: "mover", nome: "Mover a vista", icon: "move", dica: "Arraste para andar pelo mapa (ou segure espaço, ou o botão do meio)." },
@@ -53,6 +55,10 @@ export function LabPintar() {
   const [beach, setBeach] = useState(true);
   const [grid, setGrid] = useState(true);
   const [size, setSize] = useState(1);
+  const [hour, setHour] = useState(14);
+  const [lightKind, setLightKind] = useState("tocha");
+  const [sizeVar, setSizeVar] = useState(0.3);
+  const [colorVar, setColorVar] = useState(0.1);
 
   useEffect(() => {
     let alive = true;
@@ -65,6 +71,7 @@ export function LabPintar() {
           if (!alive) return m.destroy();
           made = m;
           map.current = m;
+          setHour(m.currentHour);
           setReady(true);
         },
         (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)),
@@ -86,6 +93,9 @@ export function LabPintar() {
   useEffect(() => map.current?.setStrength(strength), [strength, ready]);
   useEffect(() => map.current?.setBeach(beach), [beach, ready]);
   useEffect(() => map.current?.setGrid(grid), [grid, ready]);
+  useEffect(() => map.current?.setTime(hour), [hour, ready]);
+  useEffect(() => map.current?.setLightKind(lightKind), [lightKind, ready]);
+  useEffect(() => map.current?.setVariation(sizeVar, colorVar), [sizeVar, colorVar, ready]);
 
   const start = (kind: Starter) => {
     const s = SIZES[size]!;
@@ -212,6 +222,38 @@ export function LabPintar() {
           </section>
         )}
 
+        {tool === "luz" && (
+          <section className={styles.group}>
+            <h2>Luz</h2>
+            <div className={styles.chips} role="radiogroup" aria-label="Tipo de luz">
+              {LIGHTS.map((l) => (
+                <button key={l.id} type="button" role="radio" aria-checked={lightKind === l.id} className={styles.chip} onClick={() => setLightKind(l.id)}>
+                  {l.label}
+                </button>
+              ))}
+            </div>
+            <p className={styles.muted}>Tocha e fogueira iluminam o chão e o que está nele, não os telhados nem as copas. O lampião alto ilumina tudo.</p>
+            {status?.selectedLight && (
+              <button type="button" className={styles.danger} onClick={() => map.current?.deleteSelectedLight()}>
+                Apagar esta luz
+              </button>
+            )}
+          </section>
+        )}
+
+        {(tool === "detalhes" || tool === "arvores") && (
+          <section className={styles.group}>
+            <label className={styles.field}>
+              Variação de tamanho: {Math.round(sizeVar * 100)}%
+              <input type="range" min={0} max={0.5} step={0.05} value={sizeVar} onChange={(e) => setSizeVar(Number(e.target.value))} />
+            </label>
+            <label className={styles.field}>
+              Variação de cor: {Math.round(colorVar * 100)}%
+              <input type="range" min={0} max={0.3} step={0.02} value={colorVar} onChange={(e) => setColorVar(Number(e.target.value))} />
+            </label>
+          </section>
+        )}
+
         {usesBrush && (
           <section className={styles.group}>
             <label className={styles.field}>
@@ -226,6 +268,26 @@ export function LabPintar() {
             )}
           </section>
         )}
+
+        <section className={styles.group}>
+          <h2>Hora do dia</h2>
+          <label className={styles.field}>
+            {formatHour(hour)} · {dayLight(hour).label}
+            <input type="range" min={0} max={23.75} step={0.25} value={hour} onChange={(e) => setHour(Number(e.target.value))} aria-label="Hora do dia" />
+          </label>
+          <div className={styles.chips}>
+            {[
+              [6.5, "Amanhecer"],
+              [12, "Meio-dia"],
+              [17.4, "Entardecer"],
+              [22, "Noite"],
+            ].map(([h, label]) => (
+              <button key={label} type="button" className={styles.chip} aria-pressed={hour === h} onClick={() => setHour(h as number)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
 
         <section className={styles.group}>
           <h2>Mapa</h2>

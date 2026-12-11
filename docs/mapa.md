@@ -179,6 +179,11 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   para girar). Pincel de árvores e de detalhes que espalha sem amontoar. Selecionar, mover, girar (R), mudar o tamanho.
 - ✅ As texturas viram emendáveis e a poeira dos recortes some ao carregar (`lib/map/paint/pixels.ts`, com testes).
 - ✅ Desfazer e refazer, guardar no navegador, baixar PNG (128 px por quadrado).
+- ✅ **Hora do dia** (barra de 0 a 24h): cor do ambiente (branco ao meio-dia, dourado no entardecer, azulado à noite),
+  sombras que mudam de lado e de tamanho com o sol, e o relevo do chão seguindo o sol (`lib/map/paint/daylight.ts`).
+- ✅ **Luzes** (tocha, fogueira, lampião alto, luz mágica) com tremido nas chamas e altura: as do chão iluminam o chão
+  e os objetos, mas não os telhados nem as copas; o lampião alto ilumina tudo.
+- ✅ Pincéis de árvores e detalhes com variação de tamanho e de cor.
 - 🔜 Areia, mar e espuma com a arte do pacote, estrada e rio por traço com margens, "Usar como cena" na Mesa.
 
 ## Palco (Mesa 1.0)

@@ -41,6 +41,8 @@ uniform vec2 uWorld;   // tamanho do mapa em pixels da arte
 uniform float uTile;   // quantos pixels da arte cada repetição da textura ocupa
 uniform float uTime;   // segundos (água e espuma se mexem)
 uniform float uBeach;  // 1: praia automática na beira da água; 0: sem
+uniform vec3 uSun;     // de onde vem o sol (x, y no plano do mapa) e a altura dele (0 a 1)
+uniform float uRelief; // força do relevo pelo sol (0 de noite)
 
 // Ruído suave (valor interpolado): manchas grandes de variação, ondas da água, espuma.
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -65,6 +67,11 @@ vec4 terrain(sampler2D t, vec2 uv, float m) {
   return mix(a, texture(t, r), m);
 }
 
+// As alturas dos quatro terrenos num ponto (para o relevo: compara com os vizinhos).
+vec4 heights(vec2 uv, float m) {
+  return vec4(terrain(uT0, uv, m).a, terrain(uT1, uv, m).a, terrain(uT2, uv, m).a, terrain(uT3, uv, m).a);
+}
+
 void main() {
   vec2 world = vUV * uWorld;
   vec2 uv = world / uTile;
@@ -87,6 +94,15 @@ void main() {
   float bs = max(b.x + b.y + b.z + b.w, 1e-4);
   vec3 ground = (c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w) / bs;
   float groundHeight = dot(vec4(c0.a, c1.a, c2.a, c3.a), b) / bs;
+  // Relevo: a inclinação vem da diferença de altura para os vizinhos; o lado virado para o sol clareia, o outro
+  // escurece. Com o sol baixo (manhã, tarde) o efeito fica mais forte, como na vida.
+  float e = 3.0 / uTile;
+  float hx = dot(heights(uv + vec2(e, 0.0), m), b) / bs - groundHeight;
+  float hy = dot(heights(uv + vec2(0.0, e), m), b) / bs - groundHeight;
+  vec3 n = normalize(vec3(-hx * 7.0, -hy * 7.0, 1.0));
+  vec3 L = normalize(vec3(uSun.xy, max(uSun.z, 0.2) * 1.4));
+  float lit = dot(n, L) / max(L.z, 0.2);
+  ground *= mix(1.0, clamp(lit, 0.7, 1.3), uRelief * 0.6);
   // Manchas grandes de luz e sombra, para o campo não ficar chapado.
   ground *= mix(0.93, 1.06, noise(world / 2600.0 + 7.0));
   // Areia molhada: escurece rente à água.

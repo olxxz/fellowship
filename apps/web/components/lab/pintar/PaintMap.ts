@@ -10,12 +10,13 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, DETAIL_SETS, KIND_ORDER, TERRAINS, TERRAIN_IDS, assetById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, DETAIL_SETS, KIND_ORDER, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
 import { cleanAlpha, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
 import { fbm, noise2 } from "@/lib/map/worldgen";
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
 
-export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "selecionar" | "apagarObjetos" | "mover";
+export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "luz" | "selecionar" | "apagarObjetos" | "mover";
 export type PaintShape = "retangulo" | "elipse" | "laco";
 /** O que o pincel de terreno pinta: um terreno, ou água (apaga a terra). */
 export type Brushable = TerrainId | "agua";
@@ -29,6 +30,16 @@ export interface MapObject {
   y: number;
   rot: number;
   scale: number;
+  /** Cor multiplicada (variação do pincel: uma copa um pouco mais escura ou mais amarelada). Sem: a cor original. */
+  tint?: number;
+}
+
+/** Uma luz no mapa (tocha, fogueira…): o tipo vem de LIGHTS (catálogo). */
+export interface MapLight {
+  id: number;
+  kind: string;
+  x: number;
+  y: number;
 }
 
 /** O que a interface precisa saber do editor (para os botões de desfazer e o objeto selecionado). */
@@ -36,6 +47,7 @@ export interface PaintStatus {
   canUndo: boolean;
   canRedo: boolean;
   selected: MapObject | null;
+  selectedLight: MapLight | null;
   cols: number;
   rows: number;
 }
@@ -175,7 +187,11 @@ interface Snapshot {
   rows: number;
   weights: Uint8Array;
   objects: MapObject[];
+  lights: MapLight[];
 }
+
+/** Resolução das luzes: 1 ponto do mapa de luz para 16 pixels da arte (a luz é suave, não precisa de mais). */
+const LM = 16;
 
 export class PaintMap {
   private readonly P: typeof PIXI;
@@ -195,12 +211,25 @@ export class PaintMap {
   private weights = new Uint8Array(0);
   private coast = new Uint8Array(0);
   private objects: MapObject[] = [];
+  private lights: MapLight[] = [];
   private nextId = 1;
+
+  // A luz: a hora do dia (0 a 24) e o que sai dela (cor do ambiente, direção e tamanho das sombras).
+  private hour = 14;
+  private day: DayLight = dayLight(14);
+  private lightKind = "tocha";
+  private selectedLight: number | null = null;
+  private lightLow: { scene: PIXI.Container; rt: PIXI.RenderTexture; overlay: PIXI.Sprite } | null = null;
+  private glow: PIXI.Texture | null = null;
+  private readonly glows = new Map<number, PIXI.Sprite[]>();
+  // Variação do pincel de árvores e de detalhes (0 a 1).
+  private sizeVar = 0.3;
+  private colorVar = 0.1;
 
   // O que vai para a placa de vídeo.
   private terrain: PIXI.Mesh<PIXI.Geometry, PIXI.Shader> | null = null;
   /** Os números do shader que mudam com o tempo (água) e com a opção de praia. */
-  private uniforms: { uTime: number; uBeach: number } | null = null;
+  private uniforms: { uTime: number; uBeach: number; uSun: Float32Array | number[]; uRelief: number } | null = null;
   private splatSource: PIXI.BufferImageSource | null = null;
   private coastSource: PIXI.BufferImageSource | null = null;
   private readonly layers: Record<AssetKind | "sombras", PIXI.Container>;
@@ -288,11 +317,25 @@ export class PaintMap {
     this.overlay = new P.Graphics();
     this.content.addChild(this.layers.detalhe, this.layers.sombras, this.layers.objeto, this.layers.estrutura, this.layers.arvore, this.grid);
     this.view.addChild(this.overlay);
+    // O brilho de uma luz: um degradê redondo, do centro (cheio) até a borda (nada), desenhado uma vez.
+    const g = canvas(128, 128);
+    const gctx = g.getContext("2d")!;
+    const grad = gctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    // Cai como luz de verdade: forte no meio e sumindo rápido (sem "chapar" a área inteira).
+    grad.addColorStop(0, "rgba(255,255,255,0.95)");
+    grad.addColorStop(0.2, "rgba(255,255,255,0.6)");
+    grad.addColorStop(0.5, "rgba(255,255,255,0.22)");
+    grad.addColorStop(0.8, "rgba(255,255,255,0.06)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 128, 128);
+    this.glow = P.Texture.from(g);
 
     let time = 0;
     const tick = (t: PIXI.Ticker) => {
       time += t.deltaMS / 1000;
       if (this.uniforms) this.uniforms.uTime = time;
+      this.renderLights(time);
       if (this.splatDirty) {
         this.splatSource?.update();
         this.splatDirty = false;
@@ -316,7 +359,8 @@ export class PaintMap {
   setTool(t: PaintTool) {
     this.tool = t;
     if (t !== "selecionar" && t !== "objeto") this.select(null);
-    this.app.canvas.style.cursor = t === "mover" ? "grab" : t === "selecionar" ? "default" : "crosshair";
+    if (t !== "luz") this.selectedLight = null;
+    this.app.canvas.style.cursor = t === "mover" ? "grab" : t === "selecionar" || t === "luz" ? "default" : "crosshair";
   }
   setTerrain(t: Brushable) {
     this.brushTerrain = t;
@@ -350,6 +394,8 @@ export class PaintMap {
     this.pushUndo();
     this.resize(cols, rows);
     this.objects = [];
+    this.lights = [];
+    this.syncLights();
     if (kind === "mar") this.weights.fill(0);
     else this.generate(kind);
     this.refreshAll();
@@ -417,6 +463,8 @@ export class PaintMap {
     }
     this.splatSource?.destroy();
     this.coastSource?.destroy();
+    this.lightLow?.rt.destroy(true);
+    this.glow?.destroy(true);
   }
 
   // ───────────────────────────── O chão ─────────────────────────────
@@ -456,12 +504,15 @@ export class PaintMap {
           uTile: { value: TILE, type: "f32" },
           uTime: { value: 0, type: "f32" },
           uBeach: { value: this.beach ? 1 : 0, type: "f32" },
+          uSun: { value: [this.day.sun[0], this.day.sun[1], this.day.elevation], type: "vec3<f32>" },
+          uRelief: { value: this.day.shadowStrength, type: "f32" },
         },
       },
     });
-    this.uniforms = shader.resources.terrainUniforms.uniforms as { uTime: number; uBeach: number };
+    this.uniforms = shader.resources.terrainUniforms.uniforms as { uTime: number; uBeach: number; uSun: number[]; uRelief: number };
     this.terrain = new P.Mesh({ geometry, shader });
     this.content.addChildAt(this.terrain, 0);
+    this.makeLightmap();
     this.drawGrid();
   }
 
@@ -584,10 +635,157 @@ export class PaintMap {
     }
   }
 
+  // ───────────────────────────── A luz ─────────────────────────────
+  //
+  // Duas partes:
+  // - Chão, tufos, sombras e objetos baixos: um "mapa de luz" do tamanho do mapa (em pontos de 16 px), pintado a
+  //   cada quadro com a cor do ambiente e os brilhos das luzes, e posto por cima deles multiplicando as cores.
+  // - Telhados e copas (as camadas de cima): só a luz do ambiente e a dos lampiões altos, pela cor de cada um.
+  //   Assim uma tocha no chão não ilumina o telhado.
+
+  /** Cria (ou recria, ao mudar o tamanho do mapa) o mapa de luz e o põe entre os objetos baixos e os altos. */
+  private makeLightmap() {
+    const P = this.P;
+    if (this.lightLow) {
+      this.lightLow.overlay.destroy();
+      this.lightLow.rt.destroy(true);
+      this.lightLow.scene.destroy({ children: true });
+    }
+    const W = (this.cols * CELL) / LM;
+    const H = (this.rows * CELL) / LM;
+    const rt = P.RenderTexture.create({ width: W, height: H, scaleMode: "linear" });
+    const overlay = new P.Sprite(rt);
+    overlay.scale.set(LM);
+    overlay.blendMode = "multiply";
+    this.lightLow = { scene: new P.Container(), rt, overlay };
+    this.content.addChildAt(overlay, this.content.getChildIndex(this.layers.estrutura));
+    this.glows.clear();
+    this.syncLights();
+  }
+
+  /** Um brilho (sprite do degradê) para cada luz. */
+  private syncLights() {
+    const low = this.lightLow;
+    if (!low || !this.glow) return;
+    for (const [id, sprites] of this.glows) {
+      if (this.lights.some((l) => l.id === id)) continue;
+      sprites.forEach((sp) => sp.destroy());
+      this.glows.delete(id);
+    }
+    for (const l of this.lights) {
+      const def = lightById(l.kind);
+      if (!def) continue;
+      let sprites = this.glows.get(l.id);
+      if (!sprites) {
+        const sp = new this.P.Sprite(this.glow);
+        sp.anchor.set(0.5);
+        sp.blendMode = "add";
+        low.scene.addChild(sp);
+        sprites = [sp];
+        this.glows.set(l.id, sprites);
+      }
+      const sp = sprites[0]!;
+      sp.tint = def.color;
+      sp.position.set(l.x / LM, l.y / LM);
+      sp.scale.set((def.radius * CELL * 2) / LM / 128);
+    }
+    // Os altos mudam a cor dos telhados e das copas.
+    for (const o of this.objects) if (this.isHigh(o)) this.placeShown(o);
+  }
+
+  private isHigh(o: MapObject) {
+    const kind = assetById(o.asset)?.kind;
+    return kind === "estrutura" || kind === "arvore";
+  }
+
+  /** A luz que chega no alto (telhados, copas) num ponto: o ambiente mais os lampiões altos por perto. */
+  private highLightAt(x: number, y: number): [number, number, number] {
+    const c: [number, number, number] = [...this.day.ambient];
+    for (const l of this.lights) {
+      const def = lightById(l.kind);
+      if (!def?.alto) continue;
+      const d = Math.hypot(l.x - x, l.y - y) / (def.radius * CELL);
+      if (d >= 1) continue;
+      const f = (1 - d) * (1 - d);
+      c[0] += ((def.color >> 16) / 255) * f;
+      c[1] += (((def.color >> 8) & 255) / 255) * f;
+      c[2] += ((def.color & 255) / 255) * f;
+    }
+    return [Math.min(1, c[0]), Math.min(1, c[1]), Math.min(1, c[2])];
+  }
+
+  /** A cada quadro: pinta o mapa de luz (o ambiente e os brilhos, com o tremido das chamas). */
+  private renderLights(time: number) {
+    const low = this.lightLow;
+    if (!low) return;
+    for (const l of this.lights) {
+      const def = lightById(l.kind);
+      const sp = this.glows.get(l.id)?.[0];
+      if (!def || !sp) continue;
+      const base = (def.radius * CELL * 2) / LM / 128;
+      // Chama: o tamanho e a força oscilam de leve, cada luz no seu ritmo.
+      const f = def.flicker ? 1 + 0.05 * Math.sin(time * 9 + l.id * 1.7) + 0.03 * Math.sin(time * 23 + l.id) : 1;
+      sp.scale.set(base * f);
+      sp.alpha = def.flicker ? 0.92 + 0.08 * Math.sin(time * 13 + l.id * 3.1) : 1;
+    }
+    const [r, g, b] = this.day.ambient;
+    this.app.renderer.render({ container: low.scene, target: low.rt, clear: true, clearColor: [r, g, b, 1] });
+  }
+
+  /** Muda a hora do dia (0 a 24): ambiente, sombras e o relevo do chão. */
+  setTime(hour: number) {
+    this.hour = hour;
+    this.day = dayLight(hour);
+    if (this.uniforms) {
+      this.uniforms.uSun = [this.day.sun[0], this.day.sun[1], this.day.elevation];
+      this.uniforms.uRelief = this.day.shadowStrength;
+    }
+    for (const o of this.objects) this.placeShown(o);
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.save(), 800);
+  }
+  /** A hora guardada com o mapa (o painel começa nela). */
+  get currentHour() {
+    return this.hour;
+  }
+  setLightKind(kind: string) {
+    if (lightById(kind)) this.lightKind = kind;
+  }
+  /** Variação do pincel de árvores e de detalhes: tamanho e cor (0 a 1). */
+  setVariation(size: number, color: number) {
+    this.sizeVar = size;
+    this.colorVar = color;
+  }
+  deleteSelectedLight() {
+    const id = this.selectedLight;
+    if (id === null) return;
+    this.pushUndo();
+    this.lights = this.lights.filter((l) => l.id !== id);
+    this.selectedLight = null;
+    this.syncLights();
+    this.changed();
+  }
+  private lightHit(wx: number, wy: number) {
+    return this.lights.find((l) => Math.hypot(l.x - wx, l.y - wy) < CELL * 0.45) ?? null;
+  }
+
   // ───────────────────────────── Os objetos ─────────────────────────────
 
-  private addObject(asset: string, x: number, y: number, rot: number, scale: number) {
-    const o = { id: this.nextId++, asset, x, y, rot, scale };
+  /**
+   * Uma cor de variação: escurece um pouco e puxa de leve para o amarelo ou para o azul. Multiplicar só escurece,
+   * então a variação é sempre "igual ou um pouco mais escura" (fica natural numa mata).
+   */
+  private randomTint(): number | undefined {
+    if (this.colorVar <= 0) return undefined;
+    const v = this.colorVar;
+    const light = 1 - this.rand() * v;
+    const warm = (this.rand() * 2 - 1) * v * 0.6; // + amarelado, − azulado
+    const ch = (f: number) => Math.round(Math.min(1, Math.max(0, f)) * 255);
+    return (ch(light * (1 - Math.max(0, -warm))) << 16) | (ch(light) << 8) | ch(light * (1 - Math.max(0, warm)));
+  }
+
+  private addObject(asset: string, x: number, y: number, rot: number, scale: number, tint?: number) {
+    const o: MapObject = { id: this.nextId++, asset, x, y, rot, scale, ...(tint !== undefined ? { tint } : {}) };
     this.objects.push(o);
     this.showObject(o);
     return o;
@@ -634,11 +832,19 @@ export class PaintMap {
     v.sprite.position.set(o.x, o.y);
     v.sprite.rotation = o.rot;
     v.sprite.scale.set(k);
+    // Telhados e copas: a cor de variação vezes a luz que chega no alto (ambiente e lampiões altos).
+    const base = o.tint ?? 0xffffff;
+    if (this.isHigh(o)) {
+      const [r, g, b] = this.highLightAt(o.x, o.y);
+      v.sprite.tint = (Math.round((base >> 16) * r) << 16) | (Math.round(((base >> 8) & 255) * g) << 8) | Math.round((base & 255) * b);
+    } else v.sprite.tint = base;
     if (v.shadow) {
-      const off = SHADOW[s.def.kind]!.offset * s.def.size * CELL * o.scale;
-      v.shadow.position.set(o.x + off, o.y + off * 1.25);
+      // A sombra vai para o lado oposto ao sol, mais comprida quanto mais baixo ele está; some à noite.
+      const off = SHADOW[s.def.kind]!.offset * s.def.size * CELL * o.scale * this.day.shadowLength;
+      v.shadow.position.set(o.x - this.day.sun[0] * off, o.y - this.day.sun[1] * off);
       v.shadow.rotation = o.rot;
       v.shadow.scale.set(k);
+      v.shadow.alpha = SHADOW[s.def.kind]!.alpha * this.day.shadowStrength;
     }
   }
 
@@ -692,14 +898,15 @@ export class PaintMap {
     const max = trees ? 1 : Math.max(1, Math.round(this.strength * 4));
     for (const p of scatterInCircle({ x: wx, y: wy, r, gap, max, existing, rand: this.rand })) {
       if (p.x < 0 || p.y < 0 || p.x > this.cols * CELL || p.y > this.rows * CELL) continue;
-      this.addObject(pool[Math.floor(this.rand() * pool.length)]!, p.x, p.y, this.rand() * Math.PI * 2, trees ? 0.8 + this.rand() * 0.35 : 0.7 + this.rand() * 0.6);
+      const scale = 1 + (this.rand() * 2 - 1) * this.sizeVar;
+      this.addObject(pool[Math.floor(this.rand() * pool.length)]!, p.x, p.y, this.rand() * Math.PI * 2, scale, this.randomTint());
     }
   }
 
   // ───────────────────────────── Desfazer, guardar ─────────────────────────────
 
   private snapshot(): Snapshot {
-    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), objects: this.objects.map((o) => ({ ...o })) };
+    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })) };
   }
   private pushUndo() {
     if (this.mw) this.undoStack.push(this.snapshot());
@@ -713,8 +920,11 @@ export class PaintMap {
     }
     this.weights.set(s.weights);
     this.objects = s.objects.map((o) => ({ ...o }));
+    this.lights = s.lights.map((l) => ({ ...l }));
     this.select(null);
+    this.selectedLight = null;
     this.refreshAll();
+    this.syncLights();
     this.changed();
   }
 
@@ -725,11 +935,11 @@ export class PaintMap {
     this.saveTimer = setTimeout(() => this.save(), 800);
   }
   private emit() {
-    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, cols: this.cols, rows: this.rows });
+    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, cols: this.cols, rows: this.rows });
   }
   private save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), objects: this.objects }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), objects: this.objects, lights: this.lights, hour: this.hour }));
     } catch {
       // Sem espaço ou sem armazenamento (aba anônima): o mapa vale só até fechar.
     }
@@ -738,13 +948,16 @@ export class PaintMap {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; objects: MapObject[] };
+      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; objects: MapObject[]; lights?: MapLight[]; hour?: number };
       const weights = fromBase64(s.weights);
       if (weights.length !== s.cols * MASK * s.rows * MASK * 4) return false;
       this.resize(s.cols, s.rows);
       this.weights.set(weights);
       this.objects = s.objects.filter((o) => assetById(o.asset));
-      this.nextId = Math.max(0, ...this.objects.map((o) => o.id)) + 1;
+      this.lights = (s.lights ?? []).filter((l) => lightById(l.kind));
+      this.nextId = Math.max(0, ...this.objects.map((o) => o.id), ...this.lights.map((l) => l.id)) + 1;
+      if (typeof s.hour === "number") this.setTime(s.hour);
+      this.syncLights();
       this.refreshAll();
       this.fit();
       this.emit();
@@ -797,6 +1010,13 @@ export class PaintMap {
         [-hw, hh],
       ].flatMap(([x, y]) => [sel.x + x! * c - y! * n, sel.y + x! * n + y! * c]);
       g.poly(pts, true).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
+    }
+    // As luzes: um ponto da cor delas (some na imagem exportada); a selecionada mostra o alcance.
+    for (const l of this.lights) {
+      const def = lightById(l.kind);
+      if (!def) continue;
+      g.circle(l.x, l.y, CELL * 0.22).fill({ color: def.color, alpha: 0.95 }).stroke({ width: line * 1.5, color: l.id === this.selectedLight ? 0xd4a24c : 0x1a1408, alpha: 1 });
+      if (l.id === this.selectedLight) g.circle(l.x, l.y, def.radius * CELL).stroke({ width: line, color: 0xd4a24c, alpha: 0.6 });
     }
     const st = this.stroke;
     if (st?.kind === "forma") {
@@ -860,6 +1080,20 @@ export class PaintMap {
           this.changed();
           break;
         }
+        case "luz": {
+          // Perto de uma luz: seleciona e arrasta. Longe: põe uma nova do tipo escolhido.
+          this.pushUndo();
+          let l = this.lightHit(w[0], w[1]);
+          if (!l) {
+            l = { id: this.nextId++, kind: this.lightKind, x: w[0], y: w[1] };
+            this.lights.push(l);
+            this.syncLights();
+          }
+          this.selectedLight = l.id;
+          this.stroke = { kind: "arrastar", ...base, grab: [w[0] - l.x, w[1] - l.y] };
+          this.emit();
+          break;
+        }
         case "selecionar": {
           const o = this.hit(w[0], w[1]);
           this.select(o?.id ?? null);
@@ -900,6 +1134,14 @@ export class PaintMap {
       } else if (st.kind === "forma") {
         st.last = w;
         if (this.shape === "laco" && dist > WS * 2) st.points.push(w);
+      } else if (st.kind === "arrastar" && this.tool === "luz") {
+        const l = this.lights.find((x) => x.id === this.selectedLight);
+        if (l && st.grab) {
+          l.x = w[0] - st.grab[0];
+          l.y = w[1] - st.grab[1];
+          this.syncLights();
+        }
+        st.last = w;
       } else if (st.kind === "arrastar") {
         const o = this.objects.find((x) => x.id === this.selected);
         if (o && st.grab) {
@@ -968,6 +1210,8 @@ export class PaintMap {
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         this.redo();
+      } else if (this.selectedLight !== null && (e.key === "Delete" || e.key === "Backspace")) {
+        this.deleteSelectedLight();
       } else if (this.selected !== null) {
         if (e.key === "Delete" || e.key === "Backspace") this.deleteSelected();
         else if (e.key.toLowerCase() === "r") this.rotateSelected(e.shiftKey ? -15 : 15);
@@ -1004,5 +1248,8 @@ export class PaintMap {
   private eraseObjects(w: [number, number]) {
     const r = this.brushSize * CELL;
     this.removeObjects((o) => Math.hypot(o.x - w[0], o.y - w[1]) < r);
+    const before = this.lights.length;
+    this.lights = this.lights.filter((l) => Math.hypot(l.x - w[0], l.y - w[1]) >= r);
+    if (this.lights.length !== before) this.syncLights();
   }
 }

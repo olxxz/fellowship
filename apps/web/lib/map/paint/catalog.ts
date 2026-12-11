@@ -66,3 +66,27 @@ export const DETAIL_SETS: Record<string, { label: string; ids: string[] }> = {
   trevos: { label: "Trevos", ids: ["trevo1", "trevo2"] },
   grama: { label: "Grama alta", ids: ["gramaAlta"] },
 };
+
+/**
+ * Luzes que o mestre põe no mapa. `alto`: a luz está acima dos telhados (um lampião num poste) e ilumina também as
+ * copas e os telhados; as do chão (tocha, fogueira) só iluminam o chão e o que está nele.
+ */
+export interface LightDef {
+  id: string;
+  label: string;
+  /** Cor da luz (hex) e alcance em quadrados. */
+  color: number;
+  radius: number;
+  alto: boolean;
+  /** Chama: a luz treme um pouco. */
+  flicker: boolean;
+}
+
+export const LIGHTS: LightDef[] = [
+  { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, alto: false, flicker: true },
+  { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, alto: false, flicker: true },
+  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, alto: true, flicker: false },
+  { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, alto: false, flicker: false },
+];
+
+export const lightById = (id: string) => LIGHTS.find((l) => l.id === id);
