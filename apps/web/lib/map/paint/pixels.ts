@@ -139,3 +139,26 @@ export function scatterInCircle(opts: { x: number; y: number; r: number; gap: nu
   }
   return placed;
 }
+
+/**
+ * A versão "neutra" de uma textura, para receber qualquer cor: tons de cinza claros (a média fica perto de 85% de
+ * branco) com o contraste original. Multiplicada por uma cor, vira madeira azul, pedra preta, palha verde.
+ */
+export function neutralize(img: Pixels): Pixels {
+  const { data } = img;
+  const out = new Uint8ClampedArray(data.length);
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3]! < 16) continue;
+    sum += 0.3 * data[i]! + 0.59 * data[i + 1]! + 0.11 * data[i + 2]!;
+    n++;
+  }
+  const k = n ? (0.85 * 255) / (sum / n) : 1;
+  for (let i = 0; i < data.length; i += 4) {
+    const l = (0.3 * data[i]! + 0.59 * data[i + 1]! + 0.11 * data[i + 2]!) * k;
+    out[i] = out[i + 1] = out[i + 2] = l;
+    out[i + 3] = data[i + 3]!;
+  }
+  return { width: img.width, height: img.height, data: out };
+}

@@ -26,6 +26,20 @@ const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }
 const BRUSHABLE: Array<{ id: Brushable; nome: string; swatch: string }> = [
   ...TERRAIN_IDS.map((id) => ({ id, nome: TERRAINS[id].label, swatch: TERRAINS[id].color })),
   { id: "agua" as const, nome: "Água", swatch: "" },
+  { id: "penhasco" as const, nome: "Costa: penhasco", swatch: "" },
+  { id: "praia" as const, nome: "Costa: praia", swatch: "" },
+];
+
+/** Cores prontas para os materiais das casas (sem cor = a natural da textura). */
+const PALETTE: Array<{ nome: string; cor: number | undefined }> = [
+  { nome: "Natural", cor: undefined },
+  { nome: "Carvalho", cor: 0xa47b52 },
+  { nome: "Escura", cor: 0x5a4636 },
+  { nome: "Cinza", cor: 0x9a9a9a },
+  { nome: "Vermelha", cor: 0xb5523b },
+  { nome: "Verde", cor: 0x7d9c5a },
+  { nome: "Azul", cor: 0x5f7fb8 },
+  { nome: "Roxa", cor: 0x8a64a8 },
 ];
 
 const SHAPES: Array<{ id: PaintShape; nome: string }> = [
@@ -64,6 +78,7 @@ export function LabPintar() {
   const [floor, setFloor] = useState(FLOORS[0]!.id);
   const [roof, setRoof] = useState(ROOFS[0]!.id);
   const [roofs, setRoofs] = useState(true);
+  const [colors, setColors] = useState<{ floor?: number; roof?: number; wall?: number }>({});
 
   useEffect(() => {
     let alive = true;
@@ -104,6 +119,7 @@ export function LabPintar() {
   useEffect(() => map.current?.setHouseMode(houseMode), [houseMode, ready]);
   useEffect(() => map.current?.setHouseMaterials(floor, roof), [floor, roof, ready]);
   useEffect(() => map.current?.setShowRoofs(roofs), [roofs, ready]);
+  useEffect(() => map.current?.setHouseColors(colors), [colors, ready]);
   // Selecionou uma casa: o painel mostra os materiais dela (mudar ali muda a casa).
   const houseId = status?.selectedHouse?.id ?? null;
   const [lastHouse, setLastHouse] = useState<number | null>(null);
@@ -112,6 +128,7 @@ export function LabPintar() {
     if (status?.selectedHouse) {
       setFloor(status.selectedHouse.floor);
       setRoof(status.selectedHouse.roof);
+      setColors(status.selectedHouse.colors ?? {});
     }
   }
 
@@ -259,7 +276,9 @@ export function LabPintar() {
             <p className={styles.muted}>
               {houseMode === "desenhar"
                 ? "Arraste para desenhar (no mínimo 2×2 quadrados). As paredes e o telhado saem sozinhos."
-                : `Clique perto de uma parede para pôr ${houseMode === "porta" ? "uma porta" : "uma janela"}; clique de novo para tirar.`}
+                : houseMode === "porta"
+                  ? "Clique perto de uma parede para pôr uma porta. Clique de novo para abrir; mais uma vez, tira."
+                  : "Clique perto de uma parede para pôr uma janela; clique de novo para tirar."}
             </p>
             <h2>Piso</h2>
             <div className={styles.swatches} role="radiogroup" aria-label="Piso">
@@ -279,6 +298,33 @@ export function LabPintar() {
                 </button>
               ))}
             </div>
+            {(
+              [
+                ["floor", "Cor do piso"],
+                ["wall", "Cor das paredes"],
+                ["roof", "Cor do telhado"],
+              ] as const
+            ).map(([key, nome]) => (
+              <div key={key} className={styles.group}>
+                <h2>{nome}</h2>
+                <div className={styles.colors} role="radiogroup" aria-label={nome}>
+                  {PALETTE.map((p) => (
+                    <button
+                      key={p.nome}
+                      type="button"
+                      role="radio"
+                      aria-checked={colors[key] === p.cor}
+                      className={styles.color}
+                      title={p.nome}
+                      aria-label={p.nome}
+                      data-natural={p.cor === undefined || undefined}
+                      style={p.cor === undefined ? undefined : { background: `#${p.cor.toString(16).padStart(6, "0")}` }}
+                      onClick={() => setColors({ ...colors, [key]: p.cor })}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
             <label className={styles.check}>
               <input type="checkbox" checked={roofs} onChange={(e) => setRoofs(e.target.checked)} />
               Mostrar os telhados

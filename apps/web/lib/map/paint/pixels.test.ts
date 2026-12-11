@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanAlpha, makeTileable, scatterInCircle, seamScore, seeded, type Pixels } from "./pixels";
+import { cleanAlpha, makeTileable, neutralize, scatterInCircle, seamScore, seeded, type Pixels } from "./pixels";
 
 const image = (w: number, h: number, f: (x: number, y: number) => [number, number, number, number]): Pixels => {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -78,5 +78,16 @@ describe("scatterInCircle", () => {
     const a = scatterInCircle({ x: 0, y: 0, r: 50, gap: 10, max: 8, existing: [], rand: seeded(9) });
     const b = scatterInCircle({ x: 0, y: 0, r: 50, gap: 10, max: 8, existing: [], rand: seeded(9) });
     expect(a).toEqual(b);
+  });
+});
+
+describe("neutralize", () => {
+  it("vira cinza claro, mantendo o contraste e a transparência", () => {
+    const img = image(2, 1, (x) => (x === 0 ? [120, 60, 30, 255] : [60, 30, 15, 128]));
+    const out = neutralize(img);
+    expect(out.data[0]).toBe(out.data[1]);
+    expect(out.data[1]).toBe(out.data[2]);
+    expect(out.data[0]!).toBeGreaterThan(out.data[4]!);
+    expect(out.data[7]).toBe(128);
   });
 });

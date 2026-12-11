@@ -52,9 +52,14 @@ describe("cliques", () => {
     expect(nearestWallCell(h, 4, 4.5)).toBeNull();
   });
 
-  it("clicar de novo tira a abertura; com o outro tipo, troca", () => {
+  it("porta: põe fechada, abre, tira; com o outro tipo, troca", () => {
     let h = toggleOpening(casa(), "n", 2, "porta");
     expect(h.openings).toEqual([{ side: "n", at: 2, kind: "porta" }]);
+    h = toggleOpening(h, "n", 2, "porta");
+    expect(h.openings).toEqual([{ side: "n", at: 2, kind: "porta", aberta: true }]);
+    h = toggleOpening(h, "n", 2, "porta");
+    expect(h.openings).toEqual([]);
+    h = toggleOpening(h, "n", 2, "porta");
     h = toggleOpening(h, "n", 2, "janela");
     expect(h.openings).toEqual([{ side: "n", at: 2, kind: "janela" }]);
     h = toggleOpening(h, "n", 2, "janela");
@@ -65,7 +70,7 @@ describe("cliques", () => {
 describe("wallsForMesa", () => {
   it("paredes em quadrados, com a porta separada", () => {
     const w = wallsForMesa(casa({ openings: [{ side: "o", at: 1, kind: "porta" }] }));
-    expect(w.filter((x) => x.kind === "porta")).toEqual([{ kind: "porta", points: [[2, 4], [2, 5]] }]);
+    expect(w.filter((x) => x.kind === "porta")).toEqual([{ kind: "porta", aberta: false, points: [[2, 4], [2, 5]] }]);
     expect(w.filter((x) => x.kind === "parede")).toHaveLength(5);
   });
 });

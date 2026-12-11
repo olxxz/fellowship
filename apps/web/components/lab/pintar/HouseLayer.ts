@@ -11,7 +11,7 @@ import type * as PIXI from "pixi.js";
 import { CELL, DOOR_URL, FLOORS, ROOFS, WALL_URL, WINDOW_URL } from "@/lib/map/paint/catalog";
 import type { DayLight } from "@/lib/map/paint/daylight";
 import { hipRoof, sideLength, sideLine, wallPieces, type House } from "@/lib/map/paint/houses";
-import { cleanAlpha, makeTileable, makeTileableX } from "@/lib/map/paint/pixels";
+import { cleanAlpha, makeTileable, makeTileableX, neutralize, type Pixels } from "@/lib/map/paint/pixels";
 import { loadPixels, toCanvas } from "./images";
 
 /** Espessura da parede (um quarto de quadrado, ~40 cm), beiral do telhado e inclinação das águas. */
@@ -25,6 +25,8 @@ interface Textures {
   floors: Record<string, PIXI.Texture>;
   roofs: Record<string, PIXI.Texture>;
   wall: PIXI.Texture;
+  /** As mesmas texturas em tons de cinza claros: com uma cor escolhida, o editor pinta por cima (madeira azul…). */
+  neutral: { floors: Record<string, PIXI.Texture>; roofs: Record<string, PIXI.Texture>; wall: PIXI.Texture };
   door: PIXI.Texture;
   window: PIXI.Texture;
 }
@@ -40,7 +42,9 @@ export class HouseLayer {
   /** Carrega os materiais (texturas emendáveis, peças sem poeira) antes de criar a camada. */
   static async load(P: typeof PIXI): Promise<HouseLayer> {
     const repeat = (c: HTMLCanvasElement) => new P.Texture({ source: new P.CanvasSource({ resource: c, addressMode: "repeat", autoGenerateMipmaps: true }) });
-    const tile = async (url: string) => repeat(toCanvas(makeTileable(await loadPixels(url))));
+    // Cada material sai em duas versões: a natural e a neutra (cinza clara, para receber uma cor).
+    const both = (p: Pixels) => [repeat(toCanvas(p)), repeat(toCanvas(neutralize(p)))] as const;
+    const tile = async (url: string) => both(makeTileable(await loadPixels(url)));
     const piece = async (url: string) => {
       const p = await loadPixels(url);
       return new P.Texture({ source: new P.CanvasSource({ resource: toCanvas(cleanAlpha(p, 12)), autoGenerateMipmaps: true }) });
@@ -48,11 +52,18 @@ export class HouseLayer {
     const [floors, roofs, wall, door, win] = await Promise.all([
       Promise.all(FLOORS.map(async (f) => [f.id, await tile(f.url)] as const)),
       Promise.all(ROOFS.map(async (r) => [r.id, await tile(r.url)] as const)),
-      (async () => repeat(toCanvas(makeTileableX(await loadPixels(WALL_URL)))))(),
+      (async () => both(makeTileableX(await loadPixels(WALL_URL))))(),
       piece(DOOR_URL),
       piece(WINDOW_URL),
     ]);
-    return new HouseLayer(P, { floors: Object.fromEntries(floors), roofs: Object.fromEntries(roofs), wall, door, window: win });
+    return new HouseLayer(P, {
+      floors: Object.fromEntries(floors.map(([id, t]) => [id, t[0]])),
+      roofs: Object.fromEntries(roofs.map(([id, t]) => [id, t[0]])),
+      wall: wall[0],
+      neutral: { floors: Object.fromEntries(floors.map(([id, t]) => [id, t[1]])), roofs: Object.fromEntries(roofs.map(([id, t]) => [id, t[1]])), wall: wall[1] },
+      door,
+      window: win,
+    });
   }
 
   private constructor(P: typeof PIXI, tex: Textures) {
@@ -82,46 +93,81 @@ export class HouseLayer {
 
   destroy() {
     for (const c of [this.floors, this.walls, this.shadows, this.roofs]) c.destroy({ children: true });
-    for (const t of [...Object.values(this.tex.floors), ...Object.values(this.tex.roofs), this.tex.wall, this.tex.door, this.tex.window]) t.destroy(true);
+    const n = this.tex.neutral;
+    for (const t of [...Object.values(this.tex.floors), ...Object.values(this.tex.roofs), this.tex.wall, this.tex.door, this.tex.window, ...Object.values(n.floors), ...Object.values(n.roofs), n.wall]) t.destroy(true);
+  }
+
+  /** A textura de um material e a cor que vai por cima: a natural (sem cor) ou a neutra pintada na cor escolhida. */
+  private material(kind: "floors" | "roofs", id: string, color: number | undefined) {
+    const set = color === undefined ? this.tex[kind] : this.tex.neutral[kind];
+    return { texture: set[id] ?? Object.values(set)[0]!, tint: color ?? 0xffffff };
   }
 
   private drawFloor(h: House) {
-    const t = this.tex.floors[h.floor] ?? Object.values(this.tex.floors)[0]!;
-    const s = new this.P.TilingSprite({ texture: t, width: h.w * CELL, height: h.h * CELL });
+    const m = this.material("floors", h.floor, h.colors?.floor);
+    const s = new this.P.TilingSprite({ texture: m.texture, width: h.w * CELL, height: h.h * CELL });
+    s.tint = m.tint;
     s.position.set(h.x * CELL, h.y * CELL);
     this.floors.addChild(s);
   }
 
   private drawWalls(h: House) {
+    const wallColor = h.colors?.wall;
+    const wallTex = wallColor === undefined ? this.tex.wall : this.tex.neutral.wall;
+    const pieces: PIXI.Container[] = [];
     for (const piece of wallPieces(h)) {
       const [[ax, ay], [, by]] = sideLine(h, piece.side);
       const horizontal = ay === by;
       const n = sideLength(h, piece.side);
-      if (piece.opening) {
-        // Porta e janela: a peça (1 quadrado) no meio do quadrado escolhido, deitada ao longo da parede.
-        const sp = new this.P.Sprite(piece.opening.kind === "porta" ? this.tex.door : this.tex.window);
-        sp.anchor.set(0.5);
-        sp.scale.set(CELL / sp.texture.width);
-        const mid = piece.from + 0.5;
-        sp.position.set((horizontal ? ax + mid : ax) * CELL, (horizontal ? ay : ay + mid) * CELL);
-        sp.rotation = horizontal ? 0 : Math.PI / 2;
-        this.walls.addChild(sp);
-        continue;
+      const op = piece.opening;
+      // A parede corre por baixo de tudo, menos onde há porta (a porta é o vão).
+      if (op?.kind !== "porta") {
+        const extraA = piece.from === 0 ? WALL / 2 : 0;
+        const extraB = piece.to === n ? WALL / 2 : 0;
+        const len = (piece.to - piece.from) * CELL + extraA + extraB;
+        const s = new this.P.TilingSprite({ texture: wallTex, width: len, height: WALL });
+        s.tileScale.set(WALL / wallTex.height);
+        s.tint = wallColor ?? 0xffffff;
+        s.anchor.set(0, 0.5);
+        if (horizontal) s.position.set((ax + piece.from) * CELL - extraA, ay * CELL);
+        else {
+          s.position.set(ax * CELL, (ay + piece.from) * CELL - extraA);
+          s.rotation = Math.PI / 2;
+        }
+        pieces.push(s);
       }
-      // Trecho de parede: nas pontas do lado, avança meia espessura para fechar o canto.
-      const extraA = piece.from === 0 ? WALL / 2 : 0;
-      const extraB = piece.to === n ? WALL / 2 : 0;
-      const len = (piece.to - piece.from) * CELL + extraA + extraB;
-      const s = new this.P.TilingSprite({ texture: this.tex.wall, width: len, height: WALL });
-      s.tileScale.set(WALL / this.tex.wall.height);
-      s.anchor.set(0, 0.5);
-      if (horizontal) s.position.set((ax + piece.from) * CELL - extraA, ay * CELL);
-      else {
-        s.position.set(ax * CELL, (ay + piece.from) * CELL - extraA);
-        s.rotation = Math.PI / 2;
+      if (!op) continue;
+      // Janela por cima da parede; porta no vão. Porta aberta: a folha gira 90° para dentro, presa numa ponta.
+      const sp = new this.P.Sprite(op.kind === "porta" ? this.tex.door : this.tex.window);
+      sp.anchor.set(0.5);
+      sp.scale.set(CELL / sp.texture.width);
+      const mid = piece.from + 0.5;
+      const px = (horizontal ? ax + mid : ax) * CELL;
+      const py = (horizontal ? ay : ay + mid) * CELL;
+      sp.position.set(px, py);
+      sp.rotation = horizontal ? 0 : Math.PI / 2;
+      if (op.kind === "porta" && op.aberta) {
+        // Para dentro da casa: o lado oposto ao lado da parede.
+        const inward = piece.side === "n" ? [0, 1] : piece.side === "s" ? [0, -1] : piece.side === "o" ? [1, 0] : [-1, 0];
+        const hinge = horizontal ? [px - CELL / 2, py] : [px, py - CELL / 2];
+        sp.rotation += Math.PI / 2;
+        sp.position.set(hinge[0]! + (horizontal ? CELL * 0.08 : 0) + inward[0]! * CELL * 0.45, hinge[1]! + (horizontal ? 0 : CELL * 0.08) + inward[1]! * CELL * 0.45);
       }
-      this.walls.addChild(s);
+      pieces.push(sp);
     }
+    // Postes nos quatro cantos: a parede não termina num corte seco.
+    const posts = new this.P.Graphics();
+    const r = WALL * 0.75;
+    for (const [cx, cy] of [
+      [h.x, h.y],
+      [h.x + h.w, h.y],
+      [h.x, h.y + h.h],
+      [h.x + h.w, h.y + h.h],
+    ])
+      posts.roundRect(cx! * CELL - r, cy! * CELL - r, r * 2, r * 2, r * 0.3);
+    posts.fill({ color: wallColor ?? 0x5b412b }).stroke({ width: 4, color: 0x24170e, alpha: 0.9 });
+    pieces.push(posts);
+    this.walls.addChild(...pieces);
   }
 
   /** A sombra: o contorno do telhado e a mesma forma empurrada para longe do sol, ligados (o "volume" da casa). */
@@ -147,7 +193,9 @@ export class HouseLayer {
 
   private drawRoof(h: House, day: DayLight, highLight: (x: number, y: number) => [number, number, number]) {
     const P = this.P;
-    const tex = this.tex.roofs[h.roof] ?? Object.values(this.tex.roofs)[0]!;
+    const mat = this.material("roofs", h.roof, h.colors?.roof);
+    const tex = mat.texture;
+    const [mr, mg, mb] = [(mat.tint >> 16) / 255, ((mat.tint >> 8) & 255) / 255, (mat.tint & 255) / 255];
     const x0 = h.x * CELL - EAVE;
     const y0 = h.y * CELL - EAVE;
     const x1 = (h.x + h.w) * CELL + EAVE;
@@ -172,8 +220,9 @@ export class HouseLayer {
       s.anchor.set(0.5);
       s.position.set(cx, cy);
       s.tileScale.set(0.8);
-      s.rotation = plane.side === "n" ? 0 : plane.side === "s" ? Math.PI : plane.side === "l" ? Math.PI / 2 : -Math.PI / 2;
-      s.tint = rgb(ar * lit, ag * lit, ab * lit);
+      // A borda de baixo de cada telha (a que sobrepõe a de baixo) fica virada para o beiral, como num telhado de verdade.
+      s.rotation = plane.side === "n" ? Math.PI : plane.side === "s" ? 0 : plane.side === "l" ? -Math.PI / 2 : Math.PI / 2;
+      s.tint = rgb(ar * lit * mr, ag * lit * mg, ab * lit * mb);
       group.addChild(s, mask);
       group.mask = mask;
       roof.addChild(group);

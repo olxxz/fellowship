@@ -13,6 +13,8 @@ export interface Opening {
   /** Em qual quadrado do lado (0 = o primeiro, da esquerda para a direita ou de cima para baixo). */
   at: number;
   kind: "porta" | "janela";
+  /** Porta aberta: deixa passar a luz (e a visão, na Mesa). Fechada, é parede. */
+  aberta?: boolean;
 }
 
 export interface House {
@@ -24,6 +26,8 @@ export interface House {
   /** Os materiais (ids do catálogo). */
   floor: string;
   roof: string;
+  /** Cor de cada material (hex); sem: a cor natural da textura. */
+  colors?: { floor?: number; roof?: number; wall?: number };
   openings: Opening[];
 }
 
@@ -117,11 +121,17 @@ export function nearestWallCell(h: House, px: number, py: number, reach = 0.6): 
   return best ? { side: best.side, at: best.at } : null;
 }
 
-/** Liga ou desliga uma abertura (clicar de novo na mesma tira; clicar com o outro tipo troca). */
+/**
+ * Clique de porta ou janela num quadrado da parede. Janela: põe ou tira. Porta: põe fechada → abre → tira.
+ * Clicar com o outro tipo troca.
+ */
 export function toggleOpening(h: House, side: Side, at: number, kind: Opening["kind"]): House {
   const current = h.openings.find((o) => o.side === side && o.at === at);
   const rest = h.openings.filter((o) => o !== current);
-  if (current?.kind === kind) return { ...h, openings: rest };
+  if (current?.kind === kind) {
+    if (kind === "porta" && !current.aberta) return { ...h, openings: [...rest, { ...current, aberta: true }] };
+    return { ...h, openings: rest };
+  }
   return { ...h, openings: [...rest, { side, at, kind }] };
 }
 
@@ -129,12 +139,12 @@ export function toggleOpening(h: House, side: Side, at: number, kind: Opening["k
  * As paredes de verdade para a Mesa (bloqueiam a visão), em quadrados: um segmento por trecho de parede; porta vira
  * "porta" (abre e fecha); janela fica parede (não se passa, e por enquanto também não se vê através).
  */
-export function wallsForMesa(h: House): Array<{ kind: "parede" | "porta"; points: [[number, number], [number, number]] }> {
+export function wallsForMesa(h: House): Array<{ kind: "parede" | "porta"; aberta?: boolean; points: [[number, number], [number, number]] }> {
   return wallPieces(h).map((p) => {
     const [[ax, ay], [bx, by]] = sideLine(h, p.side);
     const horizontal = ay === by;
     const a: [number, number] = horizontal ? [ax + p.from, ay] : [ax, ay + p.from];
     const b: [number, number] = horizontal ? [ax + p.to, by] : [bx, ay + p.to];
-    return { kind: p.opening?.kind === "porta" ? "porta" : "parede", points: [a, b] };
+    return p.opening?.kind === "porta" ? { kind: "porta", aberta: !!p.opening.aberta, points: [a, b] } : { kind: "parede", points: [a, b] };
   });
 }

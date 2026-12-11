@@ -131,6 +131,10 @@ $gold: #d4a24c
     filter: brightness(1.35) sepia(.45) saturate(1.2)
   &[data-terrain="agua"]
     background: linear-gradient(135deg, #1a4a5e, #4a9a98)
+  &[data-terrain="penhasco"]
+    background: linear-gradient(90deg, #8c8478 0 45%, #3b3530 45% 52%, #1d4b5c 52%)
+  &[data-terrain="praia"]
+    background: linear-gradient(90deg, #d8c08a 0 55%, #e9f1ef 55% 60%, #3f8f95 60%)
 
 .chips
   display: flex
@@ -246,3 +250,23 @@ $gold: #d4a24c
   place-items: center
   margin: 0
   color: $muted
+
+.colors
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+
+.color
+  width: 28px
+  height: 28px
+  border-radius: 50%
+  border: 2px solid $line
+  cursor: pointer
+  &[data-natural]
+    background: conic-gradient(#a47b52, #9a9a9a, #b5523b, #7d9c5a, #a47b52)
+  &[aria-checked="true"]
+    border-color: $gold
+    box-shadow: 0 0 0 2px #121116 inset
+  &:focus-visible
+    outline: 2px solid #a99cf5
+    outline-offset: 2px

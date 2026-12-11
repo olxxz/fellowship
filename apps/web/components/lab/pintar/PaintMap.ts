@@ -10,13 +10,13 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, DETAIL_SETS, FLOORS, KIND_ORDER, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, DETAIL_SETS, FLOORS, KIND_ORDER, LIGHTS, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
 import { houseAt, nearestWallCell, toggleOpening, type House } from "@/lib/map/paint/houses";
 import { cleanAlpha, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
 import { fbm, noise2 } from "@/lib/map/worldgen";
 import { HouseLayer } from "./HouseLayer";
-import { canvas, loadPixels } from "./images";
+import { canvas, drawFlame, drawLogs, loadPixels } from "./images";
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
 
 export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover";
@@ -24,7 +24,7 @@ export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" 
 export type HouseMode = "desenhar" | "porta" | "janela";
 export type PaintShape = "retangulo" | "elipse" | "laco";
 /** O que o pincel de terreno pinta: um terreno, ou água (apaga a terra). */
-export type Brushable = TerrainId | "agua";
+export type Brushable = TerrainId | "agua" | "penhasco" | "praia";
 export type Starter = "ilha" | "campo" | "mar";
 
 /** Um objeto no mapa. x e y são o centro, em pixels da arte; rot em radianos. */
@@ -64,7 +64,8 @@ const WS = CELL / MASK;
 /** Cada repetição das texturas de terreno cobre 4 quadrados (1024 px). */
 const TILE = 1024;
 const MAX_UNDO = 40;
-const SAVE_KEY = "lab:pintar:v1";
+// v2: o segundo terreno deixou de ser a grama florida e virou pedra (mapas antigos começam de novo).
+const SAVE_KEY = "lab:pintar:v2";
 
 /** A sombra de cada tipo: deslocamento (fração da largura) e opacidade. A luz vem do alto, à esquerda. */
 const SHADOW: Record<AssetKind, { offset: number; alpha: number } | null> = {
@@ -173,6 +174,7 @@ interface Snapshot {
   cols: number;
   rows: number;
   weights: Uint8Array;
+  cliff: Uint8Array;
   objects: MapObject[];
   lights: MapLight[];
   houses: House[];
@@ -198,6 +200,8 @@ export class PaintMap {
   private mh = 0;
   private weights = new Uint8Array(0);
   private coast = new Uint8Array(0);
+  /** Onde a costa é penhasco (0 a 255): sem praia, com borda de pedra e sombra na água. */
+  private cliff = new Uint8Array(0);
   private objects: MapObject[] = [];
   private lights: MapLight[] = [];
   private houses: House[] = [];
@@ -210,6 +214,7 @@ export class PaintMap {
   private roofMat = ROOFS[0]!.id;
   private selectedHouse: number | null = null;
   private showRoofs = true;
+  private houseColors: NonNullable<House["colors"]> = {};
 
   // A luz: a hora do dia (0 a 24) e o que sai dela (cor do ambiente, direção e tamanho das sombras).
   private hour = 14;
@@ -219,6 +224,10 @@ export class PaintMap {
   private lightLow: { scene: PIXI.Container; rt: PIXI.RenderTexture; overlay: PIXI.Sprite } | null = null;
   private glow: PIXI.Texture | null = null;
   private readonly glows = new Map<number, PIXI.Sprite[]>();
+  /** Os desenhos de cada luz: a chama (acima da escuridão) e a base (lenha), por luz. */
+  private readonly fires: Map<string, PIXI.Texture>;
+  private readonly flames = new Map<number, { flame: PIXI.Sprite | null; base: PIXI.Sprite | null }>();
+  private readonly flameLayer: PIXI.Container;
   // Variação do pincel de árvores e de detalhes (0 a 1).
   private sizeVar = 0.3;
   private colorVar = 0.1;
@@ -264,8 +273,16 @@ export class PaintMap {
     const app = new P.Application();
     await app.init({ resizeTo: host, background: "#16232c", antialias: true, autoDensity: true, resolution: Math.min(2, window.devicePixelRatio || 1), preference: "webgl" });
     host.appendChild(app.canvas);
-    const [terrains, sprites, houses] = await Promise.all([Promise.all(TERRAIN_IDS.map(loadTerrain)), Promise.all(ASSETS.map(async (a) => [a, await loadSprite(a)] as const)), HouseLayer.load(P)]);
-    return new PaintMap(P, app, terrains, sprites, houses, onStatus);
+    // As chamas (uma por tipo de luz, na cor dela) e a lenha da fogueira: desenhadas por código, uma vez.
+    const fires = new Map<string, PIXI.Texture>();
+    for (const l of LIGHTS) if (l.flame) fires.set(`chama:${l.id}`, P.Texture.from(drawFlame(256, l.color, l.id.length * 7 + l.radius)));
+    fires.set("lenha", P.Texture.from(drawLogs(256)));
+    const [terrains, sprites, houses] = await Promise.all([
+      Promise.all(TERRAIN_IDS.map(loadTerrain)),
+      Promise.all(ASSETS.map(async (a) => [a, await loadSprite(a)] as const)),
+      HouseLayer.load(P),
+    ]);
+    return new PaintMap(P, app, terrains, sprites, houses, fires, onStatus);
   }
 
   private constructor(
@@ -274,9 +291,11 @@ export class PaintMap {
     terrains: Pixels[],
     sprites: ReadonlyArray<readonly [AssetDef, Awaited<ReturnType<typeof loadSprite>>]>,
     houseLayer: HouseLayer,
+    fires: Map<string, PIXI.Texture>,
     onStatus: (s: PaintStatus) => void,
   ) {
     this.houseLayer = houseLayer;
+    this.fires = fires;
     this.P = P;
     this.app = app;
     this.onStatus = onStatus;
@@ -314,6 +333,7 @@ export class PaintMap {
     };
     this.grid = new P.Graphics();
     this.overlay = new P.Graphics();
+    this.flameLayer = new P.Container();
     // De baixo para cima: tufos, piso e paredes das casas, sombras, objetos, (luz das tochas), telhados, construções
     // prontas, copas, grade.
     this.content.addChild(
@@ -323,6 +343,7 @@ export class PaintMap {
       houseLayer.shadows,
       this.layers.sombras,
       this.layers.objeto,
+      this.flameLayer,
       houseLayer.roofs,
       this.layers.estrutura,
       this.layers.arvore,
@@ -414,6 +435,7 @@ export class PaintMap {
     this.houses = [];
     this.selectedHouse = null;
     this.syncLights();
+    this.cliff.fill(0);
     if (kind === "mar") this.weights.fill(0);
     else this.generate(kind);
     this.refreshAll();
@@ -490,6 +512,7 @@ export class PaintMap {
     this.lightLow?.rt.destroy(true);
     this.glow?.destroy(true);
     this.houseLayer.destroy();
+    for (const t of this.fires.values()) t.destroy(true);
   }
 
   // ───────────────────────────── O chão ─────────────────────────────
@@ -503,6 +526,7 @@ export class PaintMap {
     this.mh = rows * MASK;
     this.weights = new Uint8Array(this.mw * this.mh * 4);
     this.coast = new Uint8Array(this.mw * this.mh * 4);
+    this.cliff = new Uint8Array(this.mw * this.mh);
     // A malha e o shader saem antes das texturas que ele usa.
     this.terrain?.shader?.destroy();
     this.terrain?.destroy();
@@ -561,6 +585,12 @@ export class PaintMap {
   /** Num ponto da máscara, puxa os pesos na direção do terreno `t` (ou de nada, se for água) com força f. */
   private applyAt(p: number, t: Brushable, f: number) {
     if (f <= 0) return;
+    // Penhasco e praia não mudam o terreno: marcam como é a costa naquele trecho.
+    if (t === "penhasco" || t === "praia") {
+      const v = this.cliff[p]!;
+      this.cliff[p] = t === "penhasco" ? Math.ceil(v + (255 - v) * f) : Math.floor(v * (1 - f));
+      return;
+    }
     const w = this.weights;
     const o = p * 4;
     const k = t === "agua" ? -1 : TERRAIN_IDS.indexOf(t);
@@ -596,9 +626,11 @@ export class PaintMap {
     }
     const near = boxBlur(land, this.mw, this.mh, Math.round(MASK * 0.6), 2);
     const far = boxBlur(land, this.mw, this.mh, Math.round(MASK * 2.2), 2);
+    const cliff = boxBlur(Float32Array.from(this.cliff, (v) => v / 255), this.mw, this.mh, Math.round(MASK * 0.25), 1);
     for (let p = 0; p < n; p++) {
       this.coast[p * 4] = near[p]! * 255;
       this.coast[p * 4 + 1] = far[p]! * 255;
+      this.coast[p * 4 + 2] = cliff[p]! * 255;
       this.coast[p * 4 + 3] = 255;
     }
     this.coastSource?.update();
@@ -620,13 +652,11 @@ export class PaintMap {
           const d = Math.hypot((u - 0.5) / 0.42, (v - 0.5) / 0.4);
           landV = smoothstep(0.42, 0.58, fbm(n, u * 5, v * 5, 4) * 0.55 + (1 - d) * 0.75);
         }
-        const flowers = smoothstep(0.55, 0.7, fbm(m, u * 6, v * 6, 3));
         // Estrada de terra serpenteando (no campo) ou uma clareira (na ilha).
         const road = kind === "campo" ? 1 - smoothstep(0.02, 0.05, Math.abs(v - 0.5 - Math.sin(u * 6.3) * 0.12 - (fbm(m, u * 3, 9, 2) - 0.5) * 0.1)) : 1 - smoothstep(0.08, 0.14, Math.hypot(u - 0.52, v - 0.5));
         const dirt = road * landV;
-        const fl = flowers * (1 - dirt) * landV;
-        this.weights[o] = (landV - dirt - fl) * 255;
-        this.weights[o + 1] = fl * 255;
+        this.weights[o] = (landV - dirt) * 255;
+        this.weights[o + 1] = 0;
         this.weights[o + 2] = dirt * 255;
         this.weights[o + 3] = 0;
       }
@@ -683,7 +713,7 @@ export class PaintMap {
     overlay.scale.set(LM);
     overlay.blendMode = "multiply";
     this.lightLow = { scene: new P.Container(), rt, overlay };
-    this.content.addChildAt(overlay, this.content.getChildIndex(this.houseLayer.roofs));
+    this.content.addChildAt(overlay, this.content.getChildIndex(this.flameLayer));
     this.glows.clear();
     this.syncLights();
   }
@@ -713,6 +743,38 @@ export class PaintMap {
       sp.tint = def.color;
       sp.position.set(l.x / LM, l.y / LM);
       sp.scale.set((def.radius * CELL * 2) / LM / 128);
+    }
+    // Os desenhos: a base fica com os objetos (escurece à noite); a chama, acima da escuridão (fogo brilha).
+    for (const [id, f] of this.flames) {
+      if (this.lights.some((l) => l.id === id)) continue;
+      f.flame?.destroy();
+      f.base?.destroy();
+      this.flames.delete(id);
+    }
+    for (const l of this.lights) {
+      const def = lightById(l.kind);
+      if (!def) continue;
+      let f = this.flames.get(l.id);
+      if (!f) {
+        const make = (key: string | null, parent: PIXI.Container) => {
+          const tex = key ? this.fires.get(key) : undefined;
+          if (!tex) return null;
+          const sp = new this.P.Sprite(tex);
+          sp.anchor.set(0.5);
+          parent.addChild(sp);
+          return sp;
+        };
+        f = { base: make(def.logs ? "lenha" : null, this.layers.objeto), flame: make(def.flame ? `chama:${def.id}` : null, this.flameLayer) };
+        this.flames.set(l.id, f);
+      }
+      if (f.base) {
+        f.base.position.set(l.x, l.y);
+        f.base.scale.set((1.1 * CELL) / f.base.texture.width);
+      }
+      if (f.flame && def.flame) {
+        f.flame.position.set(l.x, l.y);
+        f.flame.scale.set((def.flame.size * CELL) / f.flame.texture.width);
+      }
     }
     // Os altos mudam a cor dos telhados e das copas.
     for (const o of this.objects) if (this.isHigh(o)) this.placeShown(o);
@@ -753,6 +815,13 @@ export class PaintMap {
       const f = def.flicker ? 1 + 0.05 * Math.sin(time * 9 + l.id * 1.7) + 0.03 * Math.sin(time * 23 + l.id) : 1;
       sp.scale.set(base * f);
       sp.alpha = def.flicker ? 0.92 + 0.08 * Math.sin(time * 13 + l.id * 3.1) : 1;
+      // A chama dança: cresce e encolhe um pouco e balança de leve, cada uma no seu ritmo.
+      const fl = this.flames.get(l.id)?.flame;
+      if (fl && def.flame) {
+        const k = (def.flame.size * CELL) / fl.texture.width;
+        fl.scale.set(k * (1 + 0.07 * Math.sin(time * 11 + l.id * 2.3)), k * (1 + 0.09 * Math.sin(time * 8.5 + l.id)));
+        fl.rotation = 0.08 * Math.sin(time * 6.2 + l.id * 1.3);
+      }
     }
     const [r, g, b] = this.day.ambient;
     this.app.renderer.render({ container: low.scene, target: low.rt, clear: true, clearColor: [r, g, b, 1] });
@@ -783,6 +852,17 @@ export class PaintMap {
     if (h && (h.floor !== floor || h.roof !== roof)) {
       this.pushUndo();
       this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, floor, roof } : x));
+      this.redrawHouses();
+      this.changed();
+    }
+  }
+  /** As cores dos materiais (sem cor: a natural) das próximas casas e da selecionada. */
+  setHouseColors(colors: NonNullable<House["colors"]>) {
+    this.houseColors = colors;
+    const h = this.houses.find((x) => x.id === this.selectedHouse);
+    if (h && JSON.stringify(h.colors ?? {}) !== JSON.stringify(colors)) {
+      this.pushUndo();
+      this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, colors } : x));
       this.redrawHouses();
       this.changed();
     }
@@ -976,7 +1056,7 @@ export class PaintMap {
   // ───────────────────────────── Desfazer, guardar ─────────────────────────────
 
   private snapshot(): Snapshot {
-    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })), houses: this.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) })) };
+    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), cliff: this.cliff.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })), houses: this.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) })) };
   }
   private pushUndo() {
     if (this.mw) this.undoStack.push(this.snapshot());
@@ -989,6 +1069,7 @@ export class PaintMap {
       this.fit();
     }
     this.weights.set(s.weights);
+    this.cliff.set(s.cliff);
     this.objects = s.objects.map((o) => ({ ...o }));
     this.lights = s.lights.map((l) => ({ ...l }));
     this.houses = s.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) }));
@@ -1011,7 +1092,7 @@ export class PaintMap {
   }
   private save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), objects: this.objects, lights: this.lights, houses: this.houses, hour: this.hour }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, hour: this.hour }));
     } catch {
       // Sem espaço ou sem armazenamento (aba anônima): o mapa vale só até fechar.
     }
@@ -1020,11 +1101,13 @@ export class PaintMap {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; hour?: number };
+      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; cliff?: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; hour?: number };
       const weights = fromBase64(s.weights);
       if (weights.length !== s.cols * MASK * s.rows * MASK * 4) return false;
       this.resize(s.cols, s.rows);
       this.weights.set(weights);
+      const cliff = s.cliff ? fromBase64(s.cliff) : null;
+      if (cliff && cliff.length === this.cliff.length) this.cliff.set(cliff);
       this.objects = s.objects.filter((o) => assetById(o.asset));
       this.lights = (s.lights ?? []).filter((l) => lightById(l.kind));
       this.houses = s.houses ?? [];
@@ -1106,10 +1189,11 @@ export class PaintMap {
       }
     }
     // As luzes: um ponto da cor delas (some na imagem exportada); a selecionada mostra o alcance.
-    for (const l of this.lights) {
+    // Só com a ferramenta Luzes: um anel em volta do fogo (para achar e arrastar), sem cobrir o desenho.
+    for (const l of this.tool === "luz" ? this.lights : []) {
       const def = lightById(l.kind);
       if (!def) continue;
-      g.circle(l.x, l.y, CELL * 0.22).fill({ color: def.color, alpha: 0.95 }).stroke({ width: line * 1.5, color: l.id === this.selectedLight ? 0xd4a24c : 0x1a1408, alpha: 1 });
+      g.circle(l.x, l.y, CELL * 0.4).stroke({ width: line * 1.5, color: l.id === this.selectedLight ? 0xd4a24c : 0xffffff, alpha: 0.85 });
       if (l.id === this.selectedLight) g.circle(l.x, l.y, def.radius * CELL).stroke({ width: line, color: 0xd4a24c, alpha: 0.6 });
     }
     const st = this.stroke;
@@ -1319,7 +1403,7 @@ export class PaintMap {
         const r = this.gridRect(st.start, st.last);
         if (r.w < 2 || r.h < 2) return;
         this.pushUndo();
-        const h: House = { id: this.nextId++, ...r, floor: this.floorMat, roof: this.roofMat, openings: [] };
+        const h: House = { id: this.nextId++, ...r, floor: this.floorMat, roof: this.roofMat, colors: { ...this.houseColors }, openings: [] };
         this.houses.push(h);
         // O que estava no terreno da casa (árvores, tufos, objetos) sai: ninguém constrói em cima de um carvalho.
         this.removeObjects((o) => o.x > r.x * CELL && o.x < (r.x + r.w) * CELL && o.y > r.y * CELL && o.y < (r.y + r.h) * CELL);

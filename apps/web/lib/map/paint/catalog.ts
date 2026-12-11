@@ -7,8 +7,8 @@
 export const CELL = 256;
 
 /** Os quatro terrenos que o pincel pinta (o mar é o que sobra onde não há terreno). */
-export type TerrainId = "grama" | "florida" | "terra" | "areia";
-export const TERRAIN_IDS: TerrainId[] = ["grama", "florida", "terra", "areia"];
+export type TerrainId = "grama" | "pedra" | "terra" | "areia";
+export const TERRAIN_IDS: TerrainId[] = ["grama", "pedra", "terra", "areia"];
 
 export interface TerrainDef {
   id: TerrainId;
@@ -24,7 +24,8 @@ const BASE = "/lab/planicie";
 
 export const TERRAINS: Record<TerrainId, TerrainDef> = {
   grama: { id: "grama", label: "Grama", color: `${BASE}/terreno_grama_lisa_01.webp`, height: `${BASE}/terreno_grama_lisa_01_height.webp` },
-  florida: { id: "florida", label: "Grama florida", color: `${BASE}/terreno_grama_florida_01.webp`, height: `${BASE}/terreno_grama_florida_01_height.webp` },
+  // O piso de pedra das casas também serve de chão: caminhos, praças, ruínas.
+  pedra: { id: "pedra", label: "Pedra", color: `${BASE}/material_piso_pedra_01.webp`, height: `${BASE}/material_piso_pedra_01_height.webp` },
   terra: { id: "terra", label: "Terra batida", color: `${BASE}/terreno_terra_01.webp`, height: `${BASE}/terreno_terra_01_height.webp` },
   // Provisória: a terra clareada e amarelada. Sai quando o pacote trouxer a areia de praia.
   areia: { id: "areia", label: "Areia", color: `${BASE}/terreno_terra_01.webp`, height: `${BASE}/terreno_terra_01_height.webp`, derived: "areia" },
@@ -80,13 +81,18 @@ export interface LightDef {
   alto: boolean;
   /** Chama: a luz treme um pouco. */
   flicker: boolean;
+  /** A altura da luz em metros (ilumina o topo do que for mais baixo que ela). */
+  height: number;
+  /** O desenho da chama, feito por código na cor da luz (tamanho em quadrados), e se tem lenha embaixo. */
+  flame?: { size: number };
+  logs?: boolean;
 }
 
 export const LIGHTS: LightDef[] = [
-  { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, alto: false, flicker: true },
-  { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, alto: false, flicker: true },
-  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, alto: true, flicker: false },
-  { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, alto: false, flicker: false },
+  { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, alto: false, flicker: true, height: 0.5, flame: { size: 0.4 } },
+  { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, alto: false, flicker: true, height: 0.4, flame: { size: 0.85 }, logs: true },
+  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, alto: true, flicker: true, height: 4, flame: { size: 0.25 } },
+  { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, alto: false, flicker: true, height: 1, flame: { size: 0.6 } },
 ];
 
 export const lightById = (id: string) => LIGHTS.find((l) => l.id === id);
