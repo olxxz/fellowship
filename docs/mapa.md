@@ -181,8 +181,12 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
 - ✅ Desfazer e refazer, guardar no navegador, baixar PNG (128 px por quadrado).
 - ✅ **Hora do dia** (barra de 0 a 24h): cor do ambiente (branco ao meio-dia, dourado no entardecer, azulado à noite),
   sombras que mudam de lado e de tamanho com o sol, e o relevo do chão seguindo o sol (`lib/map/paint/daylight.ts`).
-- ✅ **Luzes** (tocha, fogueira, lampião alto, luz mágica) com tremido nas chamas e altura: as do chão iluminam o chão
-  e os objetos, mas não os telhados nem as copas; o lampião alto ilumina tudo.
+- ✅ **Luzes** (tocha, fogueira, lampião alto, luz mágica) com tremido nas chamas, altura e alcance (ajustáveis em
+  cada luz). Uma luz ilumina o topo só do que é mais baixo que ela (lampião a 4 m pega os telhados; a fogueira no chão,
+  não). Paredes e porta fechada bloqueiam a luz; janela e porta aberta deixam vazar. O que é mais alto que a luz faz
+  sombra nela: as rodas da carroça, o tronco da árvore (cada objeto tem altura, ajustável na seleção, e o catálogo diz
+  que partes bloqueiam). A chama debaixo de algo mais alto fica escondida por ele. Cálculo em `lib/map/paint/lighting.ts`
+  (polígono de visibilidade, com testes).
 - ✅ Pincéis de árvores e detalhes com variação de tamanho e de cor.
 - ✅ **Casas** (ferramenta Casas): desenha-se o retângulo na grade e saem o piso, as paredes e o telhado de quatro
   águas, iluminado pela hora do dia (cada água clareia ou escurece conforme está virada para o sol), com sombra.

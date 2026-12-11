@@ -10,9 +10,10 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, DETAIL_SETS, FLOORS, KIND_ORDER, LIGHTS, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, DETAIL_SETS, FLOORS, HOUSE_HEIGHT_M, KIND_ORDER, LIGHTS, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
-import { houseAt, nearestWallCell, toggleOpening, type House } from "@/lib/map/paint/houses";
+import { houseAt, nearestWallCell, sideLine, toggleOpening, wallPieces, type House } from "@/lib/map/paint/houses";
+import { boxSegments, circleSegments, falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
 import { cleanAlpha, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
 import { fbm, noise2 } from "@/lib/map/worldgen";
 import { HouseLayer } from "./HouseLayer";
@@ -37,6 +38,8 @@ export interface MapObject {
   scale: number;
   /** Cor multiplicada (variação do pincel: uma copa um pouco mais escura ou mais amarelada). Sem: a cor original. */
   tint?: number;
+  /** Altura em metros (sem: a do catálogo). */
+  height?: number;
 }
 
 /** Uma luz no mapa (tocha, fogueira…): o tipo vem de LIGHTS (catálogo). */
@@ -45,6 +48,9 @@ export interface MapLight {
   kind: string;
   x: number;
   y: number;
+  /** Altura em metros e alcance em quadrados (sem: os do catálogo). */
+  height?: number;
+  radius?: number;
 }
 
 /** O que a interface precisa saber do editor (para os botões de desfazer e o objeto selecionado). */
@@ -223,11 +229,16 @@ export class PaintMap {
   private selectedLight: number | null = null;
   private lightLow: { scene: PIXI.Container; rt: PIXI.RenderTexture; overlay: PIXI.Sprite } | null = null;
   private glow: PIXI.Texture | null = null;
-  private readonly glows = new Map<number, PIXI.Sprite[]>();
+  private readonly glows = new Map<number, { sprite: PIXI.Sprite; mask: PIXI.Graphics }>();
+  /** O que cada luz alcança (polígono, em pixels da arte), recalculado quando algo muda (paredes, objetos, luzes). */
+  private readonly reach = new Map<number, number[]>();
+  private occlusionDirty = true;
   /** Os desenhos de cada luz: a chama (acima da escuridão) e a base (lenha), por luz. */
   private readonly fires: Map<string, PIXI.Texture>;
   private readonly flames = new Map<number, { flame: PIXI.Sprite | null; base: PIXI.Sprite | null }>();
   private readonly flameLayer: PIXI.Container;
+  /** As chamas escondidas debaixo de algo mais alto (a lamparina sob a carroça): ficam abaixo dos objetos. */
+  private readonly flameUnder: PIXI.Container;
   // Variação do pincel de árvores e de detalhes (0 a 1).
   private sizeVar = 0.3;
   private colorVar = 0.1;
@@ -334,6 +345,7 @@ export class PaintMap {
     this.grid = new P.Graphics();
     this.overlay = new P.Graphics();
     this.flameLayer = new P.Container();
+    this.flameUnder = new P.Container();
     // De baixo para cima: tufos, piso e paredes das casas, sombras, objetos, (luz das tochas), telhados, construções
     // prontas, copas, grade.
     this.content.addChild(
@@ -342,6 +354,7 @@ export class PaintMap {
       houseLayer.walls,
       houseLayer.shadows,
       this.layers.sombras,
+      this.flameUnder,
       this.layers.objeto,
       this.flameLayer,
       houseLayer.roofs,
@@ -713,37 +726,49 @@ export class PaintMap {
     overlay.scale.set(LM);
     overlay.blendMode = "multiply";
     this.lightLow = { scene: new P.Container(), rt, overlay };
-    this.content.addChildAt(overlay, this.content.getChildIndex(this.flameLayer));
+    // Abaixo dos objetos: o mapa de luz ilumina o chão; os objetos recebem a luz pela cor (só a das luzes mais altas).
+    this.content.addChildAt(overlay, this.content.getChildIndex(this.flameUnder));
     this.glows.clear();
     this.syncLights();
   }
 
-  /** Um brilho (sprite do degradê) para cada luz. */
+  /** A altura e o alcance de uma luz (os dela ou os do catálogo). */
+  private lightProps(l: MapLight) {
+    const def = lightById(l.kind)!;
+    return { def, height: l.height ?? def.height, radius: (l.radius ?? def.radius) * CELL };
+  }
+  private objectHeight(o: MapObject) {
+    return o.height ?? assetById(o.asset)?.height ?? 1;
+  }
+
+  /** Um brilho (sprite do degradê, recortado pelo que a luz alcança) para cada luz. */
   private syncLights() {
     const low = this.lightLow;
     if (!low || !this.glow) return;
-    for (const [id, sprites] of this.glows) {
+    for (const [id, g] of this.glows) {
       if (this.lights.some((l) => l.id === id)) continue;
-      sprites.forEach((sp) => sp.destroy());
+      g.sprite.destroy();
+      g.mask.destroy();
       this.glows.delete(id);
     }
     for (const l of this.lights) {
       const def = lightById(l.kind);
       if (!def) continue;
-      let sprites = this.glows.get(l.id);
-      if (!sprites) {
-        const sp = new this.P.Sprite(this.glow);
-        sp.anchor.set(0.5);
-        sp.blendMode = "add";
-        low.scene.addChild(sp);
-        sprites = [sp];
-        this.glows.set(l.id, sprites);
+      let g = this.glows.get(l.id);
+      if (!g) {
+        const sprite = new this.P.Sprite(this.glow);
+        sprite.anchor.set(0.5);
+        sprite.blendMode = "add";
+        const mask = new this.P.Graphics();
+        sprite.mask = mask;
+        low.scene.addChild(sprite, mask);
+        g = { sprite, mask };
+        this.glows.set(l.id, g);
       }
-      const sp = sprites[0]!;
-      sp.tint = def.color;
-      sp.position.set(l.x / LM, l.y / LM);
-      sp.scale.set((def.radius * CELL * 2) / LM / 128);
+      g.sprite.tint = def.color;
+      g.sprite.position.set(l.x / LM, l.y / LM);
     }
+    this.occlusionDirty = true;
     // Os desenhos: a base fica com os objetos (escurece à noite); a chama, acima da escuridão (fogo brilha).
     for (const [id, f] of this.flames) {
       if (this.lights.some((l) => l.id === id)) continue;
@@ -776,41 +801,129 @@ export class PaintMap {
         f.flame.scale.set((def.flame.size * CELL) / f.flame.texture.width);
       }
     }
-    // Os altos mudam a cor dos telhados e das copas.
-    for (const o of this.objects) if (this.isHigh(o)) this.placeShown(o);
-    this.redrawHouses();
   }
 
-  private isHigh(o: MapObject) {
-    const kind = assetById(o.asset)?.kind;
-    return kind === "estrutura" || kind === "arvore";
+  /**
+   * Os obstáculos para uma luz a `height` metros: as paredes das casas (janela e porta aberta são vãos), e os objetos
+   * mais altos que a luz (as rodas da carroça, o tronco da árvore, a cabana pronta).
+   */
+  private blockersFor(height: number): Segment[] {
+    const out: Segment[] = [];
+    for (const h of this.houses) {
+      if (height > HOUSE_HEIGHT_M) continue;
+      for (const p of wallPieces(h)) {
+        if (p.opening && (p.opening.kind === "janela" || p.opening.aberta)) continue;
+        const [[ax, ay], [, by]] = sideLine(h, p.side);
+        const horizontal = ay === by;
+        const a: [number, number] = horizontal ? [ax + p.from, ay] : [ax, ay + p.from];
+        const b: [number, number] = horizontal ? [ax + p.to, ay] : [ax, ay + p.to];
+        out.push([a[0] * CELL, a[1] * CELL, b[0] * CELL, b[1] * CELL]);
+      }
+    }
+    for (const o of this.objects) {
+      const def = assetById(o.asset);
+      if (!def || this.objectHeight(o) <= height) continue;
+      const tex = this.sprites.get(o.asset)?.tex;
+      if (!tex) continue;
+      const w = def.size * CELL * o.scale;
+      const hgt = (w * tex.height) / tex.width;
+      const c = Math.cos(o.rot);
+      const sn = Math.sin(o.rot);
+      if (def.trunk) out.push(...circleSegments(o.x, o.y, def.trunk * w));
+      for (const [bx, by, bw, bh] of def.blockers ?? []) {
+        const lx = bx * w;
+        const ly = by * hgt;
+        out.push(...boxSegments(o.x + lx * c - ly * sn, o.y + lx * sn + ly * c, (bw * w) / 2, (bh * hgt) / 2, o.rot));
+      }
+    }
+    return out;
   }
 
-  /** A luz que chega no alto (telhados, copas) num ponto: o ambiente mais os lampiões altos por perto. */
-  private highLightAt(x: number, y: number): [number, number, number] {
+  /** Recalcula o que cada luz alcança, recorta o brilho e refaz a cor dos objetos e telhados. */
+  private updateOcclusion() {
+    this.occlusionDirty = false;
+    const cache = new Map<number, Segment[]>();
+    for (const l of this.lights) {
+      if (!lightById(l.kind)) continue;
+      const { height, radius } = this.lightProps(l);
+      const key = Math.round(height * 10);
+      if (!cache.has(key)) cache.set(key, this.blockersFor(height));
+      const poly = visibilityPolygon(l.x, l.y, radius, cache.get(key)!);
+      this.reach.set(l.id, poly);
+      const g = this.glows.get(l.id);
+      if (g) g.mask.clear().poly(poly.map((v) => v / LM), true).fill(0xffffff);
+    }
+    for (const id of [...this.reach.keys()]) if (!this.lights.some((l) => l.id === id)) this.reach.delete(id);
+    for (const o of this.objects) this.placeShown(o);
+    this.tintFlameBases();
+    // A chama debaixo de algo mais alto que ela fica escondida por ele (o brilho no chão continua aparecendo).
+    for (const l of this.lights) {
+      const fl = this.flames.get(l.id)?.flame;
+      if (!fl) continue;
+      const under = this.coveredAt(l.x, l.y, this.lightProps(l).height);
+      const parent = under ? this.flameUnder : this.flameLayer;
+      if (fl.parent !== parent) parent.addChild(fl);
+    }
+    this.drawHousesNow();
+  }
+
+  /** Se há um objeto mais alto que `height` cobrindo o ponto (pelo retângulo da imagem dele). */
+  private coveredAt(x: number, y: number, height: number) {
+    return this.objects.some((o) => {
+      const def = assetById(o.asset);
+      const tex = this.sprites.get(o.asset)?.tex;
+      if (!def || !tex || def.kind === "detalhe" || this.objectHeight(o) <= height) return false;
+      const w = def.size * CELL * o.scale;
+      const h = (w * tex.height) / tex.width;
+      // O ponto no sistema do objeto (desfazendo o giro).
+      const dx = x - o.x;
+      const dy = y - o.y;
+      const c = Math.cos(-o.rot);
+      const sn = Math.sin(-o.rot);
+      return Math.abs(dx * c - dy * sn) < w * 0.4 && Math.abs(dx * sn + dy * c) < h * 0.4;
+    });
+  }
+
+  /**
+   * A luz que chega no topo de algo a `height` metros num ponto: o ambiente mais as luzes MAIS ALTAS que ele que
+   * alcançam aquele ponto (sem parede no caminho).
+   */
+  private lightAt(x: number, y: number, height: number): [number, number, number] {
     const c: [number, number, number] = [...this.day.ambient];
     for (const l of this.lights) {
-      const def = lightById(l.kind);
-      if (!def?.alto) continue;
-      const d = Math.hypot(l.x - x, l.y - y) / (def.radius * CELL);
-      if (d >= 1) continue;
-      const f = (1 - d) * (1 - d);
-      c[0] += ((def.color >> 16) / 255) * f;
-      c[1] += (((def.color >> 8) & 255) / 255) * f;
-      c[2] += ((def.color & 255) / 255) * f;
+      const lp = lightById(l.kind) ? this.lightProps(l) : null;
+      if (!lp || lp.height < height) continue;
+      const f = falloff(Math.hypot(l.x - x, l.y - y), lp.radius);
+      if (f <= 0) continue;
+      const poly = this.reach.get(l.id);
+      if (poly && !insidePolygon(x, y, poly)) continue;
+      c[0] += ((lp.def.color >> 16) / 255) * f;
+      c[1] += (((lp.def.color >> 8) & 255) / 255) * f;
+      c[2] += ((lp.def.color & 255) / 255) * f;
     }
     return [Math.min(1, c[0]), Math.min(1, c[1]), Math.min(1, c[2])];
+  }
+
+  /** A lenha das fogueiras recebe a luz como objeto baixo. */
+  private tintFlameBases() {
+    for (const l of this.lights) {
+      const base = this.flames.get(l.id)?.base;
+      if (!base) continue;
+      const [r, g, b] = this.lightAt(l.x, l.y, 0.2);
+      base.tint = (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+    }
   }
 
   /** A cada quadro: pinta o mapa de luz (o ambiente e os brilhos, com o tremido das chamas). */
   private renderLights(time: number) {
     const low = this.lightLow;
     if (!low) return;
+    if (this.occlusionDirty) this.updateOcclusion();
     for (const l of this.lights) {
       const def = lightById(l.kind);
-      const sp = this.glows.get(l.id)?.[0];
+      const sp = this.glows.get(l.id)?.sprite;
       if (!def || !sp) continue;
-      const base = (def.radius * CELL * 2) / LM / 128;
+      const base = (this.lightProps(l).radius * 2) / LM / 128;
       // Chama: o tamanho e a força oscilam de leve, cada luz no seu ritmo.
       const f = def.flicker ? 1 + 0.05 * Math.sin(time * 9 + l.id * 1.7) + 0.03 * Math.sin(time * 23 + l.id) : 1;
       sp.scale.set(base * f);
@@ -835,8 +948,7 @@ export class PaintMap {
       this.uniforms.uSun = [this.day.sun[0], this.day.sun[1], this.day.elevation];
       this.uniforms.uRelief = this.day.shadowStrength;
     }
-    for (const o of this.objects) this.placeShown(o);
-    this.redrawHouses();
+    this.occlusionDirty = true;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 800);
   }
@@ -882,7 +994,12 @@ export class PaintMap {
   }
   /** Redesenha as casas (o telhado da que está sendo editada some, para ver dentro). */
   private redrawHouses() {
-    this.houseLayer.draw(this.houses, { hideRoof: this.tool === "casa" ? this.selectedHouse : null, showRoofs: this.showRoofs, day: this.day, highLight: (x, y) => this.highLightAt(x, y) });
+    this.drawHousesNow();
+    // Paredes e portas mudam o que as luzes alcançam.
+    this.occlusionDirty = true;
+  }
+  private drawHousesNow() {
+    this.houseLayer.draw(this.houses, { hideRoof: this.tool === "casa" ? this.selectedHouse : null, showRoofs: this.showRoofs, day: this.day, highLight: (x, y) => this.lightAt(x, y, HOUSE_HEIGHT_M) });
   }
   /** Um retângulo na grade a partir de dois pontos (em pixels da arte): de linha em linha da grade. */
   private gridRect(a: [number, number], b: [number, number]) {
@@ -904,6 +1021,26 @@ export class PaintMap {
   setVariation(size: number, color: number) {
     this.sizeVar = size;
     this.colorVar = color;
+  }
+  /** Guarda o estado para desfazer antes de mexer num controle deslizante (uma vez por gesto, não a cada passo). */
+  checkpoint() {
+    this.pushUndo();
+  }
+  /** A altura (m) e o alcance (quadrados) da luz selecionada. */
+  setSelectedLight(props: { height?: number; radius?: number }) {
+    const l = this.lights.find((x) => x.id === this.selectedLight);
+    if (!l) return;
+    if (props.height !== undefined) l.height = props.height;
+    if (props.radius !== undefined) l.radius = props.radius;
+    this.syncLights();
+    this.changed();
+  }
+  /** A altura (m) do objeto selecionado: decide que luzes chegam no topo dele e de quais ele faz sombra. */
+  setSelectedHeight(height: number) {
+    const o = this.objects.find((x) => x.id === this.selected);
+    if (!o) return;
+    o.height = height;
+    this.changed();
   }
   deleteSelectedLight() {
     const id = this.selectedLight;
@@ -981,10 +1118,10 @@ export class PaintMap {
     v.sprite.position.set(o.x, o.y);
     v.sprite.rotation = o.rot;
     v.sprite.scale.set(k);
-    // Telhados e copas: a cor de variação vezes a luz que chega no alto (ambiente e lampiões altos).
+    // A cor de variação vezes a luz que chega no topo do objeto (detalhes rentes ao chão já recebem o mapa de luz).
     const base = o.tint ?? 0xffffff;
-    if (this.isHigh(o)) {
-      const [r, g, b] = this.highLightAt(o.x, o.y);
+    if (s.def.kind !== "detalhe") {
+      const [r, g, b] = this.lightAt(o.x, o.y, this.objectHeight(o));
       v.sprite.tint = (Math.round((base >> 16) * r) << 16) | (Math.round(((base >> 8) & 255) * g) << 8) | Math.round((base & 255) * b);
     } else v.sprite.tint = base;
     if (v.shadow) {
@@ -1083,6 +1220,7 @@ export class PaintMap {
 
   /** Avisa a interface e guarda no navegador (um pouco depois, para não guardar a cada pincelada). */
   private changed() {
+    this.occlusionDirty = true;
     this.emit();
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.save(), 800);
@@ -1194,7 +1332,7 @@ export class PaintMap {
       const def = lightById(l.kind);
       if (!def) continue;
       g.circle(l.x, l.y, CELL * 0.4).stroke({ width: line * 1.5, color: l.id === this.selectedLight ? 0xd4a24c : 0xffffff, alpha: 0.85 });
-      if (l.id === this.selectedLight) g.circle(l.x, l.y, def.radius * CELL).stroke({ width: line, color: 0xd4a24c, alpha: 0.6 });
+      if (l.id === this.selectedLight) g.circle(l.x, l.y, this.lightProps(l).radius).stroke({ width: line, color: 0xd4a24c, alpha: 0.6 });
     }
     const st = this.stroke;
     if (st?.kind === "forma") {

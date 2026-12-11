@@ -2,7 +2,7 @@
 
 import { Icon, type IconName } from "@fellowship/ui";
 import { useEffect, useRef, useState } from "react";
-import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, ROOFS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
+import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, lightById, ROOFS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
 import { PaintMap, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
@@ -122,6 +122,12 @@ export function LabPintar() {
   useEffect(() => map.current?.setHouseColors(colors), [colors, ready]);
   // Selecionou uma casa: o painel mostra os materiais dela (mudar ali muda a casa).
   const houseId = status?.selectedHouse?.id ?? null;
+  // Os valores dos controles da seleção (os do objeto ou da luz, ou os do catálogo quando não foram mudados).
+  const selAsset = status?.selected ? ASSETS.find((a) => a.id === status.selected!.asset) : undefined;
+  const selHeight = status?.selected?.height ?? selAsset?.height ?? 1;
+  const selLightDef = status?.selectedLight ? lightById(status.selectedLight.kind) : undefined;
+  const lightHeight = status?.selectedLight?.height ?? selLightDef?.height ?? 1;
+  const lightRadius = status?.selectedLight?.radius ?? selLightDef?.radius ?? 4;
   const [lastHouse, setLastHouse] = useState<number | null>(null);
   if (houseId !== lastHouse) {
     setLastHouse(houseId);
@@ -254,6 +260,11 @@ export function LabPintar() {
                 Apagar
               </button>
             </div>
+            <label className={styles.field}>
+              <span>Altura: {selHeight.toLocaleString("pt-BR")} m</span>
+              <input type="range" min={0.1} max={10} step={0.1} value={selHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedHeight(Number(e.target.value))} />
+            </label>
+            <p className={styles.muted}>Luz mais baixa que o objeto não ilumina o topo dele, e ele faz sombra nela.</p>
           </section>
         )}
 
@@ -352,11 +363,21 @@ export function LabPintar() {
                 </button>
               ))}
             </div>
-            <p className={styles.muted}>Tocha e fogueira iluminam o chão e o que está nele, não os telhados nem as copas. O lampião alto ilumina tudo.</p>
+            <p className={styles.muted}>Cada luz tem altura: ilumina o topo só do que é mais baixo que ela. Paredes, porta fechada e o que é mais alto que a luz fazem sombra; janela e porta aberta deixam a luz vazar.</p>
             {status?.selectedLight && (
-              <button type="button" className={styles.danger} onClick={() => map.current?.deleteSelectedLight()}>
-                Apagar esta luz
-              </button>
+              <>
+                <label className={styles.field}>
+                  <span>Altura: {lightHeight.toLocaleString("pt-BR")} m</span>
+                  <input type="range" min={0.1} max={8} step={0.1} value={lightHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ height: Number(e.target.value) })} />
+                </label>
+                <label className={styles.field}>
+                  <span>Alcance: {lightRadius.toLocaleString("pt-BR")} quadrados</span>
+                  <input type="range" min={1} max={16} step={0.5} value={lightRadius} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ radius: Number(e.target.value) })} />
+                </label>
+                <button type="button" className={styles.danger} onClick={() => map.current?.deleteSelectedLight()}>
+                  Apagar esta luz
+                </button>
+              </>
             )}
           </section>
         )}

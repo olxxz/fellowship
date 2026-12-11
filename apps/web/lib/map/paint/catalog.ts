@@ -45,17 +45,39 @@ export interface AssetDef {
   kind: AssetKind;
   /** Largura em quadrados (a altura segue a proporção da imagem). */
   size: number;
+  /** Altura em metros (padrão; cada objeto pode mudar). Luz mais baixa que isto não ilumina o topo dele. */
+  height: number;
+  /**
+   * O que bloqueia a luz de quem está mais baixo que o objeto, em frações da imagem (centro em 0, de −0,5 a 0,5):
+   * retângulos [x, y, largura, altura] (as rodas da carroça, as paredes da cabana) ou o raio do tronco (árvores).
+   */
+  blockers?: Array<[number, number, number, number]>;
+  trunk?: number;
 }
 
 export const ASSETS: AssetDef[] = [
-  { id: "carvalho", label: "Carvalho", url: `${BASE}/arvore_carvalho_01.webp`, kind: "arvore", size: 3 },
-  { id: "cabana", label: "Cabana de palha", url: `${BASE}/estrutura_cabana_palha_01.webp`, kind: "estrutura", size: 3 },
-  { id: "carroca", label: "Carroça", url: `${BASE}/prop_carroca_01.webp`, kind: "objeto", size: 2 },
-  { id: "trevo1", label: "Trevos", url: `${BASE}/decalque_trevo_01.webp`, kind: "detalhe", size: 0.5 },
-  { id: "trevo2", label: "Trevos (2)", url: `${BASE}/decalque_trevo_02.webp`, kind: "detalhe", size: 0.5 },
-  { id: "flores1", label: "Flores", url: `${BASE}/decalque_flores_01.webp`, kind: "detalhe", size: 0.5 },
-  { id: "flores2", label: "Flores (2)", url: `${BASE}/decalque_flores_02.webp`, kind: "detalhe", size: 0.5 },
-  { id: "gramaAlta", label: "Grama alta", url: `${BASE}/decalque_grama_alta_01.webp`, kind: "detalhe", size: 0.5 },
+  { id: "carvalho", label: "Carvalho", url: `${BASE}/arvore_carvalho_01.webp`, kind: "arvore", size: 3, height: 6, trunk: 0.05 },
+  { id: "cabana", label: "Cabana de palha", url: `${BASE}/estrutura_cabana_palha_01.webp`, kind: "estrutura", size: 3, height: 4, blockers: [[0, 0, 0.86, 0.9]] },
+  {
+    id: "carroca",
+    label: "Carroça",
+    url: `${BASE}/prop_carroca_01.webp`,
+    kind: "objeto",
+    size: 2,
+    height: 1.2,
+    // As quatro rodas (a caçamba fica no alto: a luz de baixo passa por baixo dela, mas não pelas rodas).
+    blockers: [
+      [-0.24, 0.02, 0.05, 0.18],
+      [0.24, 0.02, 0.05, 0.18],
+      [-0.24, 0.31, 0.05, 0.18],
+      [0.24, 0.31, 0.05, 0.18],
+    ],
+  },
+  { id: "trevo1", label: "Trevos", url: `${BASE}/decalque_trevo_01.webp`, kind: "detalhe", size: 0.5, height: 0.1 },
+  { id: "trevo2", label: "Trevos (2)", url: `${BASE}/decalque_trevo_02.webp`, kind: "detalhe", size: 0.5, height: 0.1 },
+  { id: "flores1", label: "Flores", url: `${BASE}/decalque_flores_01.webp`, kind: "detalhe", size: 0.5, height: 0.2 },
+  { id: "flores2", label: "Flores (2)", url: `${BASE}/decalque_flores_02.webp`, kind: "detalhe", size: 0.5, height: 0.2 },
+  { id: "gramaAlta", label: "Grama alta", url: `${BASE}/decalque_grama_alta_01.webp`, kind: "detalhe", size: 0.5, height: 0.4 },
 ];
 
 export const assetById = (id: string) => ASSETS.find((a) => a.id === id);
@@ -69,8 +91,8 @@ export const DETAIL_SETS: Record<string, { label: string; ids: string[] }> = {
 };
 
 /**
- * Luzes que o mestre põe no mapa. `alto`: a luz está acima dos telhados (um lampião num poste) e ilumina também as
- * copas e os telhados; as do chão (tocha, fogueira) só iluminam o chão e o que está nele.
+ * Luzes que o mestre põe no mapa. A altura decide o que cada uma ilumina: o topo só do que é mais baixo que ela
+ * (um lampião num poste de 4 m pega os telhados; a fogueira no chão, não). Paredes e o que é mais alto fazem sombra.
  */
 export interface LightDef {
   id: string;
@@ -78,7 +100,6 @@ export interface LightDef {
   /** Cor da luz (hex) e alcance em quadrados. */
   color: number;
   radius: number;
-  alto: boolean;
   /** Chama: a luz treme um pouco. */
   flicker: boolean;
   /** A altura da luz em metros (ilumina o topo do que for mais baixo que ela). */
@@ -89,10 +110,10 @@ export interface LightDef {
 }
 
 export const LIGHTS: LightDef[] = [
-  { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, alto: false, flicker: true, height: 0.5, flame: { size: 0.4 } },
-  { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, alto: false, flicker: true, height: 0.4, flame: { size: 0.85 }, logs: true },
-  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, alto: true, flicker: true, height: 4, flame: { size: 0.25 } },
-  { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, alto: false, flicker: true, height: 1, flame: { size: 0.6 } },
+  { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, flicker: true, height: 1.5, flame: { size: 0.4 } },
+  { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, flicker: true, height: 0.4, flame: { size: 0.85 }, logs: true },
+  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, flicker: true, height: 4, flame: { size: 0.25 } },
+  { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, flicker: true, height: 1, flame: { size: 0.6 } },
 ];
 
 export const lightById = (id: string) => LIGHTS.find((l) => l.id === id);
@@ -118,4 +139,4 @@ export const WALL_URL = `${BASE}/material_parede_madeira_01.webp`;
 export const DOOR_URL = `${BASE}/porta_madeira_01.webp`;
 export const WINDOW_URL = `${BASE}/janela_madeira_01.webp`;
 /** Altura das coisas, em metros (para as sombras: quanto mais alto, mais longe ela vai). */
-export const HOUSE_HEIGHT_M = 5;
+export const HOUSE_HEIGHT_M = 4;
