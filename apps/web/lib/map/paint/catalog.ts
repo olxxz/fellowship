@@ -1,0 +1,68 @@
+// O que o editor de mapas sabe pintar e pôr: os terrenos (texturas com mapa de altura) e os objetos (recortes vistos
+// de cima). Um pacote novo (outro bioma, um mod) é só outra lista igual a esta, apontando para os arquivos dele.
+//
+// Escala: 1 quadrado da grade = 1,5 m = 256 px na arte. O tamanho de cada objeto vem em quadrados.
+
+/** Quantos pixels da arte cabem num quadrado da grade. */
+export const CELL = 256;
+
+/** Os quatro terrenos que o pincel pinta (o mar é o que sobra onde não há terreno). */
+export type TerrainId = "grama" | "florida" | "terra" | "areia";
+export const TERRAIN_IDS: TerrainId[] = ["grama", "florida", "terra", "areia"];
+
+export interface TerrainDef {
+  id: TerrainId;
+  label: string;
+  /** A textura (emendável) e o mapa de altura dela (claro = alto). */
+  color: string;
+  height: string;
+  /** Feita a partir de outra textura enquanto a arte própria não chega (a areia sai da terra, clareada). */
+  derived?: "areia";
+}
+
+const BASE = "/lab/planicie";
+
+export const TERRAINS: Record<TerrainId, TerrainDef> = {
+  grama: { id: "grama", label: "Grama", color: `${BASE}/terreno_grama_lisa_01.webp`, height: `${BASE}/terreno_grama_lisa_01_height.webp` },
+  florida: { id: "florida", label: "Grama florida", color: `${BASE}/terreno_grama_florida_01.webp`, height: `${BASE}/terreno_grama_florida_01_height.webp` },
+  terra: { id: "terra", label: "Terra batida", color: `${BASE}/terreno_terra_01.webp`, height: `${BASE}/terreno_terra_01_height.webp` },
+  // Provisória: a terra clareada e amarelada. Sai quando o pacote trouxer a areia de praia.
+  areia: { id: "areia", label: "Areia", color: `${BASE}/terreno_terra_01.webp`, height: `${BASE}/terreno_terra_01_height.webp`, derived: "areia" },
+};
+
+/**
+ * Tipos de objeto, na ordem em que se empilham (de baixo para cima): detalhes rentes ao chão (sem sombra), objetos
+ * e construções, e as copas das árvores por cima de tudo.
+ */
+export type AssetKind = "detalhe" | "objeto" | "estrutura" | "arvore";
+export const KIND_ORDER: AssetKind[] = ["detalhe", "objeto", "estrutura", "arvore"];
+
+export interface AssetDef {
+  id: string;
+  label: string;
+  url: string;
+  kind: AssetKind;
+  /** Largura em quadrados (a altura segue a proporção da imagem). */
+  size: number;
+}
+
+export const ASSETS: AssetDef[] = [
+  { id: "carvalho", label: "Carvalho", url: `${BASE}/arvore_carvalho_01.webp`, kind: "arvore", size: 3 },
+  { id: "cabana", label: "Cabana de palha", url: `${BASE}/estrutura_cabana_palha_01.webp`, kind: "estrutura", size: 3 },
+  { id: "carroca", label: "Carroça", url: `${BASE}/prop_carroca_01.webp`, kind: "objeto", size: 2 },
+  { id: "trevo1", label: "Trevos", url: `${BASE}/decalque_trevo_01.webp`, kind: "detalhe", size: 0.5 },
+  { id: "trevo2", label: "Trevos (2)", url: `${BASE}/decalque_trevo_02.webp`, kind: "detalhe", size: 0.5 },
+  { id: "flores1", label: "Flores", url: `${BASE}/decalque_flores_01.webp`, kind: "detalhe", size: 0.5 },
+  { id: "flores2", label: "Flores (2)", url: `${BASE}/decalque_flores_02.webp`, kind: "detalhe", size: 0.5 },
+  { id: "gramaAlta", label: "Grama alta", url: `${BASE}/decalque_grama_alta_01.webp`, kind: "detalhe", size: 0.5 },
+];
+
+export const assetById = (id: string) => ASSETS.find((a) => a.id === id);
+
+/** Os grupos do pincel de detalhes: o que ele espalha, sorteando entre os itens. */
+export const DETAIL_SETS: Record<string, { label: string; ids: string[] }> = {
+  misto: { label: "Misto", ids: ["trevo1", "trevo2", "flores1", "flores2", "gramaAlta", "gramaAlta"] },
+  flores: { label: "Flores", ids: ["flores1", "flores2"] },
+  trevos: { label: "Trevos", ids: ["trevo1", "trevo2"] },
+  grama: { label: "Grama alta", ids: ["gramaAlta"] },
+};

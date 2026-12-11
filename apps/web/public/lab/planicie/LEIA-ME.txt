@@ -1,0 +1,7 @@
+Pacote "Planície" para testes do laboratório de pintura (/lab/pintar).
+
+Gerado com o Nano Banana (Google Gemini) a partir do pedido do Fellowship: vista de cima, 256 px por quadrado
+de 1,5 m, sem sombra projetada (a sombra é aplicada pelo editor). Convertido para WebP; as emendas das texturas
+e a poeira em volta dos recortes são corrigidas pelo editor ao carregar (lib/map/paint).
+
+Nomes: <tipo>_<nome>_<nn>.webp; *_height.webp é o mapa de altura (claro = alto) alinhado à textura de mesmo nome.

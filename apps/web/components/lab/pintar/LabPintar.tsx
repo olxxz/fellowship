@@ -1,0 +1,281 @@
+"use client";
+
+import { Icon, type IconName } from "@fellowship/ui";
+import { useEffect, useRef, useState } from "react";
+import { ASSETS, DETAIL_SETS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
+import { PaintMap, type Brushable, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
+import styles from "./pintar.module.sass";
+
+// Laboratório de pintura de mapas: o painel à esquerda escolhe a ferramenta; o mapa (PaintMap) faz o resto.
+// Nada vai ao banco: o mapa fica guardado neste navegador e "Baixar imagem" salva o PNG.
+
+const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }> = [
+  { id: "terreno", nome: "Pincel", icon: "pencil", dica: "Pinta o terreno escolhido. Água apaga a terra." },
+  { id: "forma", nome: "Formas", icon: "area", dica: "Arraste para preencher um retângulo, uma elipse ou um contorno livre." },
+  { id: "detalhes", nome: "Detalhes", icon: "sparkle", dica: "Espalha tufos, trevos e flores sem amontoar." },
+  { id: "arvores", nome: "Árvores", icon: "tree", dica: "Planta árvores variadas onde passar." },
+  { id: "objeto", nome: "Objeto", icon: "box", dica: "Clique para pôr. O último posto fica selecionado: R gira, + e − mudam o tamanho, Delete apaga." },
+  { id: "selecionar", nome: "Selecionar", icon: "pointer", dica: "Clique num objeto para mover, girar (R) ou apagar (Delete)." },
+  { id: "apagarObjetos", nome: "Apagar objetos", icon: "eraser", dica: "Tira árvores e detalhes onde passar." },
+  { id: "mover", nome: "Mover a vista", icon: "move", dica: "Arraste para andar pelo mapa (ou segure espaço, ou o botão do meio)." },
+];
+
+const BRUSHABLE: Array<{ id: Brushable; nome: string; swatch: string }> = [
+  ...TERRAIN_IDS.map((id) => ({ id, nome: TERRAINS[id].label, swatch: TERRAINS[id].color })),
+  { id: "agua" as const, nome: "Água", swatch: "" },
+];
+
+const SHAPES: Array<{ id: PaintShape; nome: string }> = [
+  { id: "retangulo", nome: "Retângulo" },
+  { id: "elipse", nome: "Elipse" },
+  { id: "laco", nome: "Livre (laço)" },
+];
+
+const SIZES: Array<{ cols: number; rows: number; nome: string }> = [
+  { cols: 16, rows: 12, nome: "Pequeno (16×12)" },
+  { cols: 24, rows: 16, nome: "Médio (24×16)" },
+  { cols: 32, rows: 24, nome: "Grande (32×24)" },
+];
+
+export function LabPintar() {
+  const host = useRef<HTMLDivElement>(null);
+  const map = useRef<PaintMap | null>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [status, setStatus] = useState<PaintStatus | null>(null);
+  const [tool, setTool] = useState<PaintTool>("terreno");
+  const [terrain, setTerrain] = useState<Brushable>("grama");
+  const [shape, setShape] = useState<PaintShape>("elipse");
+  const [detail, setDetail] = useState("misto");
+  const [asset, setAsset] = useState("cabana");
+  const [brush, setBrush] = useState(2);
+  const [strength, setStrength] = useState(0.6);
+  const [beach, setBeach] = useState(true);
+  const [grid, setGrid] = useState(true);
+  const [size, setSize] = useState(1);
+
+  useEffect(() => {
+    let alive = true;
+    let made: PaintMap | null = null;
+    if (host.current)
+      PaintMap.create(host.current, (s) => {
+        if (alive) setStatus(s);
+      }).then(
+        (m) => {
+          if (!alive) return m.destroy();
+          made = m;
+          map.current = m;
+          setReady(true);
+        },
+        (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)),
+      );
+    return () => {
+      alive = false;
+      made?.destroy();
+      map.current = null;
+    };
+  }, []);
+
+  // O mapa segue o painel.
+  useEffect(() => map.current?.setTool(tool), [tool, ready]);
+  useEffect(() => map.current?.setTerrain(terrain), [terrain, ready]);
+  useEffect(() => map.current?.setShape(shape), [shape, ready]);
+  useEffect(() => map.current?.setDetailSet(detail), [detail, ready]);
+  useEffect(() => map.current?.setPlaceAsset(asset), [asset, ready]);
+  useEffect(() => map.current?.setBrush(brush), [brush, ready]);
+  useEffect(() => map.current?.setStrength(strength), [strength, ready]);
+  useEffect(() => map.current?.setBeach(beach), [beach, ready]);
+  useEffect(() => map.current?.setGrid(grid), [grid, ready]);
+
+  const start = (kind: Starter) => {
+    const s = SIZES[size]!;
+    map.current?.start(kind, s.cols, s.rows);
+  };
+
+  async function download() {
+    const blob = await map.current?.exportPng(0.5);
+    if (!blob) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mapa-planicie.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  const current = TOOLS.find((t) => t.id === tool)!;
+  const usesBrush = tool === "terreno" || tool === "detalhes" || tool === "arvores" || tool === "apagarObjetos";
+
+  return (
+    <main className={styles.page}>
+      <aside className={styles.side}>
+        <header className={styles.head}>
+          <h1>Pintar mapa</h1>
+          <span className={styles.row}>
+            <button type="button" className={styles.icon} disabled={!status?.canUndo} onClick={() => map.current?.undo()} title="Desfazer (Ctrl Z)" aria-label="Desfazer">
+              ↶
+            </button>
+            <button type="button" className={styles.icon} disabled={!status?.canRedo} onClick={() => map.current?.redo()} title="Refazer (Ctrl Shift Z)" aria-label="Refazer">
+              ↷
+            </button>
+          </span>
+        </header>
+
+        <section className={styles.group}>
+          <div className={styles.tools}>
+            {TOOLS.map((t) => (
+              <button key={t.id} type="button" className={styles.tool} aria-pressed={tool === t.id} onClick={() => setTool(t.id)}>
+                <Icon name={t.icon} size={16} />
+                {t.nome}
+              </button>
+            ))}
+          </div>
+          <p className={styles.muted}>{current.dica}</p>
+        </section>
+
+        {(tool === "terreno" || tool === "forma") && (
+          <section className={styles.group}>
+            <h2>Terreno</h2>
+            <div className={styles.swatches} role="radiogroup" aria-label="Terreno">
+              {BRUSHABLE.map((b) => (
+                <button key={b.id} type="button" role="radio" aria-checked={terrain === b.id} className={styles.swatch} onClick={() => setTerrain(b.id)}>
+                  <span className={styles.swatchImg} data-terrain={b.id} style={b.swatch ? { backgroundImage: `url(${b.swatch})` } : undefined} />
+                  {b.nome}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tool === "forma" && (
+          <section className={styles.group}>
+            <h2>Forma</h2>
+            <div className={styles.chips} role="radiogroup" aria-label="Forma">
+              {SHAPES.map((s) => (
+                <button key={s.id} type="button" role="radio" aria-checked={shape === s.id} className={styles.chip} onClick={() => setShape(s.id)}>
+                  {s.nome}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tool === "detalhes" && (
+          <section className={styles.group}>
+            <h2>Espalhar</h2>
+            <div className={styles.chips} role="radiogroup" aria-label="Detalhes">
+              {Object.entries(DETAIL_SETS).map(([id, s]) => (
+                <button key={id} type="button" role="radio" aria-checked={detail === id} className={styles.chip} onClick={() => setDetail(id)}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tool === "objeto" && (
+          <section className={styles.group}>
+            <h2>Objeto</h2>
+            <div className={styles.assets} role="radiogroup" aria-label="Objeto">
+              {ASSETS.map((a) => (
+                <button key={a.id} type="button" role="radio" aria-checked={asset === a.id} className={styles.asset} onClick={() => setAsset(a.id)} title={a.label}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={a.url} alt="" />
+                  <span>{a.label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {status?.selected && (tool === "selecionar" || tool === "objeto") && (
+          <section className={styles.group}>
+            <h2>{ASSETS.find((a) => a.id === status.selected!.asset)?.label ?? "Objeto"}</h2>
+            <div className={styles.row}>
+              <button type="button" className={styles.ghost} onClick={() => map.current?.rotateSelected(-15)}>
+                Girar ↺
+              </button>
+              <button type="button" className={styles.ghost} onClick={() => map.current?.rotateSelected(15)}>
+                Girar ↻
+              </button>
+            </div>
+            <div className={styles.row}>
+              <button type="button" className={styles.ghost} onClick={() => map.current?.scaleSelected(1 / 1.1)}>
+                Menor
+              </button>
+              <button type="button" className={styles.ghost} onClick={() => map.current?.scaleSelected(1.1)}>
+                Maior
+              </button>
+              <button type="button" className={styles.danger} onClick={() => map.current?.deleteSelected()}>
+                Apagar
+              </button>
+            </div>
+          </section>
+        )}
+
+        {usesBrush && (
+          <section className={styles.group}>
+            <label className={styles.field}>
+              Tamanho do pincel: {brush.toLocaleString("pt-BR")} {brush === 1 ? "quadrado" : "quadrados"}
+              <input type="range" min={0.5} max={6} step={0.5} value={brush} onChange={(e) => setBrush(Number(e.target.value))} />
+            </label>
+            {tool !== "apagarObjetos" && tool !== "arvores" && (
+              <label className={styles.field}>
+                {tool === "detalhes" ? "Densidade" : "Força"}: {Math.round(strength * 100)}%
+                <input type="range" min={0.1} max={1} step={0.05} value={strength} onChange={(e) => setStrength(Number(e.target.value))} />
+              </label>
+            )}
+          </section>
+        )}
+
+        <section className={styles.group}>
+          <h2>Mapa</h2>
+          <label className={styles.check}>
+            <input type="checkbox" checked={beach} onChange={(e) => setBeach(e.target.checked)} />
+            Praia automática na beira da água
+          </label>
+          <label className={styles.check}>
+            <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
+            Mostrar a grade (1 quadrado = 1,5 m)
+          </label>
+          <button type="button" className={styles.primary} onClick={() => void download()}>
+            Baixar imagem
+          </button>
+        </section>
+
+        <section className={styles.group}>
+          <h2>Começar de novo</h2>
+          <select className={styles.input} value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Tamanho do mapa">
+            {SIZES.map((s, i) => (
+              <option key={s.nome} value={i}>
+                {s.nome}
+              </option>
+            ))}
+          </select>
+          <div className={styles.row}>
+            <button type="button" className={styles.ghost} onClick={() => start("ilha")}>
+              Ilha
+            </button>
+            <button type="button" className={styles.ghost} onClick={() => start("campo")}>
+              Campo
+            </button>
+            <button type="button" className={styles.ghost} onClick={() => start("mar")}>
+              Só mar
+            </button>
+          </div>
+          <p className={styles.muted}>O mapa fica guardado neste navegador. Dá para desfazer um recomeço com Ctrl Z.</p>
+        </section>
+
+        <section className={styles.group}>
+          <h2>Arte</h2>
+          <p className={styles.muted}>
+            Pacote Planície gerado com o Nano Banana para testes. A areia ainda é provisória (a terra clareada) e a água é desenhada pelo editor, até o pacote da costa chegar.
+          </p>
+        </section>
+      </aside>
+      <div ref={host} className={styles.canvas}>
+        {!ready && !failed && <p className={styles.loading}>Preparando as texturas…</p>}
+        {failed && <p className={styles.loading}>Não abriu: {failed}</p>}
+      </div>
+    </main>
+  );
+}

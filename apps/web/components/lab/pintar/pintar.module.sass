@@ -1,0 +1,248 @@
+// Laboratório de pintura: painel de ferramentas à esquerda, o mapa ocupando o resto (no celular, um embaixo do outro).
+$bg: #121116
+$line: #2c2b33
+$btn: #1b1a20
+$ink: #ececf1
+$muted: #a3a4ae
+$gold: #d4a24c
+
+.page
+  position: fixed
+  inset: 0
+  display: grid
+  grid-template-columns: 300px minmax(0, 1fr)
+  background: #16232c
+  color: $ink
+  @media (max-width: 800px)
+    grid-template-columns: minmax(0, 1fr)
+    grid-template-rows: minmax(360px, 60dvh) auto
+    position: static
+    min-height: 100dvh
+    .side
+      order: 2
+    .canvas
+      order: 1
+
+.side
+  overflow-x: hidden
+  overflow-y: auto
+  min-width: 0
+  padding: 16px 16px 24px
+  background: $bg
+  border-right: 1px solid $line
+  display: grid
+  grid-template-columns: minmax(0, 1fr)
+  align-content: start
+  gap: 16px
+  h1
+    margin: 0
+    font-family: var(--font-display)
+    font-size: 24px
+    letter-spacing: -0.02em
+  h2
+    margin: 0
+    font-family: var(--font-display)
+    font-size: 14px
+
+.head
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: 8px
+
+.group
+  display: grid
+  gap: 8px
+  min-width: 0
+
+.row
+  display: flex
+  gap: 6px
+
+%button
+  font: inherit
+  cursor: pointer
+  border-radius: 10px
+  color: $ink
+  &:focus-visible
+    outline: 2px solid #a99cf5
+    outline-offset: 2px
+  &:disabled
+    opacity: .35
+    cursor: default
+
+.icon
+  @extend %button
+  width: 36px
+  height: 36px
+  border: 1px solid $line
+  background: $btn
+  font-size: 18px
+
+.tools
+  display: grid
+  grid-template-columns: repeat(2, minmax(0, 1fr))
+  gap: 4px
+
+.tool
+  @extend %button
+  display: flex
+  align-items: center
+  gap: 6px
+  min-height: 36px
+  min-width: 0
+  padding: 0 10px
+  border: 1px solid transparent
+  background: $btn
+  font-size: 13px
+  text-align: left
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+  &[aria-pressed="true"]
+    border-color: $gold
+    background: rgba(212, 162, 76, .16)
+
+.swatches
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr))
+  gap: 6px
+
+.swatch
+  @extend %button
+  display: grid
+  gap: 4px
+  padding: 4px 4px 6px
+  border: 1px solid transparent
+  background: $btn
+  font-size: 12px
+  text-align: center
+  &[aria-checked="true"]
+    border-color: $gold
+    background: rgba(212, 162, 76, .16)
+
+.swatchImg
+  display: block
+  height: 44px
+  border-radius: 7px
+  background-size: 200%
+  background-position: center
+  &[data-terrain="areia"]
+    filter: brightness(1.35) sepia(.45) saturate(1.2)
+  &[data-terrain="agua"]
+    background: linear-gradient(135deg, #1a4a5e, #4a9a98)
+
+.chips
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+
+.chip
+  @extend %button
+  padding: 6px 12px
+  border: 1px solid $line
+  background: transparent
+  font-size: 13px
+  border-radius: 999px
+  &[aria-checked="true"]
+    background: $gold
+    border-color: $gold
+    color: #1a1408
+
+.assets
+  display: grid
+  grid-template-columns: repeat(3, minmax(0, 1fr))
+  gap: 6px
+
+.asset
+  @extend %button
+  display: grid
+  justify-items: center
+  gap: 4px
+  padding: 6px 4px
+  border: 1px solid transparent
+  background: $btn
+  font-size: 11px
+  min-width: 0
+  img
+    width: 56px
+    height: 56px
+    object-fit: contain
+  span
+    max-width: 100%
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+  &[aria-checked="true"]
+    border-color: $gold
+    background: rgba(212, 162, 76, .16)
+
+.field
+  display: grid
+  gap: 4px
+  font-size: 13px
+  color: $muted
+  input[type="range"]
+    accent-color: $gold
+
+.check
+  display: flex
+  align-items: center
+  gap: 8px
+  font-size: 13px
+  color: $muted
+  input
+    accent-color: $gold
+
+.input
+  min-width: 0
+  height: 38px
+  padding: 0 10px
+  border-radius: 10px
+  border: 1px solid $line
+  background: $btn
+  color: $ink
+  font: inherit
+  font-size: 14px
+
+.primary
+  @extend %button
+  min-height: 38px
+  border: 0
+  background: $gold
+  color: #1a1408
+  font-weight: 700
+
+.ghost, .danger
+  @extend %button
+  flex: 1
+  min-height: 36px
+  border: 1px solid $line
+  background: transparent
+  font-size: 13px
+
+.danger
+  color: #f08a8a
+  border-color: rgba(240, 138, 138, .4)
+
+.muted
+  margin: 0
+  color: $muted
+  font-size: 13px
+  line-height: 1.45
+
+.canvas
+  position: relative
+  min-width: 0
+  min-height: 0
+  overflow: hidden
+  canvas
+    display: block
+
+.loading
+  position: absolute
+  inset: 0
+  display: grid
+  place-items: center
+  margin: 0
+  color: $muted

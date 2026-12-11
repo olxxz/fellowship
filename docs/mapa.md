@@ -166,6 +166,21 @@ imagens (importadas, pintadas no construtor ou geradas).
 `apps/web/components/lab/mesa/` (cada arquivo começa explicando o que faz). Abas abertas no mesmo navegador ficam
 sincronizadas: dá para abrir o mestre numa e um jogador noutra.
 
+## Pintar mapas (laboratório)
+
+`/lab/pintar` é o editor de mapas de batalha com arte de verdade (pacote "Planície", gerado com o Nano Banana).
+O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
+
+- ✅ Pincel de terreno (grama, grama florida, terra, areia, água) com **mistura por altura**: na borda, vence o terreno
+  mais alto naquele ponto (a areia entra entre os tufos). Feito num shader (`terrainShader.ts`).
+- ✅ Formato livre: o fundo é mar, a terra tem a forma que você pintar (pincel, retângulo, elipse, laço). A **costa é
+  automática**: praia, areia molhada, água rasa e espuma saem da distância até a água.
+- ✅ Objetos vistos de cima (árvore, cabana, carroça, tufos) com sombra pelo editor (sempre do mesmo lado, então dá
+  para girar). Pincel de árvores e de detalhes que espalha sem amontoar. Selecionar, mover, girar (R), mudar o tamanho.
+- ✅ As texturas viram emendáveis e a poeira dos recortes some ao carregar (`lib/map/paint/pixels.ts`, com testes).
+- ✅ Desfazer e refazer, guardar no navegador, baixar PNG (128 px por quadrado).
+- 🔜 Areia, mar e espuma com a arte do pacote, estrada e rio por traço com margens, "Usar como cena" na Mesa.
+
 ## Palco (Mesa 1.0)
 
 Em `/c/<espaço>/k/<campanha>/palco`, com os dados de verdade. A Mesa beta segue em `/c/<espaço>/k/<campanha>` até o

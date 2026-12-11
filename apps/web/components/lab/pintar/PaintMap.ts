@@ -1,0 +1,1008 @@
+// O editor de mapas do laboratório (/lab/pintar), desenhado pela placa de vídeo com PixiJS.
+//
+// O mapa tem duas partes:
+// 1. O chão: uma "máscara" de pesos (quanto de cada terreno há em cada ponto) que o pincel pinta. Um shader
+//    (terrainShader.ts) transforma esses pesos em grama, terra, areia e mar, com a costa automática.
+// 2. Os objetos: uma lista de recortes vistos de cima (árvores, cabanas, carroças, tufos), cada um com posição,
+//    giro e tamanho. A sombra é desenhada pelo editor, sempre do mesmo lado, então dá para girar à vontade.
+//
+// Tudo em pixels da arte: 1 quadrado da grade = 256 px (CELL). A máscara é mais grossa (24 pontos por quadrado):
+// a mistura por altura do shader dá o detalhe fino da borda.
+
+import type * as PIXI from "pixi.js";
+import { ASSETS, CELL, DETAIL_SETS, KIND_ORDER, TERRAINS, TERRAIN_IDS, assetById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { cleanAlpha, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
+import { fbm, noise2 } from "@/lib/map/worldgen";
+import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
+
+export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "selecionar" | "apagarObjetos" | "mover";
+export type PaintShape = "retangulo" | "elipse" | "laco";
+/** O que o pincel de terreno pinta: um terreno, ou água (apaga a terra). */
+export type Brushable = TerrainId | "agua";
+export type Starter = "ilha" | "campo" | "mar";
+
+/** Um objeto no mapa. x e y são o centro, em pixels da arte; rot em radianos. */
+export interface MapObject {
+  id: number;
+  asset: string;
+  x: number;
+  y: number;
+  rot: number;
+  scale: number;
+}
+
+/** O que a interface precisa saber do editor (para os botões de desfazer e o objeto selecionado). */
+export interface PaintStatus {
+  canUndo: boolean;
+  canRedo: boolean;
+  selected: MapObject | null;
+  cols: number;
+  rows: number;
+}
+
+/** Pontos da máscara por quadrado, e quantos pixels da arte cada ponto cobre. */
+const MASK = 24;
+const WS = CELL / MASK;
+/** Cada repetição das texturas de terreno cobre 4 quadrados (1024 px). */
+const TILE = 1024;
+const MAX_UNDO = 40;
+const SAVE_KEY = "lab:pintar:v1";
+
+/** A sombra de cada tipo: deslocamento (fração da largura) e opacidade. A luz vem do alto, à esquerda. */
+const SHADOW: Record<AssetKind, { offset: number; alpha: number } | null> = {
+  detalhe: null,
+  objeto: { offset: 0.05, alpha: 0.4 },
+  estrutura: { offset: 0.05, alpha: 0.42 },
+  arvore: { offset: 0.09, alpha: 0.42 },
+};
+
+const canvas = (w: number, h: number) => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c;
+};
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Lê os pixels de uma imagem do servidor (sem mexer na transparência). */
+async function loadPixels(url: string): Promise<Pixels> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Não carregou ${url}`);
+  const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const c = canvas(bmp.width, bmp.height);
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(bmp, 0, 0);
+  const d = ctx.getImageData(0, 0, bmp.width, bmp.height);
+  bmp.close();
+  return { width: d.width, height: d.height, data: d.data };
+}
+
+/** Uma textura de terreno pronta para o shader: a cor (emendável) com a altura no canal alfa. */
+async function loadTerrain(id: TerrainId): Promise<Pixels> {
+  const def = TERRAINS[id];
+  const [color, height] = await Promise.all([loadPixels(def.color), loadPixels(def.height)]);
+  const c = makeTileable(color);
+  const h = makeTileable(height);
+  const out = new Uint8ClampedArray(c.data.length);
+  for (let i = 0; i < out.length; i += 4) {
+    let r = c.data[i]!;
+    let g = c.data[i + 1]!;
+    let b = c.data[i + 2]!;
+    let a = h.data[i]!;
+    if (def.derived === "areia") {
+      // Areia provisória: a terra clareada e puxada para o amarelo, com o relevo mais suave.
+      const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+      r = 150 + lum * 0.42;
+      g = 132 + lum * 0.38;
+      b = 92 + lum * 0.3;
+      a = a * 0.6 + 50;
+    }
+    out[i] = r;
+    out[i + 1] = g;
+    out[i + 2] = b;
+    out[i + 3] = a;
+  }
+  return { width: c.width, height: c.height, data: out };
+}
+
+/** Um recorte limpo (sem poeira) e a sombra dele (a silhueta borrada), em canvas. */
+async function loadSprite(def: AssetDef) {
+  const raw = await loadPixels(def.url);
+  // Poeira: pedaços menores que 0,05% da imagem (no mínimo 6 px) somem.
+  const clean = cleanAlpha(raw, Math.max(6, Math.round(raw.width * raw.height * 0.0005)));
+  const img = canvas(clean.width, clean.height);
+  img.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(clean.data), clean.width, clean.height), 0, 0);
+  if (!SHADOW[def.kind]) return { img, shadow: null, pad: 0 };
+  const blur = Math.round(clean.width * 0.025);
+  const pad = blur * 3;
+  const silhouette = canvas(clean.width, clean.height);
+  const sctx = silhouette.getContext("2d")!;
+  sctx.drawImage(img, 0, 0);
+  sctx.globalCompositeOperation = "source-in";
+  sctx.fillStyle = "#000";
+  sctx.fillRect(0, 0, clean.width, clean.height);
+  const shadow = canvas(clean.width + pad * 2, clean.height + pad * 2);
+  const shctx = shadow.getContext("2d")!;
+  shctx.filter = `blur(${blur}px)`;
+  shctx.drawImage(silhouette, pad, pad);
+  return { img, shadow, pad };
+}
+
+/** Uint8Array ↔ texto (para guardar a máscara no navegador). */
+const toBase64 = (a: Uint8Array) => {
+  let s = "";
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/** Desfoque rápido (caixa, separável, bordas repetidas), para a distância até a água. */
+function boxBlur(src: Float32Array, w: number, h: number, r: number, passes: number) {
+  let a: Float32Array = src;
+  let b: Float32Array = new Float32Array(a.length);
+  const line = (get: (i: number) => number, set: (i: number, v: number) => void, n: number) => {
+    let sum = 0;
+    for (let i = -r; i <= r; i++) sum += get(Math.min(n - 1, Math.max(0, i)));
+    for (let i = 0; i < n; i++) {
+      set(i, sum / (2 * r + 1));
+      sum += get(Math.min(n - 1, i + r + 1)) - get(Math.max(0, i - r));
+    }
+  };
+  for (let p = 0; p < passes; p++) {
+    for (let y = 0; y < h; y++)
+      line(
+        (i) => a[y * w + i]!,
+        (i, v) => (b[y * w + i] = v),
+        w,
+      );
+    [a, b] = [b, a];
+    for (let x = 0; x < w; x++)
+      line(
+        (i) => a[i * w + x]!,
+        (i, v) => (b[i * w + x] = v),
+        h,
+      );
+    [a, b] = [b, a];
+  }
+  return a;
+}
+
+interface Snapshot {
+  cols: number;
+  rows: number;
+  weights: Uint8Array;
+  objects: MapObject[];
+}
+
+export class PaintMap {
+  private readonly P: typeof PIXI;
+  private readonly app: PIXI.Application;
+  private readonly view: PIXI.Container;
+  private readonly content: PIXI.Container;
+  private readonly terrainTextures: PIXI.TextureSource[];
+  private readonly sprites = new Map<string, { tex: PIXI.Texture; shadow: PIXI.Texture | null; pad: number; def: AssetDef }>();
+  private readonly onStatus: (s: PaintStatus) => void;
+  private readonly cleanup: Array<() => void> = [];
+
+  // O mapa.
+  private cols = 24;
+  private rows = 16;
+  private mw = 0;
+  private mh = 0;
+  private weights = new Uint8Array(0);
+  private coast = new Uint8Array(0);
+  private objects: MapObject[] = [];
+  private nextId = 1;
+
+  // O que vai para a placa de vídeo.
+  private terrain: PIXI.Mesh<PIXI.Geometry, PIXI.Shader> | null = null;
+  /** Os números do shader que mudam com o tempo (água) e com a opção de praia. */
+  private uniforms: { uTime: number; uBeach: number } | null = null;
+  private splatSource: PIXI.BufferImageSource | null = null;
+  private coastSource: PIXI.BufferImageSource | null = null;
+  private readonly layers: Record<AssetKind | "sombras", PIXI.Container>;
+  private readonly shown = new Map<number, { sprite: PIXI.Sprite; shadow: PIXI.Sprite | null }>();
+  private readonly grid: PIXI.Graphics;
+  private readonly overlay: PIXI.Graphics;
+  private splatDirty = false;
+  private coastDirty = false;
+  private lastCoast = 0;
+
+  // Ferramentas.
+  private tool: PaintTool = "terreno";
+  private brushTerrain: Brushable = "grama";
+  private shape: PaintShape = "retangulo";
+  private detailSet = "misto";
+  private placeAsset = "cabana";
+  private brushSize = 2; // raio em quadrados
+  private strength = 0.6;
+  private beach = true;
+  private showGrid = true;
+  private selected: number | null = null;
+  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
+  private pan: { x: number; y: number; vx: number; vy: number } | null = null;
+  private pointer: [number, number] | null = null;
+  private spaceDown = false;
+  private readonly rand = seeded(Date.now() & 0xffff);
+
+  // Desfazer e refazer.
+  private undoStack: Snapshot[] = [];
+  private redoStack: Snapshot[] = [];
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  static async create(host: HTMLElement, onStatus: (s: PaintStatus) => void) {
+    const P = await import("pixi.js");
+    const app = new P.Application();
+    await app.init({ resizeTo: host, background: "#16232c", antialias: true, autoDensity: true, resolution: Math.min(2, window.devicePixelRatio || 1), preference: "webgl" });
+    host.appendChild(app.canvas);
+    const [terrains, sprites] = await Promise.all([Promise.all(TERRAIN_IDS.map(loadTerrain)), Promise.all(ASSETS.map(async (a) => [a, await loadSprite(a)] as const))]);
+    return new PaintMap(P, app, terrains, sprites, onStatus);
+  }
+
+  private constructor(
+    P: typeof PIXI,
+    app: PIXI.Application,
+    terrains: Pixels[],
+    sprites: ReadonlyArray<readonly [AssetDef, Awaited<ReturnType<typeof loadSprite>>]>,
+    onStatus: (s: PaintStatus) => void,
+  ) {
+    this.P = P;
+    this.app = app;
+    this.onStatus = onStatus;
+    // Texturas dos terrenos: repetem (repeat) e têm mipmaps (não cintilam quando a vista está longe).
+    this.terrainTextures = terrains.map(
+      (t) =>
+        new P.BufferImageSource({
+          resource: new Uint8Array(t.data.buffer),
+          width: t.width,
+          height: t.height,
+          format: "rgba8unorm",
+          alphaMode: "no-premultiply-alpha",
+          addressMode: "repeat",
+          scaleMode: "linear",
+          mipmapFilter: "linear",
+          autoGenerateMipmaps: true,
+        }),
+    );
+    for (const [def, s] of sprites) {
+      const tex = new P.Texture({ source: new P.CanvasSource({ resource: s.img, autoGenerateMipmaps: true }) });
+      const shadow = s.shadow ? new P.Texture({ source: new P.CanvasSource({ resource: s.shadow, autoGenerateMipmaps: true }) }) : null;
+      this.sprites.set(def.id, { tex, shadow, pad: s.pad, def });
+    }
+
+    this.view = new P.Container();
+    this.content = new P.Container();
+    this.view.addChild(this.content);
+    app.stage.addChild(this.view);
+    this.layers = {
+      detalhe: new P.Container(),
+      sombras: new P.Container(),
+      objeto: new P.Container(),
+      estrutura: new P.Container(),
+      arvore: new P.Container(),
+    };
+    this.grid = new P.Graphics();
+    this.overlay = new P.Graphics();
+    this.content.addChild(this.layers.detalhe, this.layers.sombras, this.layers.objeto, this.layers.estrutura, this.layers.arvore, this.grid);
+    this.view.addChild(this.overlay);
+
+    let time = 0;
+    const tick = (t: PIXI.Ticker) => {
+      time += t.deltaMS / 1000;
+      if (this.uniforms) this.uniforms.uTime = time;
+      if (this.splatDirty) {
+        this.splatSource?.update();
+        this.splatDirty = false;
+      }
+      // A costa é refeita no máximo a cada 150 ms enquanto pinta (e sempre ao soltar).
+      if (this.coastDirty && (!this.stroke || time - this.lastCoast > 0.15)) {
+        this.rebuildCoast();
+        this.lastCoast = time;
+      }
+      this.drawOverlay();
+    };
+    app.ticker.add(tick);
+    this.cleanup.push(() => app.ticker.remove(tick));
+
+    this.bindInput();
+    if (!this.load()) this.start("ilha", 24, 16);
+  }
+
+  // ───────────────────────────── Estado público ─────────────────────────────
+
+  setTool(t: PaintTool) {
+    this.tool = t;
+    if (t !== "selecionar" && t !== "objeto") this.select(null);
+    this.app.canvas.style.cursor = t === "mover" ? "grab" : t === "selecionar" ? "default" : "crosshair";
+  }
+  setTerrain(t: Brushable) {
+    this.brushTerrain = t;
+  }
+  setShape(s: PaintShape) {
+    this.shape = s;
+  }
+  setDetailSet(s: string) {
+    if (DETAIL_SETS[s]) this.detailSet = s;
+  }
+  setPlaceAsset(id: string) {
+    if (assetById(id)) this.placeAsset = id;
+  }
+  setBrush(radiusSquares: number) {
+    this.brushSize = radiusSquares;
+  }
+  setStrength(s: number) {
+    this.strength = s;
+  }
+  setBeach(on: boolean) {
+    this.beach = on;
+    if (this.uniforms) this.uniforms.uBeach = on ? 1 : 0;
+  }
+  setGrid(on: boolean) {
+    this.showGrid = on;
+    this.grid.visible = on;
+  }
+
+  /** Um mapa novo, de um dos modelos, com o tamanho em quadrados. */
+  start(kind: Starter, cols: number, rows: number) {
+    this.pushUndo();
+    this.resize(cols, rows);
+    this.objects = [];
+    if (kind === "mar") this.weights.fill(0);
+    else this.generate(kind);
+    this.refreshAll();
+    this.fit();
+    this.changed();
+  }
+
+  undo() {
+    const s = this.undoStack.pop();
+    if (!s) return;
+    this.redoStack.push(this.snapshot());
+    this.restore(s);
+  }
+  redo() {
+    const s = this.redoStack.pop();
+    if (!s) return;
+    this.undoStack.push(this.snapshot());
+    this.restore(s);
+  }
+
+  /** Gira o objeto selecionado (em graus). */
+  rotateSelected(deg: number) {
+    const o = this.objects.find((x) => x.id === this.selected);
+    if (!o) return;
+    this.pushUndo();
+    o.rot += (deg * Math.PI) / 180;
+    this.placeShown(o);
+    this.changed();
+  }
+  scaleSelected(f: number) {
+    const o = this.objects.find((x) => x.id === this.selected);
+    if (!o) return;
+    this.pushUndo();
+    o.scale = Math.min(2, Math.max(0.4, o.scale * f));
+    this.placeShown(o);
+    this.changed();
+  }
+  deleteSelected() {
+    const id = this.selected;
+    if (id === null) return;
+    this.pushUndo();
+    this.removeObjects((o) => o.id === id);
+    this.select(null);
+    this.changed();
+  }
+
+  /** O mapa inteiro em PNG. `scale`: 1 = 256 px por quadrado; 0,5 = metade (arquivo bem menor). */
+  async exportPng(scale = 0.5): Promise<Blob> {
+    const gridWas = this.grid.visible;
+    this.grid.visible = false;
+    const c = this.app.renderer.extract.canvas({ target: this.content, frame: new this.P.Rectangle(0, 0, this.cols * CELL, this.rows * CELL), resolution: scale }) as HTMLCanvasElement;
+    this.grid.visible = gridWas;
+    return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("Não deu para gerar a imagem."))), "image/png"));
+  }
+
+  destroy() {
+    clearTimeout(this.saveTimer);
+    this.cleanup.forEach((f) => f());
+    this.terrain?.shader?.destroy();
+    this.app.destroy({ removeView: true }, { children: true });
+    for (const s of this.terrainTextures) s.destroy();
+    for (const s of this.sprites.values()) {
+      s.tex.destroy(true);
+      s.shadow?.destroy(true);
+    }
+    this.splatSource?.destroy();
+    this.coastSource?.destroy();
+  }
+
+  // ───────────────────────────── O chão ─────────────────────────────
+
+  /** Muda o tamanho do mapa (zera a máscara) e refaz a malha do chão. */
+  private resize(cols: number, rows: number) {
+    const P = this.P;
+    this.cols = cols;
+    this.rows = rows;
+    this.mw = cols * MASK;
+    this.mh = rows * MASK;
+    this.weights = new Uint8Array(this.mw * this.mh * 4);
+    this.coast = new Uint8Array(this.mw * this.mh * 4);
+    // A malha e o shader saem antes das texturas que ele usa.
+    this.terrain?.shader?.destroy();
+    this.terrain?.destroy();
+    this.splatSource?.destroy();
+    this.coastSource?.destroy();
+    const data = (resource: Uint8Array) =>
+      new P.BufferImageSource({ resource, width: this.mw, height: this.mh, format: "rgba8unorm", alphaMode: "no-premultiply-alpha", scaleMode: "linear", addressMode: "clamp-to-edge" });
+    this.splatSource = data(this.weights);
+    this.coastSource = data(this.coast);
+    const W = cols * CELL;
+    const H = rows * CELL;
+    const geometry = new P.Geometry({ attributes: { aPosition: [0, 0, W, 0, W, H, 0, H], aUV: [0, 0, 1, 0, 1, 1, 0, 1] }, indexBuffer: [0, 1, 2, 0, 2, 3] });
+    const shader = P.Shader.from({
+      gl: { vertex: TERRAIN_VERTEX, fragment: TERRAIN_FRAGMENT },
+      resources: {
+        uSplat: this.splatSource,
+        uCoast: this.coastSource,
+        uT0: this.terrainTextures[0]!,
+        uT1: this.terrainTextures[1]!,
+        uT2: this.terrainTextures[2]!,
+        uT3: this.terrainTextures[3]!,
+        terrainUniforms: {
+          uWorld: { value: [W, H], type: "vec2<f32>" },
+          uTile: { value: TILE, type: "f32" },
+          uTime: { value: 0, type: "f32" },
+          uBeach: { value: this.beach ? 1 : 0, type: "f32" },
+        },
+      },
+    });
+    this.uniforms = shader.resources.terrainUniforms.uniforms as { uTime: number; uBeach: number };
+    this.terrain = new P.Mesh({ geometry, shader });
+    this.content.addChildAt(this.terrain, 0);
+    this.drawGrid();
+  }
+
+  /** Pinta um círculo do terreno escolhido (ou água) em (wx, wy), raio em pixels da arte. */
+  private dab(wx: number, wy: number, r: number, t: Brushable, s: number) {
+    const mx = wx / WS;
+    const my = wy / WS;
+    const mr = r / WS;
+    const x0 = Math.max(0, Math.floor(mx - mr));
+    const x1 = Math.min(this.mw - 1, Math.ceil(mx + mr));
+    const y0 = Math.max(0, Math.floor(my - mr));
+    const y1 = Math.min(this.mh - 1, Math.ceil(my + mr));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x + 0.5 - mx, y + 0.5 - my) / mr;
+        if (d < 1) this.applyAt(y * this.mw + x, t, s * (1 - smoothstep(0.55, 1, d)));
+      }
+    this.splatDirty = this.coastDirty = true;
+  }
+
+  /** Num ponto da máscara, puxa os pesos na direção do terreno `t` (ou de nada, se for água) com força f. */
+  private applyAt(p: number, t: Brushable, f: number) {
+    if (f <= 0) return;
+    const w = this.weights;
+    const o = p * 4;
+    const k = t === "agua" ? -1 : TERRAIN_IDS.indexOf(t);
+    for (let c = 0; c < 4; c++) {
+      const v = w[o + c]!;
+      w[o + c] = c === k ? Math.ceil(v + (255 - v) * f) : Math.floor(v * (1 - f));
+    }
+  }
+
+  /** Preenche uma forma (desenhada num canvas do tamanho da máscara) com o terreno escolhido. */
+  private fillShape(draw: (ctx: CanvasRenderingContext2D) => void) {
+    const c = canvas(this.mw, this.mh);
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    ctx.filter = "blur(0.7px)";
+    ctx.scale(1 / WS, 1 / WS);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    draw(ctx);
+    ctx.fill();
+    const a = ctx.getImageData(0, 0, this.mw, this.mh).data;
+    const s = Math.max(this.strength, 0.85);
+    for (let p = 0; p < this.mw * this.mh; p++) this.applyAt(p, this.brushTerrain, (a[p * 4 + 3]! / 255) * s);
+    this.splatDirty = this.coastDirty = true;
+  }
+
+  /** A distância até a água, borrando a terra: pouco (praia e espuma) e muito (água rasa). */
+  private rebuildCoast() {
+    const n = this.mw * this.mh;
+    const land = new Float32Array(n);
+    for (let p = 0; p < n; p++) {
+      const o = p * 4;
+      land[p] = Math.min(1, (this.weights[o]! + this.weights[o + 1]! + this.weights[o + 2]! + this.weights[o + 3]!) / 255);
+    }
+    const near = boxBlur(land, this.mw, this.mh, Math.round(MASK * 0.6), 2);
+    const far = boxBlur(land, this.mw, this.mh, Math.round(MASK * 2.2), 2);
+    for (let p = 0; p < n; p++) {
+      this.coast[p * 4] = near[p]! * 255;
+      this.coast[p * 4 + 1] = far[p]! * 255;
+      this.coast[p * 4 + 3] = 255;
+    }
+    this.coastSource?.update();
+    this.coastDirty = false;
+  }
+
+  /** Os modelos de começo: uma ilha no mar, ou um campo com estrada. */
+  private generate(kind: "ilha" | "campo") {
+    const n = noise2(`${kind}-${Math.floor(this.rand() * 1e6)}`);
+    const m = noise2(`manchas-${Math.floor(this.rand() * 1e6)}`);
+    const { mw, mh } = this;
+    for (let y = 0; y < mh; y++)
+      for (let x = 0; x < mw; x++) {
+        const o = (y * mw + x) * 4;
+        const u = x / mw;
+        const v = y / mh;
+        let landV = 1;
+        if (kind === "ilha") {
+          const d = Math.hypot((u - 0.5) / 0.42, (v - 0.5) / 0.4);
+          landV = smoothstep(0.42, 0.58, fbm(n, u * 5, v * 5, 4) * 0.55 + (1 - d) * 0.75);
+        }
+        const flowers = smoothstep(0.55, 0.7, fbm(m, u * 6, v * 6, 3));
+        // Estrada de terra serpenteando (no campo) ou uma clareira (na ilha).
+        const road = kind === "campo" ? 1 - smoothstep(0.02, 0.05, Math.abs(v - 0.5 - Math.sin(u * 6.3) * 0.12 - (fbm(m, u * 3, 9, 2) - 0.5) * 0.1)) : 1 - smoothstep(0.08, 0.14, Math.hypot(u - 0.52, v - 0.5));
+        const dirt = road * landV;
+        const fl = flowers * (1 - dirt) * landV;
+        this.weights[o] = (landV - dirt - fl) * 255;
+        this.weights[o + 1] = fl * 255;
+        this.weights[o + 2] = dirt * 255;
+        this.weights[o + 3] = 0;
+      }
+    // Árvores e detalhes onde é grama, longe da estrada/clareira.
+    const isGrass = (x: number, y: number) => {
+      const p = (Math.floor(y / WS) * mw + Math.floor(x / WS)) * 4;
+      return this.weights[p]! + this.weights[p + 1]! > 230 && this.weights[p + 2]! < 10;
+    };
+    const W = this.cols * CELL;
+    const H = this.rows * CELL;
+    const treeNoise = noise2(`arvores-${Math.floor(this.rand() * 1e6)}`);
+    for (let i = 0; i < 600 && this.objects.length < 70; i++) {
+      const x = this.rand() * W;
+      const y = this.rand() * H;
+      if (!isGrass(x, y) || fbm(treeNoise, (x / W) * 4, (y / H) * 4, 2) < 0.52) continue;
+      if (this.objects.some((o) => Math.hypot(o.x - x, o.y - y) < CELL * 2.1)) continue;
+      this.objects.push({ id: this.nextId++, asset: "carvalho", x, y, rot: this.rand() * Math.PI * 2, scale: 0.8 + this.rand() * 0.35 });
+    }
+    for (let i = 0; i < 400; i++) {
+      const x = this.rand() * W;
+      const y = this.rand() * H;
+      if (!isGrass(x, y)) continue;
+      const ids = DETAIL_SETS.misto!.ids;
+      this.objects.push({ id: this.nextId++, asset: ids[Math.floor(this.rand() * ids.length)]!, x, y, rot: this.rand() * Math.PI * 2, scale: 0.7 + this.rand() * 0.6 });
+    }
+    // Na ilha, uma cabana e a carroça na clareira.
+    if (kind === "ilha") {
+      this.objects = this.objects.filter((o) => Math.hypot(o.x - W * 0.52, o.y - H * 0.5) > CELL * 3.5 || assetById(o.asset)?.kind === "detalhe");
+      this.objects.push({ id: this.nextId++, asset: "cabana", x: W * 0.47, y: H * 0.47, rot: -0.2, scale: 1 });
+      this.objects.push({ id: this.nextId++, asset: "carroca", x: W * 0.58, y: H * 0.56, rot: 1.1, scale: 1 });
+    }
+  }
+
+  // ───────────────────────────── Os objetos ─────────────────────────────
+
+  private addObject(asset: string, x: number, y: number, rot: number, scale: number) {
+    const o = { id: this.nextId++, asset, x, y, rot, scale };
+    this.objects.push(o);
+    this.showObject(o);
+    return o;
+  }
+
+  private removeObjects(test: (o: MapObject) => boolean) {
+    const keep: MapObject[] = [];
+    for (const o of this.objects) {
+      if (!test(o)) {
+        keep.push(o);
+        continue;
+      }
+      const s = this.shown.get(o.id);
+      s?.sprite.destroy();
+      s?.shadow?.destroy();
+      this.shown.delete(o.id);
+    }
+    this.objects = keep;
+  }
+
+  private showObject(o: MapObject) {
+    const s = this.sprites.get(o.asset);
+    if (!s) return;
+    const sprite = new this.P.Sprite(s.tex);
+    sprite.anchor.set(0.5);
+    this.layers[s.def.kind].addChild(sprite);
+    let shadow: PIXI.Sprite | null = null;
+    if (s.shadow) {
+      shadow = new this.P.Sprite(s.shadow);
+      shadow.anchor.set(0.5);
+      shadow.alpha = SHADOW[s.def.kind]!.alpha;
+      this.layers.sombras.addChild(shadow);
+    }
+    this.shown.set(o.id, { sprite, shadow });
+    this.placeShown(o);
+  }
+
+  /** Põe o desenho de um objeto onde ele está (posição, giro, tamanho e a sombra sempre para o mesmo lado). */
+  private placeShown(o: MapObject) {
+    const s = this.sprites.get(o.asset);
+    const v = this.shown.get(o.id);
+    if (!s || !v) return;
+    const k = (s.def.size * CELL * o.scale) / s.tex.width;
+    v.sprite.position.set(o.x, o.y);
+    v.sprite.rotation = o.rot;
+    v.sprite.scale.set(k);
+    if (v.shadow) {
+      const off = SHADOW[s.def.kind]!.offset * s.def.size * CELL * o.scale;
+      v.shadow.position.set(o.x + off, o.y + off * 1.25);
+      v.shadow.rotation = o.rot;
+      v.shadow.scale.set(k);
+    }
+  }
+
+  private refreshAll() {
+    for (const v of this.shown.values()) {
+      v.sprite.destroy();
+      v.shadow?.destroy();
+    }
+    this.shown.clear();
+    // Os maiores primeiro dentro de cada camada: copas grandes não somem embaixo das pequenas.
+    for (const kind of KIND_ORDER) for (const o of this.objects.filter((x) => assetById(x.asset)?.kind === kind)) this.showObject(o);
+    this.splatSource?.update();
+    this.rebuildCoast();
+  }
+
+  /** O objeto sob o ponto (o de cima primeiro), pelo retângulo girado dele. Detalhes só se não houver outro. */
+  private hit(wx: number, wy: number): MapObject | null {
+    let found: MapObject | null = null;
+    let foundRank = -1;
+    for (const o of this.objects) {
+      const s = this.sprites.get(o.asset);
+      if (!s) continue;
+      const rank = KIND_ORDER.indexOf(s.def.kind);
+      if (rank < foundRank) continue;
+      const k = (s.def.size * CELL * o.scale) / s.tex.width;
+      const c = Math.cos(-o.rot);
+      const n = Math.sin(-o.rot);
+      const dx = (wx - o.x) * c - (wy - o.y) * n;
+      const dy = (wx - o.x) * n + (wy - o.y) * c;
+      if (Math.abs(dx) < (s.tex.width * k) / 2.2 && Math.abs(dy) < (s.tex.height * k) / 2.2) {
+        found = o;
+        foundRank = rank;
+      }
+    }
+    return found;
+  }
+
+  private select(id: number | null) {
+    this.selected = id;
+    this.emit();
+  }
+
+  /** Espalha detalhes ou árvores em volta de (wx, wy), sem amontoar. */
+  private scatter(wx: number, wy: number) {
+    const trees = this.tool === "arvores";
+    const r = this.brushSize * CELL;
+    const gap = trees ? CELL * 2 : CELL * 0.32;
+    const pool = trees ? ["carvalho"] : DETAIL_SETS[this.detailSet]!.ids;
+    const kind = trees ? "arvore" : "detalhe";
+    const existing = this.objects.filter((o) => assetById(o.asset)?.kind === kind);
+    const max = trees ? 1 : Math.max(1, Math.round(this.strength * 4));
+    for (const p of scatterInCircle({ x: wx, y: wy, r, gap, max, existing, rand: this.rand })) {
+      if (p.x < 0 || p.y < 0 || p.x > this.cols * CELL || p.y > this.rows * CELL) continue;
+      this.addObject(pool[Math.floor(this.rand() * pool.length)]!, p.x, p.y, this.rand() * Math.PI * 2, trees ? 0.8 + this.rand() * 0.35 : 0.7 + this.rand() * 0.6);
+    }
+  }
+
+  // ───────────────────────────── Desfazer, guardar ─────────────────────────────
+
+  private snapshot(): Snapshot {
+    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), objects: this.objects.map((o) => ({ ...o })) };
+  }
+  private pushUndo() {
+    if (this.mw) this.undoStack.push(this.snapshot());
+    if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
+    this.redoStack = [];
+  }
+  private restore(s: Snapshot) {
+    if (s.cols !== this.cols || s.rows !== this.rows) {
+      this.resize(s.cols, s.rows);
+      this.fit();
+    }
+    this.weights.set(s.weights);
+    this.objects = s.objects.map((o) => ({ ...o }));
+    this.select(null);
+    this.refreshAll();
+    this.changed();
+  }
+
+  /** Avisa a interface e guarda no navegador (um pouco depois, para não guardar a cada pincelada). */
+  private changed() {
+    this.emit();
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.save(), 800);
+  }
+  private emit() {
+    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, cols: this.cols, rows: this.rows });
+  }
+  private save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), objects: this.objects }));
+    } catch {
+      // Sem espaço ou sem armazenamento (aba anônima): o mapa vale só até fechar.
+    }
+  }
+  private load() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; objects: MapObject[] };
+      const weights = fromBase64(s.weights);
+      if (weights.length !== s.cols * MASK * s.rows * MASK * 4) return false;
+      this.resize(s.cols, s.rows);
+      this.weights.set(weights);
+      this.objects = s.objects.filter((o) => assetById(o.asset));
+      this.nextId = Math.max(0, ...this.objects.map((o) => o.id)) + 1;
+      this.refreshAll();
+      this.fit();
+      this.emit();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ───────────────────────────── Vista e entrada ─────────────────────────────
+
+  private fit() {
+    const W = this.cols * CELL;
+    const H = this.rows * CELL;
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    const k = Math.min(sw / W, sh / H) * 0.94;
+    this.view.scale.set(k);
+    this.view.position.set((sw - W * k) / 2, (sh - H * k) / 2);
+  }
+
+  private drawGrid() {
+    const g = this.grid;
+    g.clear();
+    for (let x = 0; x <= this.cols; x++) g.moveTo(x * CELL, 0).lineTo(x * CELL, this.rows * CELL);
+    for (let y = 0; y <= this.rows; y++) g.moveTo(0, y * CELL).lineTo(this.cols * CELL, y * CELL);
+    g.stroke({ width: 3, color: 0x000000, alpha: 0.18 });
+    g.visible = this.showGrid;
+  }
+
+  /** Por cima de tudo: o círculo do pincel, a forma sendo desenhada e o objeto selecionado. */
+  private drawOverlay() {
+    const g = this.overlay;
+    g.clear();
+    const k = this.view.scale.x;
+    // O overlay fica na vista, ao lado do conteúdo (mesma escala, mesmas coordenadas), mas fora da imagem exportada.
+    const line = 2 / k;
+    const sel = this.objects.find((o) => o.id === this.selected);
+    if (sel) {
+      const s = this.sprites.get(sel.asset)!;
+      const sc = (s.def.size * CELL * sel.scale) / s.tex.width;
+      const hw = (s.tex.width * sc) / 2;
+      const hh = (s.tex.height * sc) / 2;
+      const c = Math.cos(sel.rot);
+      const n = Math.sin(sel.rot);
+      const pts = [
+        [-hw, -hh],
+        [hw, -hh],
+        [hw, hh],
+        [-hw, hh],
+      ].flatMap(([x, y]) => [sel.x + x! * c - y! * n, sel.y + x! * n + y! * c]);
+      g.poly(pts, true).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
+    }
+    const st = this.stroke;
+    if (st?.kind === "forma") {
+      const [x0, y0] = st.start;
+      const [x1, y1] = st.last;
+      if (this.shape === "retangulo") g.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      else if (this.shape === "elipse") g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2);
+      else if (st.points.length > 1) g.poly(st.points.flat(), false);
+      g.stroke({ width: line, color: 0xffffff, alpha: 0.9 });
+    }
+    const brushes: PaintTool[] = ["terreno", "detalhes", "arvores", "apagarObjetos"];
+    if (this.pointer && brushes.includes(this.tool) && !this.pan) {
+      g.circle(this.pointer[0], this.pointer[1], this.brushSize * CELL).stroke({ width: line, color: 0xffffff, alpha: 0.7 });
+    }
+  }
+
+  private toWorld(e: PointerEvent | WheelEvent): [number, number] {
+    const r = this.app.canvas.getBoundingClientRect();
+    return [(e.clientX - r.left - this.view.x) / this.view.scale.x, (e.clientY - r.top - this.view.y) / this.view.scale.y];
+  }
+
+  private bindInput() {
+    const el = this.app.canvas;
+    el.style.touchAction = "none";
+    const down = (e: PointerEvent) => {
+      el.setPointerCapture(e.pointerId);
+      const w = this.toWorld(e);
+      // Botão do meio, o direito, o espaço apertado ou a ferramenta Mover: arrasta a vista.
+      if (e.button === 1 || e.button === 2 || this.spaceDown || this.tool === "mover") {
+        this.pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y };
+        el.style.cursor = "grabbing";
+        return;
+      }
+      if (e.button !== 0) return;
+      const base = { last: w, start: w, points: [w] as Array<[number, number]> };
+      switch (this.tool) {
+        case "terreno":
+          this.pushUndo();
+          this.stroke = { kind: "pintar", ...base };
+          this.dab(w[0], w[1], this.brushSize * CELL, this.brushTerrain, this.strength);
+          break;
+        case "forma":
+          this.stroke = { kind: "forma", ...base };
+          break;
+        case "detalhes":
+        case "arvores":
+          this.pushUndo();
+          this.stroke = { kind: "espalhar", ...base };
+          this.scatter(w[0], w[1]);
+          break;
+        case "apagarObjetos":
+          this.pushUndo();
+          this.stroke = { kind: "apagar", ...base };
+          this.eraseObjects(w);
+          break;
+        case "objeto": {
+          this.pushUndo();
+          // O objeto novo fica selecionado: R gira, + e − mudam o tamanho, sem trocar de ferramenta.
+          const o = this.addObject(this.placeAsset, w[0], w[1], 0, 1);
+          this.select(o.id);
+          this.changed();
+          break;
+        }
+        case "selecionar": {
+          const o = this.hit(w[0], w[1]);
+          this.select(o?.id ?? null);
+          if (o) {
+            this.pushUndo();
+            this.stroke = { kind: "arrastar", ...base, grab: [w[0] - o.x, w[1] - o.y] };
+          }
+          break;
+        }
+      }
+    };
+    const move = (e: PointerEvent) => {
+      const w = this.toWorld(e);
+      this.pointer = w;
+      if (this.pan) {
+        this.view.position.set(this.pan.vx + e.clientX - this.pan.x, this.pan.vy + e.clientY - this.pan.y);
+        return;
+      }
+      const st = this.stroke;
+      if (!st) return;
+      const [lx, ly] = st.last;
+      const dist = Math.hypot(w[0] - lx, w[1] - ly);
+      if (st.kind === "pintar") {
+        // Pinceladas espaçadas por um quarto do raio: traço contínuo, sem pesar.
+        const r = this.brushSize * CELL;
+        const step = Math.max(WS, r * 0.25);
+        const n = Math.ceil(dist / step);
+        for (let i = 1; i <= n; i++) this.dab(lx + ((w[0] - lx) * i) / n, ly + ((w[1] - ly) * i) / n, r, this.brushTerrain, this.strength * 0.6);
+        st.last = w;
+      } else if (st.kind === "espalhar") {
+        if (dist > this.brushSize * CELL * 0.5) {
+          this.scatter(w[0], w[1]);
+          st.last = w;
+        }
+      } else if (st.kind === "apagar") {
+        this.eraseObjects(w);
+        st.last = w;
+      } else if (st.kind === "forma") {
+        st.last = w;
+        if (this.shape === "laco" && dist > WS * 2) st.points.push(w);
+      } else if (st.kind === "arrastar") {
+        const o = this.objects.find((x) => x.id === this.selected);
+        if (o && st.grab) {
+          o.x = w[0] - st.grab[0];
+          o.y = w[1] - st.grab[1];
+          this.placeShown(o);
+        }
+        st.last = w;
+      }
+    };
+    const up = () => {
+      if (this.pan) {
+        this.pan = null;
+        this.app.canvas.style.cursor = this.tool === "mover" ? "grab" : this.tool === "selecionar" ? "default" : "crosshair";
+        return;
+      }
+      const st = this.stroke;
+      this.stroke = null;
+      if (!st) return;
+      if (st.kind === "forma") {
+        const [x0, y0] = st.start;
+        const [x1, y1] = st.last;
+        const tiny = this.shape === "laco" ? st.points.length < 3 : Math.abs(x1 - x0) < WS * 2 || Math.abs(y1 - y0) < WS * 2;
+        if (tiny) return;
+        this.pushUndo();
+        if (this.shape === "retangulo") this.fillShape((ctx) => ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)));
+        else if (this.shape === "elipse") this.fillShape((ctx) => ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2));
+        else
+          this.fillShape((ctx) => {
+            ctx.moveTo(st.points[0]![0], st.points[0]![1]);
+            for (const [x, y] of st.points.slice(1)) ctx.lineTo(x, y);
+            ctx.closePath();
+          });
+      }
+      if (st.kind === "pintar" || st.kind === "forma") this.rebuildCoast();
+      this.changed();
+    };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const sx = e.clientX - r.left;
+      const sy = e.clientY - r.top;
+      const old = this.view.scale.x;
+      const W = this.cols * CELL;
+      const min = Math.min(this.app.screen.width / W, this.app.screen.height / (this.rows * CELL)) * 0.5;
+      // No máximo 1: um pixel da arte por pixel da tela (mais perto só borra).
+      const k = Math.min(1, Math.max(min, old * Math.exp(-e.deltaY * 0.0015)));
+      this.view.position.set(sx - ((sx - this.view.x) * k) / old, sy - ((sy - this.view.y) * k) / old);
+      this.view.scale.set(k);
+    };
+    const leave = () => (this.pointer = null);
+    const key = (e: KeyboardEvent, isDown: boolean) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (e.code === "Space") {
+        this.spaceDown = isDown;
+        if (isDown) e.preventDefault();
+        return;
+      }
+      if (!isDown) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) this.redo();
+        else this.undo();
+      } else if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        this.redo();
+      } else if (this.selected !== null) {
+        if (e.key === "Delete" || e.key === "Backspace") this.deleteSelected();
+        else if (e.key.toLowerCase() === "r") this.rotateSelected(e.shiftKey ? -15 : 15);
+        else if (e.key === "+" || e.key === "=") this.scaleSelected(1.1);
+        else if (e.key === "-") this.scaleSelected(1 / 1.1);
+        else if (e.key === "Escape") this.select(null);
+      }
+    };
+    const kd = (e: KeyboardEvent) => key(e, true);
+    const ku = (e: KeyboardEvent) => key(e, false);
+    const menu = (e: Event) => e.preventDefault();
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("pointerleave", leave);
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("contextmenu", menu);
+    window.addEventListener("keydown", kd);
+    window.addEventListener("keyup", ku);
+    this.cleanup.push(() => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("pointerleave", leave);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("contextmenu", menu);
+      window.removeEventListener("keydown", kd);
+      window.removeEventListener("keyup", ku);
+    });
+  }
+
+  private eraseObjects(w: [number, number]) {
+    const r = this.brushSize * CELL;
+    this.removeObjects((o) => Math.hypot(o.x - w[0], o.y - w[1]) < r);
+  }
+}

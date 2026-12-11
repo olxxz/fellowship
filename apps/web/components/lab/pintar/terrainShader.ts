@@ -1,0 +1,119 @@
+// O shader do chão: roda na placa de vídeo, uma vez por pixel da tela, e decide a cor de cada ponto do mapa.
+//
+// Entradas (texturas):
+// - uSplat: quanto de cada terreno há em cada ponto (R grama, G grama florida, B terra, A areia; 0 a 1).
+//   Onde a soma é pequena, é mar.
+// - uCoast: a terra "borrada" (R pouco, G muito): diz o quão perto da água cada ponto está. Dela saem a praia
+//   automática, a água rasa e a espuma.
+// - uT0..uT3: as texturas dos terrenos, com o mapa de altura no canal alfa.
+//
+// A mistura por altura: na borda entre dois terrenos, vence o que estiver mais "alto" naquele ponto (altura da
+// textura + quanto daquele terreno foi pintado ali). Assim a areia entra entre os tufos de grama, em vez de um
+// borrão. A conta é a de jogos de terreno (height blending), em poucas linhas no fim de main().
+
+export const TERRAIN_VERTEX = /* glsl */ `#version 300 es
+in vec2 aPosition;
+in vec2 aUV;
+out vec2 vUV;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+void main() {
+  mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
+  gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+  vUV = aUV;
+}
+`;
+
+export const TERRAIN_FRAGMENT = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 finalColor;
+
+uniform sampler2D uSplat;
+uniform sampler2D uCoast;
+uniform sampler2D uT0;
+uniform sampler2D uT1;
+uniform sampler2D uT2;
+uniform sampler2D uT3;
+
+uniform vec2 uWorld;   // tamanho do mapa em pixels da arte
+uniform float uTile;   // quantos pixels da arte cada repetição da textura ocupa
+uniform float uTime;   // segundos (água e espuma se mexem)
+uniform float uBeach;  // 1: praia automática na beira da água; 0: sem
+
+// Ruído suave (valor interpolado): manchas grandes de variação, ondas da água, espuma.
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+
+// Ruído em camadas, cada uma girada: sem o "quadriculado" do ruído simples (água, espuma, manchas).
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  mat2 m = mat2(0.8, -0.6, 0.6, 0.8);
+  for (int i = 0; i < 4; i++) { s += a * noise(p); p = m * p * 2.03 + 3.1; a *= 0.5; }
+  return s;
+}
+
+// Lê uma textura de terreno duas vezes (normal e girada) e mistura em manchas grandes: esconde a repetição.
+vec4 terrain(sampler2D t, vec2 uv, float m) {
+  vec4 a = texture(t, uv);
+  vec2 r = mat2(0.6, -0.8, 0.8, 0.6) * uv * 0.83 + vec2(0.31, 0.57);
+  return mix(a, texture(t, r), m);
+}
+
+void main() {
+  vec2 world = vUV * uWorld;
+  vec2 uv = world / uTile;
+  vec4 w = texture(uSplat, vUV);
+  vec4 coast = texture(uCoast, vUV);
+  float land = clamp(w.r + w.g + w.b + w.a, 0.0, 1.0);
+
+  // ---- Terra: os quatro terrenos misturados pela altura ----
+  float m = smoothstep(0.35, 0.65, noise(world / 1400.0));
+  vec4 c0 = terrain(uT0, uv, m);
+  vec4 c1 = terrain(uT1, uv, m);
+  vec4 c2 = terrain(uT2, uv, m);
+  vec4 c3 = terrain(uT3, uv, m);
+  // Praia automática: perto da água, a areia toma conta (a largura vem do borrado de uCoast.r).
+  float beach = uBeach * (1.0 - smoothstep(0.62, 0.93, coast.r));
+  w.a = max(w.a, beach * land);
+  vec4 h = vec4(c0.a, c1.a, c2.a, c3.a) + w * 1.2;
+  float top = max(max(h.x, h.y), max(h.z, h.w)) - 0.22;
+  vec4 b = max(h - top, 0.0) * step(0.004, w);
+  float bs = max(b.x + b.y + b.z + b.w, 1e-4);
+  vec3 ground = (c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w) / bs;
+  float groundHeight = dot(vec4(c0.a, c1.a, c2.a, c3.a), b) / bs;
+  // Manchas grandes de luz e sombra, para o campo não ficar chapado.
+  ground *= mix(0.93, 1.06, noise(world / 2600.0 + 7.0));
+  // Areia molhada: escurece rente à água.
+  ground *= 1.0 - 0.18 * (1.0 - smoothstep(0.5, 0.66, coast.r)) * uBeach;
+
+  // ---- Água: funda longe da terra, rasa e clara perto ----
+  vec3 deep = vec3(0.09, 0.25, 0.36);
+  vec3 mid = vec3(0.14, 0.40, 0.49);
+  vec3 shallow = vec3(0.36, 0.65, 0.63);
+  vec3 water = mix(deep, mid, smoothstep(0.0, 0.18, coast.g));
+  water = mix(water, shallow, smoothstep(0.2, 0.5, coast.g));
+  // Ondulações: duas camadas de ruído andando devagar em direções diferentes, só um brilho leve nas cristas.
+  float r1 = fbm(world / 320.0 + vec2(uTime * 0.03, uTime * 0.018));
+  float r2 = fbm(world / 120.0 - vec2(uTime * 0.04, -uTime * 0.02));
+  water += (smoothstep(0.55, 0.75, r1) * 0.05 + smoothstep(0.6, 0.8, r2) * 0.04) * vec3(0.8, 0.95, 1.0);
+  water *= mix(0.95, 1.04, fbm(world / 1100.0));
+  // Espuma: uma linha fina rente à terra e uma onda mais fraca que vai e volta um pouco mais longe.
+  float pattern = fbm(world / 48.0 + uTime * 0.08);
+  float edgeFoam = smoothstep(0.34, 0.45, coast.r) * (1.0 - smoothstep(0.46, 0.5, coast.r));
+  float swell = 0.5 + 0.5 * sin(uTime * 0.9 - coast.r * 22.0);
+  float waveFoam = smoothstep(0.2, 0.3, coast.r) * (1.0 - smoothstep(0.32, 0.4, coast.r)) * swell;
+  float foam = edgeFoam * smoothstep(0.35, 0.6, pattern) + waveFoam * smoothstep(0.55, 0.72, pattern) * 0.35;
+  water = mix(water, vec3(0.92, 0.96, 0.95), clamp(foam, 0.0, 1.0) * 0.7);
+
+  // ---- A borda da terra: irregular, segue o relevo das texturas e um ruído miúdo ----
+  float edge = land + (groundHeight - 0.5) * 0.14 + (noise(world / 24.0) - 0.5) * 0.06;
+  float isLand = smoothstep(0.47, 0.53, edge);
+  finalColor = vec4(mix(water, ground, isLand), 1.0);
+}
+`;

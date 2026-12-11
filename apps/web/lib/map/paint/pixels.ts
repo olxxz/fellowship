@@ -1,0 +1,131 @@
+// Ajustes de imagem do editor de mapas, feitos ao carregar cada asset (vale para os nossos e, um dia, para os que
+// alguém subir). Funções puras sobre pixels RGBA: rodam no navegador (com o ImageData do canvas) e nos testes.
+
+/** Uma imagem em memória: o formato do ImageData do canvas (4 bytes por pixel: R, G, B, A). */
+export interface Pixels {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Deixa uma textura emendável: repetida lado a lado, não aparece costura.
+ *
+ * Como: a imagem deslocada pela metade (a borda vira o meio) não tem costura nas bordas, mas tem uma cruz no meio;
+ * a original é o contrário. Misturando as duas (a original no centro, a deslocada perto das bordas), some a costura
+ * dos dois lados. A textura e o mapa de altura dela passam pela mesma conta e continuam alinhados.
+ */
+export function makeTileable(img: Pixels): Pixels {
+  const { width: w, height: h, data } = img;
+  const out = new Uint8ClampedArray(data.length);
+  const hw = w / 2;
+  const hh = h / 2;
+  for (let y = 0; y < h; y++) {
+    // Peso da original: 1 no meio, 0 na borda (a metade de fora mistura devagar).
+    const wy = 1 - smoothstep(0.45, 1, Math.abs(y + 0.5 - hh) / hh);
+    const oy = (y + Math.floor(hh)) % h;
+    for (let x = 0; x < w; x++) {
+      const wx = 1 - smoothstep(0.45, 1, Math.abs(x + 0.5 - hw) / hw);
+      const k = wx * wy;
+      const ox = (x + Math.floor(hw)) % w;
+      const i = (y * w + x) * 4;
+      const j = (oy * w + ox) * 4;
+      for (let c = 0; c < 4; c++) out[i + c] = Math.round(data[i + c]! * k + data[j + c]! * (1 - k));
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+
+/**
+ * Quanto a costura aparece: a diferença média entre a última e a primeira coluna (e linha), dividida pela diferença
+ * média entre colunas vizinhas. Perto de 1: emenda invisível. Acima de 2: dá para ver a costura.
+ */
+export function seamScore(img: Pixels): number {
+  const { width: w, height: h, data } = img;
+  const px = (x: number, y: number, c: number) => data[(y * w + x) * 4 + c]!;
+  let inner = 0;
+  let n = 0;
+  let seam = 0;
+  let m = 0;
+  for (let y = 0; y < h; y++)
+    for (let c = 0; c < 3; c++) {
+      for (let x = 1; x < w; x++, n++) inner += Math.abs(px(x, y, c) - px(x - 1, y, c));
+      seam += Math.abs(px(0, y, c) - px(w - 1, y, c));
+      m++;
+    }
+  for (let x = 0; x < w; x++)
+    for (let c = 0; c < 3; c++) {
+      seam += Math.abs(px(x, 0, c) - px(x, h - 1, c));
+      m++;
+    }
+  return seam / m / Math.max(1e-6, inner / n);
+}
+
+/**
+ * Tira a "poeira" de um recorte: os pontinhos soltos em volta do objeto que o gerador de imagens deixa.
+ * Some todo pedaço visível (alfa > 16) menor que `minArea` pixels; o objeto e as partes grandes ficam.
+ */
+export function cleanAlpha(img: Pixels, minArea: number): Pixels {
+  const { width: w, height: h } = img;
+  const data = new Uint8ClampedArray(img.data);
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const piece: number[] = [];
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || data[start * 4 + 3]! <= 16) continue;
+    // Junta o pedaço inteiro (vizinhos de lado, cima e baixo).
+    piece.length = 0;
+    stack.push(start);
+    seen[start] = 1;
+    while (stack.length) {
+      const p = stack.pop()!;
+      piece.push(p);
+      const x = p % w;
+      const y = (p - x) / w;
+      const near = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1];
+      for (const q of near) {
+        if (q < 0 || seen[q] || data[q * 4 + 3]! <= 16) continue;
+        seen[q] = 1;
+        stack.push(q);
+      }
+    }
+    if (piece.length < minArea) for (const p of piece) data[p * 4 + 3] = 0;
+  }
+  return { width: w, height: h, data };
+}
+
+/** Números "aleatórios" que se repetem pela semente: o mesmo mapa sai igual em toda tela. */
+export function seeded(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    // xorshift32
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Pontos espalhados num círculo sem amontoar (cada um a pelo menos `gap` dos outros e dos que já existem): é o que
+ * o pincel de árvores e de detalhes usa. `tries` tentativas por ponto; para quando não cabe mais.
+ */
+export function scatterInCircle(opts: { x: number; y: number; r: number; gap: number; max: number; existing: Array<{ x: number; y: number }>; rand: () => number; tries?: number }) {
+  const { x, y, r, gap, max, existing, rand, tries = 12 } = opts;
+  const placed: Array<{ x: number; y: number }> = [];
+  const near = existing.filter((p) => Math.hypot(p.x - x, p.y - y) < r + gap);
+  const free = (px: number, py: number) => near.every((p) => Math.hypot(p.x - px, p.y - py) >= gap) && placed.every((p) => Math.hypot(p.x - px, p.y - py) >= gap);
+  for (let k = 0; k < max * tries && placed.length < max; k++) {
+    const a = rand() * Math.PI * 2;
+    const d = Math.sqrt(rand()) * r;
+    const px = x + Math.cos(a) * d;
+    const py = y + Math.sin(a) * d;
+    if (free(px, py)) placed.push({ x: px, y: py });
+  }
+  return placed;
+}
