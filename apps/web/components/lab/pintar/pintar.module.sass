@@ -270,3 +270,24 @@ $gold: #d4a24c
   &:focus-visible
     outline: 2px solid #a99cf5
     outline-offset: 2px
+
+// "Outra cor": o seletor do sistema, redondo como as amostras.
+.colorPick
+  width: 28px
+  height: 28px
+  padding: 0
+  border: 2px dashed $line
+  border-radius: 50%
+  background: none
+  cursor: pointer
+  &::-webkit-color-swatch-wrapper
+    padding: 2px
+  &::-webkit-color-swatch
+    border: none
+    border-radius: 50%
+  &::-moz-color-swatch
+    border: none
+    border-radius: 50%
+  &:focus-visible
+    outline: 2px solid #a99cf5
+    outline-offset: 2px

@@ -41,4 +41,13 @@ describe("falloff", () => {
     expect(falloff(5, 5)).toBe(0);
     expect(falloff(2.5, 5)).toBeCloseTo(0.25);
   });
+  it("uma parede comprida não deixa dente escuro perto da borda do alcance", () => {
+    // Parede horizontal bem mais larga que o alcance, 50 acima da luz.
+    const poly = visibilityPolygon(0, 0, 100, [[-500, -50, 500, -50]]);
+    // Rente à parede, perto da borda da caixa: iluminado (a parte da luz que passa do círculo some pelo degradê).
+    expect(insidePolygon(-90, -45, poly)).toBe(true);
+    expect(insidePolygon(90, -45, poly)).toBe(true);
+    // Atrás da parede, não.
+    expect(insidePolygon(-10, -60, poly)).toBe(false);
+  });
 });

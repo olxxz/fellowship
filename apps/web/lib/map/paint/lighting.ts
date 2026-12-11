@@ -22,6 +22,14 @@ function hit(ox: number, oy: number, dx: number, dy: number, s: Segment): number
   return t >= 0 && u >= -1e-9 && u <= 1 + 1e-9 ? t : null;
 }
 
+/** Onde dois segmentos se cruzam (ou null). */
+function cross(a: Segment, b: Segment): [number, number] | null {
+  const dx = a[2] - a[0];
+  const dy = a[3] - a[1];
+  const t = hit(a[0], a[1], dx, dy, b);
+  return t !== null && t <= 1 ? [a[0] + dx * t, a[1] + dy * t] : null;
+}
+
 /**
  * O polígono iluminado por uma luz em (lx, ly) de alcance `radius`, cortado pelos segmentos. Devolve os pontos
  * (x, y, x, y…) em volta da luz. A conta clássica: um raio para cada ponta de segmento (e um pouquinho para cada
@@ -38,15 +46,21 @@ export function visibilityPolygon(lx: number, ly: number, radius: number, segmen
   ];
   const near = segments.filter(([x1, y1, x2, y2]) => Math.min(x1, x2) <= lx + r && Math.max(x1, x2) >= lx - r && Math.min(y1, y2) <= ly + r && Math.max(y1, y2) >= ly - r);
   const all = [...near, ...box];
-  const angles: number[] = [];
-  for (const [x1, y1, x2, y2] of all)
-    for (const [px, py] of [
-      [x1, y1],
-      [x2, y2],
-    ]) {
-      const a = Math.atan2(py! - ly, px! - lx);
-      angles.push(a - 1e-4, a, a + 1e-4);
+  // Os pontos que importam: as pontas dos segmentos e onde eles cruzam a caixa ou uns aos outros. Sem os cruzamentos,
+  // uma parede comprida (pontas fora do alcance) deixava um "dente" escuro perto da borda: o polígono ligava a ponta
+  // na parede direto à borda da caixa, cortando um pedaço da área iluminada.
+  const points: Array<[number, number]> = [];
+  for (const [x1, y1, x2, y2] of all) points.push([x1, y1], [x2, y2]);
+  for (let i = 0; i < all.length; i++)
+    for (let j = i + 1; j < all.length; j++) {
+      const c = cross(all[i]!, all[j]!);
+      if (c) points.push(c);
     }
+  const angles: number[] = [];
+  for (const [px, py] of points) {
+    const a = Math.atan2(py - ly, px - lx);
+    angles.push(a - 1e-4, a, a + 1e-4);
+  }
   angles.sort((a, b) => a - b);
   const out: number[] = [];
   for (const a of angles) {

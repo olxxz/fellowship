@@ -7,6 +7,9 @@ import { dayLight, formatHour } from "@/lib/map/paint/daylight";
 import { PaintMap, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
 
+/** Uma cor (número) como "#rrggbb", o formato do seletor de cor. */
+const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
+
 // Laboratório de pintura de mapas: o painel à esquerda escolhe a ferramenta; o mapa (PaintMap) faz o resto.
 // Nada vai ao banco: o mapa fica guardado neste navegador e "Baixar imagem" salva o PNG.
 
@@ -125,9 +128,7 @@ export function LabPintar() {
   // Os valores dos controles da seleção (os do objeto ou da luz, ou os do catálogo quando não foram mudados).
   const selAsset = status?.selected ? ASSETS.find((a) => a.id === status.selected!.asset) : undefined;
   const selHeight = status?.selected?.height ?? selAsset?.height ?? 1;
-  const selLightDef = status?.selectedLight ? lightById(status.selectedLight.kind) : undefined;
-  const lightHeight = status?.selectedLight?.height ?? selLightDef?.height ?? 1;
-  const lightRadius = status?.selectedLight?.radius ?? selLightDef?.radius ?? 4;
+  const lv = status?.lightValues ?? null;
   const [lastHouse, setLastHouse] = useState<number | null>(null);
   if (houseId !== lastHouse) {
     setLastHouse(houseId);
@@ -333,6 +334,8 @@ export function LabPintar() {
                       onClick={() => setColors({ ...colors, [key]: p.cor })}
                     />
                   ))}
+                  {/* Qualquer cor: o seletor do sistema (aceita hexadecimal). */}
+                  <input type="color" className={styles.colorPick} value={hex(colors[key] ?? 0xffffff)} onChange={(e) => setColors({ ...colors, [key]: parseInt(e.target.value.slice(1), 16) })} aria-label={`${nome}: outra cor`} title="Outra cor" />
                 </div>
               </div>
             ))}
@@ -364,16 +367,44 @@ export function LabPintar() {
               ))}
             </div>
             <p className={styles.muted}>Cada luz tem altura: ilumina o topo só do que é mais baixo que ela. Paredes, porta fechada e o que é mais alto que a luz fazem sombra; janela e porta aberta deixam a luz vazar.</p>
-            {status?.selectedLight && (
+            <p className={styles.muted}>Clicando em cima de um objeto (a carroça, um poste), a luz fica presa nele: anda junto e fica na altura dele. Arrastar para longe solta.</p>
+            {lv && (
               <>
+                <div className={styles.row}>
+                  <label className={styles.field}>
+                    <span>Cor</span>
+                    <input type="color" className={styles.colorPick} value={hex(lv.color)} onClick={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ color: parseInt(e.target.value.slice(1), 16) })} aria-label="Cor da luz" />
+                  </label>
+                  {lv.attached && (
+                    <button type="button" className={styles.ghost} onClick={() => map.current?.detachSelectedLight()}>
+                      Soltar do objeto
+                    </button>
+                  )}
+                </div>
                 <label className={styles.field}>
-                  <span>Altura: {lightHeight.toLocaleString("pt-BR")} m</span>
-                  <input type="range" min={0.1} max={8} step={0.1} value={lightHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ height: Number(e.target.value) })} />
+                  <span>Pureza da cor: {Math.round(lv.saturation * 100)}%</span>
+                  <input type="range" min={0} max={1} step={0.05} value={lv.saturation} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ saturation: Number(e.target.value) })} />
                 </label>
                 <label className={styles.field}>
-                  <span>Alcance: {lightRadius.toLocaleString("pt-BR")} quadrados</span>
-                  <input type="range" min={1} max={16} step={0.5} value={lightRadius} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ radius: Number(e.target.value) })} />
+                  <span>Brilho: {Math.round(lv.intensity * 100)}%</span>
+                  <input type="range" min={0.1} max={1} step={0.05} value={lv.intensity} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ intensity: Number(e.target.value) })} />
                 </label>
+                <label className={styles.field}>
+                  <span>
+                    Altura: {lv.height.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m{lv.attached ? " (a do objeto)" : ""}
+                  </span>
+                  <input type="range" min={0.1} max={8} step={0.1} value={lv.height} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ height: Number(e.target.value) })} />
+                </label>
+                <label className={styles.field}>
+                  <span>Alcance: {lv.radius.toLocaleString("pt-BR")} quadrados</span>
+                  <input type="range" min={1} max={16} step={0.5} value={lv.radius} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedLight({ radius: Number(e.target.value) })} />
+                </label>
+                {lightById(status!.selectedLight!.kind)?.flame && (
+                  <label className={styles.check}>
+                    <input type="checkbox" checked={lv.flame} onChange={(e) => { map.current?.checkpoint(); map.current?.setSelectedLight({ flame: e.target.checked }); }} />
+                    Mostrar a chama (sem ela, a luz fica invisível)
+                  </label>
+                )}
                 <button type="button" className={styles.danger} onClick={() => map.current?.deleteSelectedLight()}>
                   Apagar esta luz
                 </button>

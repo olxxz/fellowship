@@ -187,6 +187,13 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   sombra nela: as rodas da carroça, o tronco da árvore (cada objeto tem altura, ajustável na seleção, e o catálogo diz
   que partes bloqueiam). A chama debaixo de algo mais alto fica escondida por ele. Cálculo em `lib/map/paint/lighting.ts`
   (polígono de visibilidade, com testes).
+- ✅ **A luz é um componente só**: o tipo (tocha, fogueira, lampião, mágica, luz solta) dá os valores iniciais e o
+  desenho da chama; cada luz muda cor (qualquer uma), pureza da cor, brilho, altura, alcance e pode esconder a chama
+  (luz invisível, para mapas já pintados). Posta em cima de um objeto solto (carroça, poste), fica presa: anda com ele
+  e usa a altura dele; arrastar para longe solta. Um objeto do catálogo pode já vir com luz (`light` no `AssetDef`).
+- ✅ Bordas da luz suaves (o mapa de luz passa por um desfoque leve) e a parede inteira recebe a luz do lado de cá.
+- ✅ O relevo do chão usa uma luz fixa (de cima, à esquerda): a textura não "anda" com a hora do dia.
+- ✅ Cores das casas: além da paleta, qualquer cor (seletor do sistema, aceita hexadecimal).
 - ✅ Pincéis de árvores e detalhes com variação de tamanho e de cor.
 - ✅ **Casas** (ferramenta Casas): desenha-se o retângulo na grade e saem o piso, as paredes e o telhado de quatro
   águas, iluminado pela hora do dia (cada água clareia ou escurece conforme está virada para o sol), com sombra.

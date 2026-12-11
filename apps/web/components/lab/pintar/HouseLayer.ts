@@ -8,14 +8,14 @@
 //   escura conforme está virada para o sol (é a luz do editor, não pintada). Some quando o mestre quer ver dentro.
 
 import type * as PIXI from "pixi.js";
-import { CELL, DOOR_URL, FLOORS, ROOFS, WALL_URL, WINDOW_URL } from "@/lib/map/paint/catalog";
+import { CELL, DOOR_URL, FLOORS, ROOFS, WALL_THICKNESS, WALL_URL, WINDOW_URL } from "@/lib/map/paint/catalog";
 import type { DayLight } from "@/lib/map/paint/daylight";
 import { hipRoof, sideLength, sideLine, wallPieces, type House } from "@/lib/map/paint/houses";
 import { cleanAlpha, makeTileable, makeTileableX, neutralize, type Pixels } from "@/lib/map/paint/pixels";
 import { loadPixels, toCanvas } from "./images";
 
 /** Espessura da parede (um quarto de quadrado, ~40 cm), beiral do telhado e inclinação das águas. */
-const WALL = CELL * 0.25;
+const WALL = CELL * WALL_THICKNESS;
 const EAVE = CELL * 0.22;
 const PITCH = (40 * Math.PI) / 180;
 /** O quanto a sombra da casa se afasta, por unidade de "comprimento de sombra" do sol. */

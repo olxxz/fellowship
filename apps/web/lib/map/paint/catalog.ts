@@ -53,6 +53,8 @@ export interface AssetDef {
    */
   blockers?: Array<[number, number, number, number]>;
   trunk?: number;
+  /** Uma luz que vem junto ao pôr o objeto (o id de um tipo de luz): a fogueira já acesa, o poste com lampião. */
+  light?: string;
 }
 
 export const ASSETS: AssetDef[] = [
@@ -113,6 +115,7 @@ export const LIGHTS: LightDef[] = [
   { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, flicker: true, height: 1.5, flame: { size: 0.4 } },
   { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, flicker: true, height: 0.4, flame: { size: 0.85 }, logs: true },
   { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, flicker: true, height: 4, flame: { size: 0.25 } },
+  { id: "solta", label: "Luz solta (invisível)", color: 0xffe2b0, radius: 5, flicker: false, height: 2 },
   { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, flicker: true, height: 1, flame: { size: 0.6 } },
 ];
 
@@ -140,3 +143,5 @@ export const DOOR_URL = `${BASE}/porta_madeira_01.webp`;
 export const WINDOW_URL = `${BASE}/janela_madeira_01.webp`;
 /** Altura das coisas, em metros (para as sombras: quanto mais alto, mais longe ela vai). */
 export const HOUSE_HEIGHT_M = 4;
+/** Espessura das paredes, em quadrados (o desenho e a luz usam a mesma). */
+export const WALL_THICKNESS = 0.25;
