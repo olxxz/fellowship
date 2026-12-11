@@ -205,6 +205,13 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   contorno, ponto da luz) e vista de lado (arrastar as alturas). No laboratório os ajustes ficam no navegador; "Copiar
   como código" dá o trecho para o catálogo. Na Forja, irão para o banco com a peça (e o compêndio liga a criatura às
   peças dela).
+- ✅ **Casas com medidas**: altura e espessura da parede, formato do telhado (quatro águas, duas águas, laje com
+  mureta), inclinação e beiral (`houseDims` em `lib/map/paint/houses.ts`, com testes). A luz segue as alturas: abaixo do
+  topo da parede, a parede bloqueia; entre a parede e a cumeeira, o telhado (a casa inteira); acima da cumeeira, passa
+  por cima e ilumina o telhado. A sombra da casa cresce com a altura.
+- ✅ **Fogo do pacote 03** (`public/lab/fogo`): fogueira, braseiro, tocha de chão e de parede, poste com lampião e
+  castiçal, cada um aceso e apagado (a fogueira também com fogo mágico). As chamas são as pintadas: a da fogueira
+  colorida e a cinza, que o editor tinge na cor de cada luz.
 - ✅ Pincéis de árvores e detalhes com variação de tamanho e de cor.
 - ✅ **Casas** (ferramenta Casas): desenha-se o retângulo na grade e saem o piso, as paredes e o telhado de quatro
   águas, iluminado pela hora do dia (cada água clareia ou escurece conforme está virada para o sol), com sombra.

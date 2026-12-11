@@ -33,6 +33,8 @@ export interface PieceLight {
   /** Sem: a altura da peça. */
   height?: number;
   color?: number;
+  /** false: sem o desenho da chama (o lampião, cujo vidro aceso já é o desenho da luz). */
+  flame?: boolean;
 }
 
 /** O que muda de um estado para outro. O que não vier, vale o da peça. */

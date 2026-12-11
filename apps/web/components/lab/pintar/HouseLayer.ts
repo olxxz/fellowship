@@ -8,18 +8,17 @@
 //   escura conforme está virada para o sol (é a luz do editor, não pintada). Some quando o mestre quer ver dentro.
 
 import type * as PIXI from "pixi.js";
-import { CELL, DOOR_URL, FLOORS, ROOFS, WALL_THICKNESS, WALL_URL, WINDOW_URL } from "@/lib/map/paint/catalog";
+import { CELL, DOOR_URL, FLOORS, ROOFS, WALL_URL, WINDOW_URL } from "@/lib/map/paint/catalog";
 import type { DayLight } from "@/lib/map/paint/daylight";
-import { hipRoof, sideLength, sideLine, wallPieces, type House } from "@/lib/map/paint/houses";
+import { houseDims, roofPlanes, sideLength, sideLine, wallPieces, type House } from "@/lib/map/paint/houses";
 import { cleanAlpha, makeTileable, makeTileableX, neutralize, type Pixels } from "@/lib/map/paint/pixels";
 import { loadPixels, toCanvas } from "./images";
 
-/** Espessura da parede (um quarto de quadrado, ~40 cm), beiral do telhado e inclinação das águas. */
-const WALL = CELL * WALL_THICKNESS;
-const EAVE = CELL * 0.22;
-const PITCH = (40 * Math.PI) / 180;
-/** O quanto a sombra da casa se afasta, por unidade de "comprimento de sombra" do sol. */
-const SHADOW_REACH = CELL * 0.9;
+/**
+ * O quanto a sombra da casa se afasta, por metro de altura e por unidade de "comprimento de sombra" do sol. As outras
+ * medidas (espessura da parede, beiral, inclinação, formato do telhado) são de cada casa: houseDims().
+ */
+const SHADOW_PER_M = CELL * 0.18;
 
 interface Textures {
   floors: Record<string, PIXI.Texture>;
@@ -73,15 +72,15 @@ export class HouseLayer {
     this.walls = new P.Container();
     this.shadows = new P.Container();
     this.roofs = new P.Container();
-    // A sombra das casas é borrada (luz de verdade não faz sombra de borda dura a essa distância).
-    this.shadows.filters = [new P.BlurFilter({ strength: 10, quality: 2 })];
+    // A sombra das casas tem borda suave (luz de verdade não faz sombra de borda dura a essa distância). É desenhada
+    // em camadas (drawShadow), não com filtro de desfoque: o filtro nesta camada sumia com a sombra.
   }
 
   /**
    * Redesenha todas as casas. `hideRoof`: a casa cujo telhado some (a que o mestre está editando); `showRoofs`:
    * falso esconde todos. `highLight`: a luz que chega no alto num ponto (ambiente e lampiões altos).
    */
-  draw(houses: House[], opts: { hideRoof: number | null; showRoofs: boolean; day: DayLight; highLight: (x: number, y: number) => [number, number, number] }) {
+  draw(houses: House[], opts: { hideRoof: number | null; showRoofs: boolean; day: DayLight; highLight: (x: number, y: number, height: number) => [number, number, number] }) {
     for (const c of [this.floors, this.walls, this.shadows, this.roofs]) c.removeChildren().forEach((d) => d.destroy({ children: true }));
     for (const h of houses) {
       this.drawFloor(h);
@@ -112,6 +111,7 @@ export class HouseLayer {
   }
 
   private drawWalls(h: House) {
+    const WALL = CELL * houseDims(h).wallThickness;
     const wallColor = h.colors?.wall;
     const wallTex = wallColor === undefined ? this.tex.wall : this.tex.neutral.wall;
     const pieces: PIXI.Container[] = [];
@@ -173,26 +173,39 @@ export class HouseLayer {
   /** A sombra: o contorno do telhado e a mesma forma empurrada para longe do sol, ligados (o "volume" da casa). */
   private drawShadow(h: House, day: DayLight) {
     if (day.shadowStrength <= 0) return;
+    const d = houseDims(h);
+    const EAVE = CELL * d.eave;
+    // Casa mais alta, sombra mais comprida (a altura média do telhado).
+    const reach = SHADOW_PER_M * (d.wallHeight + d.rise / 2);
     const x0 = h.x * CELL - EAVE;
     const y0 = h.y * CELL - EAVE;
     const x1 = (h.x + h.w) * CELL + EAVE;
     const y1 = (h.y + h.h) * CELL + EAVE;
-    const dx = -day.sun[0] * SHADOW_REACH * day.shadowLength;
-    const dy = -day.sun[1] * SHADOW_REACH * day.shadowLength;
-    const pts: Array<[number, number]> = [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ];
-    const hull = convexHull([...pts, ...pts.map(([x, y]) => [x + dx, y + dy] as [number, number])]);
+    const dx = -day.sun[0] * reach * day.shadowLength;
+    const dy = -day.sun[1] * reach * day.shadowLength;
+    // Borda suave: a mesma forma em camadas, da maior (bem clara) à menor; somadas, escurecem para dentro.
     const g = new this.P.Graphics();
-    g.poly(hull.flat(), true).fill({ color: 0x000000, alpha: 0.38 * day.shadowStrength });
+    const layers = 6;
+    const spread = CELL * 0.08;
+    for (let k = 0; k < layers; k++) {
+      const grow = (layers / 2 - k) * spread;
+      const pts: Array<[number, number]> = [
+        [x0 - grow, y0 - grow],
+        [x1 + grow, y0 - grow],
+        [x1 + grow, y1 + grow],
+        [x0 - grow, y1 + grow],
+      ];
+      const hull = convexHull([...pts, ...pts.map(([x, y]) => [x + dx, y + dy] as [number, number])]);
+      g.poly(hull.flat(), true).fill({ color: 0x000000, alpha: (0.45 * day.shadowStrength) / layers });
+    }
     this.shadows.addChild(g);
   }
 
-  private drawRoof(h: House, day: DayLight, highLight: (x: number, y: number) => [number, number, number]) {
+  private drawRoof(h: House, day: DayLight, highLight: (x: number, y: number, height: number) => [number, number, number]) {
     const P = this.P;
+    const d = houseDims(h);
+    const EAVE = CELL * d.eave;
+    const PITCH = d.roofShape === "laje" ? 0 : (d.roofPitch * Math.PI) / 180;
     const mat = this.material("roofs", h.roof, h.colors?.roof);
     const tex = mat.texture;
     const [mr, mg, mb] = [(mat.tint >> 16) / 255, ((mat.tint >> 8) & 255) / 255, (mat.tint & 255) / 255];
@@ -203,11 +216,13 @@ export class HouseLayer {
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
     const size = Math.hypot(x1 - x0, y1 - y0) + CELL;
-    const [ar, ag, ab] = highLight(cx, cy);
+    // Só as luzes acima da cumeeira iluminam o telhado.
+    const [ar, ag, ab] = highLight(cx, cy, d.ridge);
     // A luz de cada água: o quanto ela está virada para o sol (com o sol baixo, a diferença é maior). De noite, igual.
     const sunL = normalize3([day.sun[0], day.sun[1], Math.max(day.elevation, 0.2) * 1.4]);
     const roof = new P.Container();
-    for (const plane of hipRoof(x0, y0, x1, y1)) {
+    const planes = roofPlanes(d.roofShape, x0, y0, x1, y1);
+    for (const plane of planes) {
       const n = normalize3([plane.facing[0] * Math.sin(PITCH), plane.facing[1] * Math.sin(PITCH), Math.cos(PITCH)]);
       // Virada para o sol: luz cheia; de costas: uns 60%. (Multiplicar só escurece, então o máximo é a cor da textura.)
       const facing = n[0] * sunL[0] + n[1] * sunL[1] + n[2] * sunL[2];
@@ -221,7 +236,7 @@ export class HouseLayer {
       s.position.set(cx, cy);
       s.tileScale.set(0.8);
       // A borda de baixo de cada telha (a que sobrepõe a de baixo) fica virada para o beiral, como num telhado de verdade.
-      s.rotation = plane.side === "n" ? Math.PI : plane.side === "s" ? 0 : plane.side === "l" ? -Math.PI / 2 : Math.PI / 2;
+      s.rotation = d.roofShape === "laje" ? 0 : plane.side === "n" ? Math.PI : plane.side === "s" ? 0 : plane.side === "l" ? -Math.PI / 2 : Math.PI / 2;
       s.tint = rgb(ar * lit * mr, ag * lit * mg, ab * lit * mb);
       group.addChild(s, mask);
       group.mask = mask;
@@ -229,9 +244,20 @@ export class HouseLayer {
     }
     // As quinas (espigões e cumeeira) e o contorno do beiral: linhas escuras finas, no estilo dos assets.
     const lines = new P.Graphics();
-    for (const plane of hipRoof(x0, y0, x1, y1)) lines.poly(plane.points, true);
+    for (const plane of planes) lines.poly(plane.points, true);
     lines.stroke({ width: 5, color: 0x3a2a1a, alpha: 0.55 });
     roof.addChild(lines);
+    // Laje: a mureta em volta (na cor das paredes), para não parecer um piso solto no alto.
+    if (d.roofShape === "laje") {
+      const m = CELL * Math.max(0.1, d.wallThickness) * 0.8;
+      const wall = new P.Graphics()
+        .rect(x0 + m / 2, y0 + m / 2, x1 - x0 - m, y1 - y0 - m)
+        .stroke({ width: m, color: h.colors?.wall ?? 0x8a7a66 })
+        .rect(x0 + m, y0 + m, x1 - x0 - m * 2, y1 - y0 - m * 2)
+        .stroke({ width: 3, color: 0x2a2018, alpha: 0.6 });
+      wall.tint = rgb(ar, ag, ab);
+      roof.addChild(wall);
+    }
     this.roofs.addChild(roof);
   }
 }

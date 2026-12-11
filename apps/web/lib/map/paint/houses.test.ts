@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hipRoof, houseAt, nearestWallCell, toggleOpening, wallPieces, wallsForMesa, type House } from "./houses";
+import { gableRoof, HOUSE_DEFAULTS, houseDims, hipRoof, roofPlanes, houseAt, nearestWallCell, toggleOpening, wallPieces, wallsForMesa, type House } from "./houses";
 
 const casa = (over: Partial<House> = {}): House => ({ id: 1, x: 2, y: 3, w: 4, h: 3, floor: "madeira", roof: "palha", openings: [], ...over });
 
@@ -72,5 +72,36 @@ describe("wallsForMesa", () => {
     const w = wallsForMesa(casa({ openings: [{ side: "o", at: 1, kind: "porta" }] }));
     expect(w.filter((x) => x.kind === "porta")).toEqual([{ kind: "porta", aberta: false, points: [[2, 4], [2, 5]] }]);
     expect(w.filter((x) => x.kind === "parede")).toHaveLength(5);
+  });
+});
+
+describe("medidas e telhados", () => {
+  const casa = (extra: Partial<House> = {}): House => ({ id: 1, x: 0, y: 0, w: 4, h: 2, floor: "madeira", roof: "palha", openings: [], ...extra });
+
+  it("sem medidas, valem as padrão", () => {
+    const d = houseDims(casa());
+    expect(d.wallHeight).toBe(HOUSE_DEFAULTS.wallHeight);
+    expect(d.roofShape).toBe("quatro");
+    expect(d.ridge).toBeGreaterThan(d.wallHeight);
+  });
+
+  it("a cumeeira sobe com a inclinação e com a largura do lado curto", () => {
+    expect(houseDims(casa({ roofPitch: 45 })).ridge).toBeGreaterThan(houseDims(casa({ roofPitch: 20 })).ridge);
+    expect(houseDims(casa({ h: 4 })).ridge).toBeGreaterThan(houseDims(casa()).ridge);
+    // 45°: sobe o mesmo que o meio do lado curto mais o beiral (em metros).
+    expect(houseDims(casa({ roofPitch: 45, eave: 0 })).rise).toBeCloseTo(1.5);
+  });
+
+  it("laje é baixa (só a mureta) e tem um plano só", () => {
+    expect(houseDims(casa({ roofShape: "laje" })).rise).toBeCloseTo(0.3);
+    expect(roofPlanes("laje", 0, 0, 4, 2)).toHaveLength(1);
+  });
+
+  it("duas águas: dois planos pelos lados compridos, cumeeira no meio", () => {
+    const deitada = gableRoof(0, 0, 4, 2);
+    expect(deitada.map((p) => p.side)).toEqual(["n", "s"]);
+    expect(deitada[0]!.points).toContain(1);
+    const em_pe = gableRoof(0, 0, 2, 4);
+    expect(em_pe.map((p) => p.side)).toEqual(["o", "l"]);
   });
 });

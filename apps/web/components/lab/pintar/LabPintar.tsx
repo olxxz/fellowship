@@ -8,7 +8,8 @@ import { imageUrl } from "./images";
 import { ObjectMenu } from "./ObjectMenu";
 import { VolumeEditor } from "./VolumeEditor";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
-import { PaintMap, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
+import { HOUSE_DEFAULTS, houseDims } from "@/lib/map/paint/houses";
+import { PaintMap, type HouseShape, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
 
 /** Uma cor (número) como "#rrggbb", o formato do seletor de cor. */
@@ -96,6 +97,9 @@ export function LabPintar() {
   const [roof, setRoof] = useState(ROOFS[0]!.id);
   const [roofs, setRoofs] = useState(true);
   const [colors, setColors] = useState<{ floor?: number; roof?: number; wall?: number }>({});
+  const [houseShape, setHouseShape] = useState<HouseShape>({ ...HOUSE_DEFAULTS });
+  /** Muda uma medida da casa (o desfazer é guardado no começo do gesto, em onPointerDown). */
+  const shapeField = <K extends keyof HouseShape>(k: K, v: HouseShape[K]) => setHouseShape((s) => ({ ...s, [k]: v }));
   // O menu do objeto (clique direito) e o editor de volumes aberto (peça e estado).
   const [menu, setMenu] = useState<{ x: number; y: number; id: number } | null>(null);
   const [editing, setEditing] = useState<{ asset: string; state: string } | null>(null);
@@ -149,6 +153,7 @@ export function LabPintar() {
   useEffect(() => map.current?.setHouseMaterials(floor, roof), [floor, roof, ready]);
   useEffect(() => map.current?.setShowRoofs(roofs), [roofs, ready]);
   useEffect(() => map.current?.setHouseColors(colors), [colors, ready]);
+  useEffect(() => map.current?.setHouseShape(houseShape), [houseShape, ready]);
   // Selecionou uma casa: o painel mostra os materiais dela (mudar ali muda a casa).
   const houseId = status?.selectedHouse?.id ?? null;
   // Os valores dos controles da seleção (os do objeto ou da luz, ou os do catálogo quando não foram mudados).
@@ -162,6 +167,8 @@ export function LabPintar() {
       setFloor(status.selectedHouse.floor);
       setRoof(status.selectedHouse.roof);
       setColors(status.selectedHouse.colors ?? {});
+      const d = houseDims(status.selectedHouse);
+      setHouseShape({ wallHeight: d.wallHeight, wallThickness: d.wallThickness, roofShape: d.roofShape, roofPitch: d.roofPitch, eave: d.eave });
     }
   }
 
@@ -332,6 +339,51 @@ export function LabPintar() {
                   ? "Clique perto de uma parede para pôr uma porta. Clique de novo para abrir; mais uma vez, tira."
                   : "Clique perto de uma parede para pôr uma janela; clique de novo para tirar."}
             </p>
+            <h2>Medidas</h2>
+            <label className={styles.field}>
+              <span>Altura da parede: {houseShape.wallHeight.toLocaleString("pt-BR")} m</span>
+              <input type="range" min={2} max={8} step={0.25} value={houseShape.wallHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("wallHeight", Number(e.target.value))} />
+            </label>
+            <label className={styles.field}>
+              <span>Espessura da parede: {Math.round(houseShape.wallThickness * 150)} cm</span>
+              <input type="range" min={0.1} max={0.6} step={0.05} value={houseShape.wallThickness} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("wallThickness", Number(e.target.value))} />
+            </label>
+            <div className={styles.chips} role="radiogroup" aria-label="Formato do telhado">
+              {(
+                [
+                  ["quatro", "Quatro águas"],
+                  ["duas", "Duas águas"],
+                  ["laje", "Laje"],
+                ] as const
+              ).map(([id, nome]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={houseShape.roofShape === id}
+                  className={styles.chip}
+                  onClick={() => {
+                    map.current?.checkpoint();
+                    shapeField("roofShape", id);
+                    // Laje pede o material de laje (e sair da laje volta para a palha), para não ficar palha plana.
+                    if (id === "laje") setRoof("laje");
+                    else if (roof === "laje") setRoof("palha");
+                  }}
+                >
+                  {nome}
+                </button>
+              ))}
+            </div>
+            {houseShape.roofShape !== "laje" && (
+              <label className={styles.field}>
+                <span>Inclinação do telhado: {houseShape.roofPitch}°</span>
+                <input type="range" min={15} max={60} step={5} value={houseShape.roofPitch} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("roofPitch", Number(e.target.value))} />
+              </label>
+            )}
+            <label className={styles.field}>
+              <span>Beiral: {Math.round(houseShape.eave * 150)} cm</span>
+              <input type="range" min={0} max={0.6} step={0.02} value={houseShape.eave} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("eave", Number(e.target.value))} />
+            </label>
             <h2>Piso</h2>
             <div className={styles.swatches} role="radiogroup" aria-label="Piso">
               {FLOORS.map((f) => (

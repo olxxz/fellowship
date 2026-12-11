@@ -23,6 +23,8 @@ export interface TerrainDef {
 }
 
 const BASE = "/lab/planicie";
+/** O pacote do fogo (03): fogueira, braseiro, tochas, lampião, castiçal e as chamas. */
+const FIRE = "/lab/fogo";
 
 export const TERRAINS: Record<TerrainId, TerrainDef> = {
   grama: { id: "grama", label: "Grama", color: `${BASE}/terreno_grama_lisa_01.webp`, height: `${BASE}/terreno_grama_lisa_01_height.webp` },
@@ -81,19 +83,88 @@ export const ASSETS: AssetDef[] = [
       rect(0, 0.14, 0.42, 0.62, 0.6, 1.2, "caçamba"),
     ],
   },
+  // O fogo (pacote 03): cada peça com os estados acesa e apagada; o mestre troca pelo menu do objeto (clique direito).
   {
     id: "fogueira",
     label: "Fogueira",
-    url: "gerado:lenha",
+    url: `${FIRE}/fogo_fogueira_lenha_01_acesa.webp`,
     kind: "objeto",
-    size: 1.1,
-    volumes: [circle(0, 0, 0.3, 0, 0.3, "lenha")],
+    size: 1.4,
+    volumes: [circle(0, 0, 0.42, 0, 0.3, "pedras e lenha")],
     light: { kind: "fogueira", height: 0.6 },
-    // Os estados: o mestre troca pelo menu do objeto (clique direito).
     states: [
       { id: "acesa", label: "Acesa" },
-      { id: "apagada", label: "Apagada", url: "gerado:lenha-apagada", light: null },
+      { id: "apagada", label: "Apagada", url: `${FIRE}/fogo_fogueira_lenha_01_apagada.webp`, light: null },
       { id: "magica", label: "Fogo mágico", light: { kind: "magica", height: 0.6 } },
+    ],
+  },
+  {
+    id: "braseiro",
+    label: "Braseiro",
+    url: `${FIRE}/fogo_braseiro_01_acesa.webp`,
+    kind: "objeto",
+    size: 1,
+    volumes: [circle(0, 0, 0.38, 0, 0.9, "bacia")],
+    light: { kind: "braseiro", height: 1 },
+    states: [
+      { id: "acesa", label: "Aceso" },
+      { id: "apagada", label: "Apagado", url: `${FIRE}/fogo_braseiro_01_apagada.webp`, light: null },
+    ],
+  },
+  {
+    id: "tochaChao",
+    label: "Tocha de chão",
+    url: `${FIRE}/fogo_tocha_chao_01_acesa.webp`,
+    kind: "objeto",
+    size: 0.5,
+    height: 1.6,
+    volumes: [circle(0, 0, 0.12, 0, 1.5, "haste")],
+    light: { kind: "tocha", height: 1.6 },
+    states: [
+      { id: "acesa", label: "Acesa" },
+      { id: "apagada", label: "Apagada", url: `${FIRE}/fogo_tocha_chao_01_apagada.webp`, light: null },
+    ],
+  },
+  {
+    id: "tochaParede",
+    label: "Tocha de parede",
+    url: `${FIRE}/fogo_tocha_parede_01_acesa.webp`,
+    kind: "objeto",
+    size: 0.5,
+    height: 2.2,
+    // A cabeça da tocha fica abaixo do suporte (a borda de cima da imagem encosta na parede).
+    light: { kind: "tocha", y: 0.17, height: 2.2 },
+    states: [
+      { id: "acesa", label: "Acesa" },
+      { id: "apagada", label: "Apagada", url: `${FIRE}/fogo_tocha_parede_01_apagada.webp`, light: null },
+    ],
+  },
+  {
+    id: "posteLampiao",
+    label: "Poste com lampião",
+    url: `${FIRE}/fogo_poste_lampiao_01_acesa.webp`,
+    kind: "objeto",
+    size: 1,
+    height: 5,
+    volumes: [circle(0, 0, 0.06, 0, 4.6, "poste")],
+    // O vidro aceso já é o desenho da luz: sem chama por cima.
+    light: { kind: "lampiao", height: 5, flame: false },
+    states: [
+      { id: "acesa", label: "Aceso" },
+      { id: "apagada", label: "Apagado", url: `${FIRE}/fogo_poste_lampiao_01_apagada.webp`, light: null },
+    ],
+  },
+  {
+    id: "castical",
+    label: "Castiçal",
+    url: `${FIRE}/fogo_castical_01_acesa.webp`,
+    kind: "objeto",
+    size: 0.35,
+    height: 0.25,
+    light: { kind: "vela", height: 0.3 },
+    states: [
+      { id: "acesa", label: "Aceso" },
+      { id: "apagada", label: "Apagado", url: `${FIRE}/fogo_castical_01_apagada.webp`, light: null },
     ],
   },
   { id: "trevo1", label: "Trevos", url: `${BASE}/decalque_trevo_01.webp`, kind: "detalhe", size: 0.5, height: 0.1 },
@@ -148,15 +219,25 @@ export interface LightDef {
   flicker: boolean;
   /** A altura da luz em metros (ilumina o topo do que for mais baixo que ela). */
   height: number;
-  /** O desenho da chama, feito por código na cor da luz (tamanho em quadrados), e se tem lenha embaixo. */
-  flame?: { size: number };
+  /**
+   * O desenho da chama (tamanho em quadrados). `art: "fogueira"`: a chama pintada, laranja; sem, a chama cinza
+   * tingida na cor da luz (a tocha laranja, a mágica azul, qualquer cor escolhida). `logs`: lenha embaixo (só na luz
+   * solta; a peça Fogueira já é a lenha).
+   */
+  flame?: { size: number; art?: "fogueira" };
   logs?: boolean;
 }
 
+/** As chamas (a colorida e a cinza, para tingir) e a lenha da luz Fogueira posta solta. */
+export const FLAME_ART = { fogueira: `${FIRE}/fogo_chama_fogueira_01.webp`, cinza: `${FIRE}/fogo_chama_fogueira_01_cinza.webp` };
+export const LOGS_URL = `${FIRE}/fogo_fogueira_lenha_01_acesa.webp`;
+
 export const LIGHTS: LightDef[] = [
   { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, flicker: true, height: 1.5, flame: { size: 0.4 } },
-  { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, flicker: true, height: 0.4, flame: { size: 0.85 }, logs: true },
-  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, flicker: true, height: 4, flame: { size: 0.25 } },
+  { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, flicker: true, height: 0.6, flame: { size: 0.85, art: "fogueira" }, logs: true },
+  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, flicker: true, height: 5, flame: { size: 0.25 } },
+  { id: "braseiro", label: "Braseiro", color: 0xff9a40, radius: 5, flicker: true, height: 1, flame: { size: 0.55, art: "fogueira" } },
+  { id: "vela", label: "Vela", color: 0xffc477, radius: 2.5, flicker: true, height: 0.3, flame: { size: 0.16 } },
   { id: "solta", label: "Luz solta (invisível)", color: 0xffe2b0, radius: 5, flicker: false, height: 2 },
   { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, flicker: true, height: 1, flame: { size: 0.6 } },
 ];
@@ -179,11 +260,9 @@ export const FLOORS: MaterialDef[] = [
 export const ROOFS: MaterialDef[] = [
   { id: "palha", label: "Palha", url: `${BASE}/material_telhado_palha_01.webp` },
   { id: "barro", label: "Telha de barro", url: `${BASE}/material_telhado_barro_01.webp` },
+  // Provisória: o piso de pedra serve de laje até o material próprio chegar.
+  { id: "laje", label: "Laje de pedra", url: `${BASE}/material_piso_pedra_01.webp` },
 ];
 export const WALL_URL = `${BASE}/material_parede_madeira_01.webp`;
 export const DOOR_URL = `${BASE}/porta_madeira_01.webp`;
 export const WINDOW_URL = `${BASE}/janela_madeira_01.webp`;
-/** Altura das coisas, em metros (para as sombras: quanto mais alto, mais longe ela vai). */
-export const HOUSE_HEIGHT_M = 4;
-/** Espessura das paredes, em quadrados (o desenho e a luz usam a mesma). */
-export const WALL_THICKNESS = 0.25;

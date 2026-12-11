@@ -29,6 +29,40 @@ export interface House {
   /** Cor de cada material (hex); sem: a cor natural da textura. */
   colors?: { floor?: number; roof?: number; wall?: number };
   openings: Opening[];
+  /** As medidas (sem: as padrão, em HOUSE_DEFAULTS). Ver houseDims(). */
+  wallHeight?: number;
+  wallThickness?: number;
+  roofShape?: RoofShape;
+  roofPitch?: number;
+  eave?: number;
+}
+
+/** Formatos de telhado: quatro águas (padrão), duas águas (as pontas ficam em empena) e laje (plano, com mureta). */
+export type RoofShape = "quatro" | "duas" | "laje";
+
+/**
+ * As medidas padrão de uma casa. Alturas em metros; espessura e beiral em quadrados (1 quadrado = 1,5 m); inclinação
+ * do telhado em graus.
+ */
+export const HOUSE_DEFAULTS = { wallHeight: 3, wallThickness: 0.25, roofShape: "quatro" as RoofShape, roofPitch: 35, eave: 0.22 };
+
+/** Metros por quadrado da grade. */
+const M = 1.5;
+
+/**
+ * As medidas que valem numa casa, e as alturas que saem delas: `ridge` é o ponto mais alto do telhado (a cumeeira),
+ * o que a luz usa para saber se ilumina o telhado (só uma luz acima dele).
+ */
+export function houseDims(h: House) {
+  const d = { ...HOUSE_DEFAULTS, ...definedOnly({ wallHeight: h.wallHeight, wallThickness: h.wallThickness, roofShape: h.roofShape, roofPitch: h.roofPitch, eave: h.eave }) };
+  // O telhado sobe da parede até o meio do lado curto (mais o beiral), na inclinação escolhida. Laje: uma mureta.
+  const halfSpan = (Math.min(h.w, h.h) / 2 + d.eave) * M;
+  const rise = d.roofShape === "laje" ? 0.3 : halfSpan * Math.tan((d.roofPitch * Math.PI) / 180);
+  return { ...d, rise, ridge: d.wallHeight + rise };
+}
+
+function definedOnly<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
 /** Quantos quadrados tem um lado. */
@@ -92,6 +126,31 @@ export function hipRoof(x0: number, y0: number, x1: number, y1: number): Array<{
     { side: "n", facing: [0, -1], points: [x0, y0, x1, y0, cx, r0] },
     { side: "s", facing: [0, 1], points: [x1, y1, x0, y1, cx, r1] },
   ];
+}
+
+/**
+ * As águas de um telhado de duas águas: dois retângulos pelos lados compridos, a cumeeira no meio do lado curto.
+ * As pontas (empenas) não têm água: a parede sobe até a cumeeira.
+ */
+export function gableRoof(x0: number, y0: number, x1: number, y1: number): Array<{ points: number[]; facing: [number, number]; side: Side }> {
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  if (x1 - x0 >= y1 - y0)
+    return [
+      { side: "n", facing: [0, -1], points: [x0, y0, x1, y0, x1, cy, x0, cy] },
+      { side: "s", facing: [0, 1], points: [x1, y1, x0, y1, x0, cy, x1, cy] },
+    ];
+  return [
+    { side: "o", facing: [-1, 0], points: [x0, y1, x0, y0, cx, y0, cx, y1] },
+    { side: "l", facing: [1, 0], points: [x1, y0, x1, y1, cx, y1, cx, y0] },
+  ];
+}
+
+/** As águas do telhado no formato da casa. Laje: um plano só, virado para cima (`facing` [0, 0]). */
+export function roofPlanes(shape: RoofShape, x0: number, y0: number, x1: number, y1: number): Array<{ points: number[]; facing: [number, number]; side: Side }> {
+  if (shape === "duas") return gableRoof(x0, y0, x1, y1);
+  if (shape === "laje") return [{ side: "s", facing: [0, 0], points: [x0, y0, x1, y0, x1, y1, x0, y1] }];
+  return hipRoof(x0, y0, x1, y1);
 }
 
 /** A casa sob um ponto (em quadrados), a de cima primeiro. */
