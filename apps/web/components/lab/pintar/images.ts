@@ -81,15 +81,26 @@ export function drawFlame(size: number, color: number, seed: number) {
 }
 
 /** Lenha de fogueira vista de cima: toras em estrela, desenhadas por código. */
-export function drawLogs(size: number) {
+export function drawLogs(size: number, burnt = false) {
   const c = canvas(size, size);
   const ctx = c.getContext("2d")!;
   ctx.translate(size / 2, size / 2);
+  // Apagada: cinza no meio e a lenha mais escura, queimada.
+  if (burnt) {
+    const ash = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.22);
+    ash.addColorStop(0, "rgba(120,116,110,0.95)");
+    ash.addColorStop(0.7, "rgba(70,66,62,0.8)");
+    ash.addColorStop(1, "rgba(40,36,32,0)");
+    ctx.fillStyle = ash;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const n = 6;
   for (let i = 0; i < n; i++) {
     ctx.save();
     ctx.rotate((i / n) * Math.PI * 2 + 0.3);
-    ctx.fillStyle = i % 2 ? "#6b4a30" : "#5a3d27";
+    ctx.fillStyle = burnt ? (i % 2 ? "#3c2a1e" : "#33241a") : i % 2 ? "#6b4a30" : "#5a3d27";
     ctx.strokeStyle = "rgba(30,18,10,0.9)";
     ctx.lineWidth = size * 0.015;
     ctx.beginPath();
@@ -98,8 +109,39 @@ export function drawLogs(size: number) {
     ctx.stroke();
     // A ponta queimada.
     ctx.fillStyle = "#2a1c14";
-    ctx.fillRect(size * 0.05, -size * 0.045, size * 0.08, size * 0.09);
+    ctx.fillRect(size * 0.05, -size * 0.045, burnt ? size * 0.16 : size * 0.08, size * 0.09);
     ctx.restore();
   }
   return c;
+}
+
+/**
+ * Os desenhos feitos por código que o catálogo usa como imagem ("gerado:<nome>"), até a arte de verdade chegar.
+ * Um mod pode registrar outros aqui.
+ */
+export const GENERATED: Record<string, () => HTMLCanvasElement> = {
+  lenha: () => drawLogs(512),
+  "lenha-apagada": () => drawLogs(512, true),
+};
+
+/** A imagem de uma peça: arquivo, ou desenho gerado. */
+export async function loadPieceImage(url: string): Promise<Pixels> {
+  if (url.startsWith("gerado:")) {
+    const c = GENERATED[url.slice(7)]?.() ?? canvas(4, 4);
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    return { width: c.width, height: c.height, data: d.data };
+  }
+  return loadPixels(url);
+}
+
+/** Um endereço que o <img> entende (o desenho gerado vira uma imagem embutida, feita uma vez). */
+const thumbs = new Map<string, string>();
+export function imageUrl(url: string) {
+  if (!url.startsWith("gerado:")) return url;
+  let t = thumbs.get(url);
+  if (!t) {
+    t = GENERATED[url.slice(7)]?.().toDataURL() ?? "";
+    thumbs.set(url, t);
+  }
+  return t;
 }

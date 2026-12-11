@@ -2,13 +2,27 @@
 
 import { Icon, type IconName } from "@fellowship/ui";
 import { useEffect, useRef, useState } from "react";
-import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, lightById, ROOFS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
+import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, assetById, lightById, pieceState, ROOFS, setPieceEdit, TERRAINS, TERRAIN_IDS, type PieceEdit } from "@/lib/map/paint/catalog";
+import { stateList } from "@/lib/map/paint/pieces";
+import { imageUrl } from "./images";
+import { ObjectMenu } from "./ObjectMenu";
+import { VolumeEditor } from "./VolumeEditor";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
 import { PaintMap, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
 
 /** Uma cor (número) como "#rrggbb", o formato do seletor de cor. */
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
+
+/** Os ajustes do editor de volumes, guardados no navegador: { "peça:estado": ajuste }. */
+const EDITS_KEY = "lab:pintar:pecas:v1";
+function loadEdits(): Record<string, PieceEdit> {
+  try {
+    return JSON.parse(localStorage.getItem(EDITS_KEY) ?? "{}") as Record<string, PieceEdit>;
+  } catch {
+    return {};
+  }
+}
 
 // Laboratório de pintura de mapas: o painel à esquerda escolhe a ferramenta; o mapa (PaintMap) faz o resto.
 // Nada vai ao banco: o mapa fica guardado neste navegador e "Baixar imagem" salva o PNG.
@@ -82,10 +96,20 @@ export function LabPintar() {
   const [roof, setRoof] = useState(ROOFS[0]!.id);
   const [roofs, setRoofs] = useState(true);
   const [colors, setColors] = useState<{ floor?: number; roof?: number; wall?: number }>({});
+  // O menu do objeto (clique direito) e o editor de volumes aberto (peça e estado).
+  const [menu, setMenu] = useState<{ x: number; y: number; id: number } | null>(null);
+  const [editing, setEditing] = useState<{ asset: string; state: string } | null>(null);
+  // O mapa pronto, para o que é desenhado (o menu) não ler o ref durante o render.
+  const [mapObj, setMapObj] = useState<PaintMap | null>(null);
 
   useEffect(() => {
     let alive = true;
     let made: PaintMap | null = null;
+    // Os ajustes de volumes já feitos valem antes de o mapa abrir.
+    for (const [key, edit] of Object.entries(loadEdits())) {
+      const [a, st] = key.split(":");
+      if (a && st) setPieceEdit(a, st, edit);
+    }
     if (host.current)
       PaintMap.create(host.current, (s) => {
         if (alive) setStatus(s);
@@ -94,6 +118,8 @@ export function LabPintar() {
           if (!alive) return m.destroy();
           made = m;
           map.current = m;
+          m.onObjectMenu = (o) => setMenu(o);
+          setMapObj(m);
           setHour(m.currentHour);
           setReady(true);
         },
@@ -127,7 +153,7 @@ export function LabPintar() {
   const houseId = status?.selectedHouse?.id ?? null;
   // Os valores dos controles da seleção (os do objeto ou da luz, ou os do catálogo quando não foram mudados).
   const selAsset = status?.selected ? ASSETS.find((a) => a.id === status.selected!.asset) : undefined;
-  const selHeight = status?.selected?.height ?? selAsset?.height ?? 1;
+  const selHeight = status?.selected?.height ?? (selAsset ? pieceState(selAsset, status?.selected?.state).height : 1);
   const lv = status?.lightValues ?? null;
   const [lastHouse, setLastHouse] = useState<number | null>(null);
   if (houseId !== lastHouse) {
@@ -231,7 +257,7 @@ export function LabPintar() {
               {ASSETS.map((a) => (
                 <button key={a.id} type="button" role="radio" aria-checked={asset === a.id} className={styles.asset} onClick={() => setAsset(a.id)} title={a.label}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={a.url} alt="" />
+                  <img src={imageUrl(a.url)} alt="" />
                   <span>{a.label}</span>
                 </button>
               ))}
@@ -261,8 +287,22 @@ export function LabPintar() {
                 Apagar
               </button>
             </div>
+            {selAsset && stateList(selAsset).length > 1 && (
+              <div className={styles.chips} role="radiogroup" aria-label="Estado">
+                {stateList(selAsset).map((st) => (
+                  <button key={st.id} type="button" role="radio" aria-checked={pieceState(selAsset, status.selected!.state).id === st.id} className={styles.chip} onClick={() => map.current?.setObjectState(status.selected!.id, st.id)}>
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {selAsset && (
+              <button type="button" className={styles.ghost} onClick={() => setEditing({ asset: selAsset.id, state: pieceState(selAsset, status.selected!.state).id })}>
+                Volumes e luz…
+              </button>
+            )}
             <label className={styles.field}>
-              <span>Altura: {selHeight.toLocaleString("pt-BR")} m</span>
+              <span>Altura: {selHeight.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} m</span>
               <input type="range" min={0.1} max={10} step={0.1} value={selHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedHeight(Number(e.target.value))} />
             </label>
             <p className={styles.muted}>Luz mais baixa que o objeto não ilumina o topo dele, e ele faz sombra nela.</p>
@@ -510,6 +550,43 @@ export function LabPintar() {
         {!ready && !failed && <p className={styles.loading}>Preparando as texturas…</p>}
         {failed && <p className={styles.loading}>Não abriu: {failed}</p>}
       </div>
+      {menu && <PieceMenu menu={menu} map={mapObj} onEdit={setEditing} onClose={() => setMenu(null)} />}
+      {editing && assetById(editing.asset) && (
+        <VolumeEditor
+          def={assetById(editing.asset)!}
+          stateId={editing.state}
+          onClose={() => setEditing(null)}
+          onApply={(edit) => {
+            setPieceEdit(editing.asset, editing.state, edit);
+            const all = loadEdits();
+            const key = `${editing.asset}:${editing.state}`;
+            if (edit) all[key] = edit;
+            else delete all[key];
+            try {
+              localStorage.setItem(EDITS_KEY, JSON.stringify(all));
+            } catch {
+              // Sem espaço ou bloqueado: vale só até fechar a página.
+            }
+            map.current?.refreshPiece(editing.asset);
+          }}
+        />
+      )}
     </main>
   );
+}
+
+/** O menu radial de um objeto: os estados da peça e as ações. */
+function PieceMenu({ menu, map, onEdit, onClose }: { menu: { x: number; y: number; id: number }; map: PaintMap | null; onEdit: (e: { asset: string; state: string }) => void; onClose: () => void }) {
+  const o = map?.objectById(menu.id);
+  const def = o ? assetById(o.asset) : undefined;
+  if (!map || !o || !def) return null;
+  const current = pieceState(def, o.state).id;
+  const states = stateList(def);
+  const items = [
+    ...(states.length > 1 ? states.map((st) => ({ id: `estado:${st.id}`, label: st.label, active: st.id === current, onSelect: () => map.setObjectState(o.id, st.id) })) : []),
+    { id: "volumes", label: "Volumes e luz…", onSelect: () => onEdit({ asset: def.id, state: current }) },
+    { id: "girar", label: "Girar 45°", onSelect: () => map.rotateSelected(45) },
+    { id: "apagar", label: "Apagar", danger: true, onSelect: () => map.deleteSelected() },
+  ];
+  return <ObjectMenu x={menu.x} y={menu.y} title={def.label} items={items} onClose={onClose} />;
 }

@@ -194,6 +194,17 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
 - ✅ Bordas da luz suaves (o mapa de luz passa por um desfoque leve) e a parede inteira recebe a luz do lado de cá.
 - ✅ O relevo do chão usa uma luz fixa (de cima, à esquerda): a textura não "anda" com a hora do dia.
 - ✅ Cores das casas: além da paleta, qualquer cor (seletor do sistema, aceita hexadecimal).
+- ✅ **Peças com estados e volumes** (`lib/map/paint/pieces.ts`, com testes). Uma peça pode ter vários estados (outra
+  imagem, outra luz, outros volumes): a fogueira acesa, apagada ou com fogo mágico; no futuro, o lobo parado, andando ou
+  atacando, a espada na bainha ou fora. Troca pelo **menu radial** (clique direito no objeto, sem arrastar) ou no painel.
+  Os **volumes** são o 3D dentro do 2D: formas (retângulo, círculo, contorno) sobre a imagem, cada uma entre uma altura
+  de baixo e uma de cima. A luz nessa faixa é bloqueada; acima ou abaixo, passa (o modelo do Wall Height do Foundry,
+  com baixo e cima; o contorno automático é como o "criar oclusor a partir do sprite" do Godot). A carroça: rodas de 0 a
+  0,9 m, caçamba de 0,6 a 1,2 m (a lamparina no chão passa por baixo da caçamba, não pelas rodas).
+- ✅ **Editor de volumes e luz** ("Volumes e luz…" no menu do objeto): vista de cima (mover, mudar o tamanho, pontos do
+  contorno, ponto da luz) e vista de lado (arrastar as alturas). No laboratório os ajustes ficam no navegador; "Copiar
+  como código" dá o trecho para o catálogo. Na Forja, irão para o banco com a peça (e o compêndio liga a criatura às
+  peças dela).
 - ✅ Pincéis de árvores e detalhes com variação de tamanho e de cor.
 - ✅ **Casas** (ferramenta Casas): desenha-se o retângulo na grade e saem o piso, as paredes e o telhado de quatro
   águas, iluminado pela hora do dia (cada água clareia ou escurece conforme está virada para o sol), com sombra.

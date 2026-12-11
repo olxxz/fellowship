@@ -10,14 +10,15 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, DETAIL_SETS, FLOORS, HOUSE_HEIGHT_M, KIND_ORDER, WALL_THICKNESS, LIGHTS, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, DETAIL_SETS, FLOORS, HOUSE_HEIGHT_M, KIND_ORDER, WALL_THICKNESS, LIGHTS, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
 import { houseAt, nearestWallCell, sideLength, sideLine, toggleOpening, wallPieces, type House } from "@/lib/map/paint/houses";
-import { boxSegments, circleSegments, falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
+import { falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
+import { blocks, scaleVolumes, stateList, volumeSegments } from "@/lib/map/paint/pieces";
 import { cleanAlpha, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
 import { fbm, noise2 } from "@/lib/map/worldgen";
 import { HouseLayer } from "./HouseLayer";
-import { canvas, drawFlame, drawLogs, loadPixels } from "./images";
+import { canvas, drawFlame, drawLogs, loadPieceImage, loadPixels } from "./images";
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
 
 export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover";
@@ -40,6 +41,8 @@ export interface MapObject {
   tint?: number;
   /** Altura em metros (sem: a do catálogo). */
   height?: number;
+  /** O estado da peça (a fogueira apagada, o lobo dormindo). Sem: o primeiro. */
+  state?: string;
 }
 
 /** Uma luz no mapa (tocha, fogueira…): o tipo vem de LIGHTS (catálogo). */
@@ -63,6 +66,8 @@ export interface MapLight {
   flame?: boolean;
   /** Presa a um objeto: anda com ele e, sem altura própria, fica na altura dele (a tocha no poste). */
   attachedTo?: number;
+  /** A luz é do estado da peça (a chama da fogueira acesa): some ou muda quando o estado muda. */
+  owned?: boolean;
 }
 
 /** O que a interface precisa saber do editor (para os botões de desfazer e o objeto selecionado). */
@@ -129,8 +134,8 @@ async function loadTerrain(id: TerrainId): Promise<Pixels> {
 }
 
 /** Um recorte limpo (sem poeira) e a sombra dele (a silhueta borrada), em canvas. */
-async function loadSprite(def: AssetDef) {
-  const raw = await loadPixels(def.url);
+async function loadSprite(def: AssetDef, url: string) {
+  const raw = await loadPieceImage(url);
   // Poeira: pedaços menores que 0,05% da imagem (no mínimo 6 px) somem.
   const clean = cleanAlpha(raw, Math.max(6, Math.round(raw.width * raw.height * 0.0005)));
   const img = canvas(clean.width, clean.height);
@@ -283,7 +288,12 @@ export class PaintMap {
   private showGrid = true;
   private selected: number | null = null;
   private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
-  private pan: { x: number; y: number; vx: number; vy: number } | null = null;
+  private pan: { x: number; y: number; vx: number; vy: number; button: number } | null = null;
+  /**
+   * Quem mostra o menu do objeto (clique direito sem arrastar): a interface põe a função aqui. Recebe a posição na
+   * tela e o objeto (já selecionado).
+   */
+  onObjectMenu: ((m: { x: number; y: number; id: number }) => void) | null = null;
   private pointer: [number, number] | null = null;
   private spaceDown = false;
   private readonly rand = seeded(Date.now() & 0xffff);
@@ -304,7 +314,8 @@ export class PaintMap {
     fires.set("lenha", P.Texture.from(drawLogs(256)));
     const [terrains, sprites, houses] = await Promise.all([
       Promise.all(TERRAIN_IDS.map(loadTerrain)),
-      Promise.all(ASSETS.map(async (a) => [a, await loadSprite(a)] as const)),
+      // Uma imagem para cada estado de cada peça (chave "peça:estado").
+      Promise.all(ASSETS.flatMap((a) => stateList(a).map(async (st) => [`${a.id}:${st.id}`, a, await loadSprite(a, pieceState(a, st.id).url)] as const))),
       HouseLayer.load(P),
     ]);
     return new PaintMap(P, app, terrains, sprites, houses, fires, onStatus);
@@ -314,7 +325,7 @@ export class PaintMap {
     P: typeof PIXI,
     app: PIXI.Application,
     terrains: Pixels[],
-    sprites: ReadonlyArray<readonly [AssetDef, Awaited<ReturnType<typeof loadSprite>>]>,
+    sprites: ReadonlyArray<readonly [string, AssetDef, Awaited<ReturnType<typeof loadSprite>>]>,
     houseLayer: HouseLayer,
     fires: Map<string, PIXI.Texture>,
     onStatus: (s: PaintStatus) => void,
@@ -339,10 +350,10 @@ export class PaintMap {
           autoGenerateMipmaps: true,
         }),
     );
-    for (const [def, s] of sprites) {
+    for (const [key, def, s] of sprites) {
       const tex = new P.Texture({ source: new P.CanvasSource({ resource: s.img, autoGenerateMipmaps: true }) });
       const shadow = s.shadow ? new P.Texture({ source: new P.CanvasSource({ resource: s.shadow, autoGenerateMipmaps: true }) }) : null;
-      this.sprites.set(def.id, { tex, shadow, pad: s.pad, def });
+      this.sprites.set(key, { tex, shadow, pad: s.pad, def });
     }
 
     this.view = new P.Container();
@@ -754,7 +765,7 @@ export class PaintMap {
   private lightProps(l: MapLight) {
     const def = lightById(l.kind)!;
     const host = l.attachedTo === undefined ? undefined : this.objects.find((o) => o.id === l.attachedTo);
-    const height = l.height ?? (host ? this.objectHeight(host) : def.height);
+    const height = l.height ?? (host ? this.hostLight(host, l)?.height : undefined) ?? (host ? this.objectHeight(host) : def.height);
     // Pureza: mistura a cor com o branco.
     const base = l.color ?? def.color;
     const sat = l.saturation ?? 1;
@@ -768,6 +779,44 @@ export class PaintMap {
     const p = this.lightProps(l);
     return { height: p.height, radius: p.radius / CELL, color: l.color ?? p.def.color, intensity: p.intensity, saturation: l.saturation ?? 1, flame: !!p.def.flame && l.flame !== false, attached: l.attachedTo !== undefined };
   }
+  /**
+   * A luz que o estado da peça define (ponto em frações da imagem e altura), para as luzes `owned`; a altura acompanha
+   * a altura que o mestre deu ao objeto.
+   */
+  private hostLight(host: MapObject, l: MapLight) {
+    if (!l.owned) return null;
+    const def = assetById(host.asset);
+    const pl = def ? pieceState(def, host.state).light : null;
+    if (!def || !pl) return null;
+    const scale = host.height === undefined ? 1 : host.height / pieceState(def, host.state).height;
+    return { x: pl.x ?? 0, y: pl.y ?? 0, height: pl.height === undefined ? undefined : pl.height * scale };
+  }
+  /** Onde fica a luz presa: no ponto que o estado diz (girado com o objeto) ou no centro dele. */
+  private hostPoint(host: MapObject, l: MapLight): [number, number] {
+    const hl = this.hostLight(host, l);
+    const s = this.spriteOf(host);
+    const def = assetById(host.asset);
+    if (!hl || !s || !def || (hl.x === 0 && hl.y === 0)) return [host.x, host.y];
+    const w = def.size * CELL * host.scale;
+    const lx = hl.x * w;
+    const ly = (hl.y * w * s.tex.height) / s.tex.width;
+    const c = Math.cos(host.rot);
+    const sn = Math.sin(host.rot);
+    return [host.x + lx * c - ly * sn, host.y + lx * sn + ly * c];
+  }
+  /** Troca as luzes que vêm do estado da peça (tira as antigas, põe a do estado atual). */
+  private ownLights(o: MapObject) {
+    this.lights = this.lights.filter((l) => !(l.owned && l.attachedTo === o.id));
+    const def = assetById(o.asset);
+    const pl = def ? pieceState(def, o.state).light : null;
+    if (pl && lightById(pl.kind)) {
+      const l: MapLight = { id: this.nextId++, kind: pl.kind, x: o.x, y: o.y, attachedTo: o.id, owned: true, color: pl.color };
+      [l.x, l.y] = this.hostPoint(o, l);
+      this.lights.push(l);
+    }
+    this.syncLights();
+  }
+
   /** O desenho da chama de uma luz (o do tipo; com outra cor, uma chama nova daquela cor, feita uma vez só). */
   private flameKey(l: MapLight, color: number): string | null {
     const def = lightById(l.kind);
@@ -778,7 +827,20 @@ export class PaintMap {
     return key;
   }
   private objectHeight(o: MapObject) {
-    return o.height ?? assetById(o.asset)?.height ?? 1;
+    const def = assetById(o.asset);
+    return o.height ?? (def ? pieceState(def, o.state).height : 1);
+  }
+  /** O desenho de um objeto no estado em que ele está. */
+  private spriteOf(o: MapObject) {
+    const def = assetById(o.asset);
+    return def ? this.sprites.get(`${o.asset}:${pieceState(def, o.state).id}`) : undefined;
+  }
+  /** Os volumes do objeto no estado dele, com a altura que o mestre deu (baixo e cima na mesma proporção). */
+  private objectVolumes(o: MapObject) {
+    const def = assetById(o.asset);
+    if (!def) return [];
+    const st = pieceState(def, o.state);
+    return scaleVolumes(st.volumes, o.height === undefined ? 1 : o.height / st.height);
   }
 
   /** Um brilho (sprite do degradê, recortado pelo que a luz alcança) para cada luz. */
@@ -837,7 +899,7 @@ export class PaintMap {
           parent.addChild(sp);
           return sp;
         };
-        f = { base: make(def.logs && l.flame !== false ? "lenha" : null, this.layers.objeto), flame: make(key, this.flameLayer), key };
+        f = { base: make(def.logs && l.flame !== false && l.attachedTo === undefined ? "lenha" : null, this.layers.objeto), flame: make(key, this.flameLayer), key };
         this.flames.set(l.id, f);
       }
       if (f.base) {
@@ -855,7 +917,7 @@ export class PaintMap {
    * Os obstáculos para uma luz a `height` metros: as paredes das casas (janela e porta aberta são vãos), e os objetos
    * mais altos que a luz (as rodas da carroça, o tronco da árvore, a cabana pronta).
    */
-  private blockersFor(height: number, lx: number, ly: number): Segment[] {
+  private blockersFor(height: number, lx: number, ly: number, except?: number): Segment[] {
     const out: Segment[] = [];
     // A parede tem espessura: a linha que bloqueia fica na face de LÁ (longe da luz), para a parede inteira receber a
     // luz do lado de cá (antes só a metade de cá acendia). Nas quinas, a linha passa um pouco da ponta para não abrir fresta.
@@ -877,21 +939,16 @@ export class PaintMap {
         }
       }
     }
+    // Os volumes dos objetos que estão na altura da luz (a luz acima ou abaixo de um volume passa). O objeto em que a
+    // luz está presa não conta: ela está nele (a lanterna pendurada dentro da copa).
     for (const o of this.objects) {
+      if (o.id === except) continue;
       const def = assetById(o.asset);
-      if (!def || this.objectHeight(o) <= height) continue;
-      const tex = this.sprites.get(o.asset)?.tex;
-      if (!tex) continue;
+      const tex = this.spriteOf(o)?.tex;
+      if (!def || !tex) continue;
       const w = def.size * CELL * o.scale;
-      const hgt = (w * tex.height) / tex.width;
-      const c = Math.cos(o.rot);
-      const sn = Math.sin(o.rot);
-      if (def.trunk) out.push(...circleSegments(o.x, o.y, def.trunk * w));
-      for (const [bx, by, bw, bh] of def.blockers ?? []) {
-        const lx = bx * w;
-        const ly = by * hgt;
-        out.push(...boxSegments(o.x + lx * c - ly * sn, o.y + lx * sn + ly * c, (bw * w) / 2, (bh * hgt) / 2, o.rot));
-      }
+      const at = { x: o.x, y: o.y, rot: o.rot, w, h: (w * tex.height) / tex.width };
+      for (const v of this.objectVolumes(o)) if (blocks(v, height)) out.push(...volumeSegments(v, at));
     }
     return out;
   }
@@ -902,7 +959,7 @@ export class PaintMap {
     for (const l of this.lights) {
       if (!lightById(l.kind)) continue;
       const { height, radius } = this.lightProps(l);
-      const poly = visibilityPolygon(l.x, l.y, radius, this.blockersFor(height, l.x, l.y));
+      const poly = visibilityPolygon(l.x, l.y, radius, this.blockersFor(height, l.x, l.y, l.attachedTo));
       this.reach.set(l.id, poly);
       const g = this.glows.get(l.id);
       if (g) g.mask.clear().poly(poly.map((v) => v / LM), true).fill(0xffffff);
@@ -932,7 +989,7 @@ export class PaintMap {
   /** O ponto cai no miolo da imagem do objeto (80% do retângulo, girado com ele)? */
   private covers(o: MapObject, x: number, y: number) {
     const def = assetById(o.asset);
-    const tex = this.sprites.get(o.asset)?.tex;
+    const tex = this.spriteOf(o)?.tex;
     if (!def || !tex || def.kind === "detalhe") return false;
     const w = def.size * CELL * o.scale;
     const h = (w * tex.height) / tex.width;
@@ -986,10 +1043,13 @@ export class PaintMap {
       if (!def || !sp) continue;
       // Presa a um objeto: anda junto (o objeto pode estar sendo arrastado).
       const host = l.attachedTo === undefined ? undefined : this.objects.find((o) => o.id === l.attachedTo);
-      if (host && (host.x !== l.x || host.y !== l.y)) {
-        l.x = host.x;
-        l.y = host.y;
-        this.syncLights();
+      if (host) {
+        const [px, py] = this.hostPoint(host, l);
+        if (px !== l.x || py !== l.y) {
+          l.x = px;
+          l.y = py;
+          this.syncLights();
+        }
       }
       const props = this.lightProps(l);
       const base = (props.radius * 2) / LM / 128;
@@ -1099,6 +1159,34 @@ export class PaintMap {
     this.syncLights();
     this.changed();
   }
+  /** Um objeto pelo id (para a interface ler o estado dele). */
+  objectById(id: number) {
+    return this.objects.find((o) => o.id === id);
+  }
+  /** Troca o estado de um objeto (a fogueira apagada, o lobo dormindo): o desenho, os volumes e a luz que vem dele. */
+  setObjectState(id: number, state: string) {
+    const o = this.objects.find((x) => x.id === id);
+    if (!o || o.state === state) return;
+    this.pushUndo();
+    o.state = state;
+    this.redrawObject(o);
+    this.ownLights(o);
+    this.changed();
+  }
+  /** Depois de mudar volumes ou a luz de uma peça no editor: refaz as luzes dos objetos dela e a oclusão. */
+  refreshPiece(asset: string) {
+    for (const o of this.objects) if (o.asset === asset) this.ownLights(o);
+    this.changed();
+  }
+  /** O desenho do objeto de novo (outra textura), no mesmo lugar da pilha. */
+  private redrawObject(o: MapObject) {
+    const v = this.shown.get(o.id);
+    const s = this.spriteOf(o);
+    if (!v || !s) return;
+    v.sprite.texture = s.tex;
+    if (v.shadow && s.shadow) v.shadow.texture = s.shadow;
+    this.placeShown(o);
+  }
   /** Solta a luz selecionada do objeto: ela fica onde está, com a altura que tinha. */
   detachSelectedLight() {
     const l = this.lights.find((x) => x.id === this.selectedLight);
@@ -1167,7 +1255,7 @@ export class PaintMap {
   }
 
   private showObject(o: MapObject) {
-    const s = this.sprites.get(o.asset);
+    const s = this.spriteOf(o);
     if (!s) return;
     const sprite = new this.P.Sprite(s.tex);
     sprite.anchor.set(0.5);
@@ -1185,7 +1273,7 @@ export class PaintMap {
 
   /** Põe o desenho de um objeto onde ele está (posição, giro, tamanho e a sombra sempre para o mesmo lado). */
   private placeShown(o: MapObject) {
-    const s = this.sprites.get(o.asset);
+    const s = this.spriteOf(o);
     const v = this.shown.get(o.id);
     if (!s || !v) return;
     const k = (s.def.size * CELL * o.scale) / s.tex.width;
@@ -1226,7 +1314,7 @@ export class PaintMap {
     let found: MapObject | null = null;
     let foundRank = -1;
     for (const o of this.objects) {
-      const s = this.sprites.get(o.asset);
+      const s = this.spriteOf(o);
       if (!s) continue;
       const rank = KIND_ORDER.indexOf(s.def.kind);
       if (rank < foundRank) continue;
@@ -1372,7 +1460,7 @@ export class PaintMap {
     const line = 2 / k;
     const sel = this.objects.find((o) => o.id === this.selected);
     if (sel) {
-      const s = this.sprites.get(sel.asset)!;
+      const s = this.spriteOf(sel)!;
       const sc = (s.def.size * CELL * sel.scale) / s.tex.width;
       const hw = (s.tex.width * sc) / 2;
       const hh = (s.tex.height * sc) / 2;
@@ -1442,7 +1530,7 @@ export class PaintMap {
       const w = this.toWorld(e);
       // Botão do meio, o direito, o espaço apertado ou a ferramenta Mover: arrasta a vista.
       if (e.button === 1 || e.button === 2 || this.spaceDown || this.tool === "mover") {
-        this.pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y };
+        this.pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, button: e.button };
         el.style.cursor = "grabbing";
         return;
       }
@@ -1472,12 +1560,8 @@ export class PaintMap {
           this.pushUndo();
           // O objeto novo fica selecionado: R gira, + e − mudam o tamanho, sem trocar de ferramenta.
           const o = this.addObject(this.placeAsset, w[0], w[1], 0, 1);
-          // Objeto que já vem com luz (a fogueira acesa): a luz entra presa nele.
-          const lit = assetById(o.asset)?.light;
-          if (lit && lightById(lit)) {
-            this.lights.push({ id: this.nextId++, kind: lit, x: o.x, y: o.y, attachedTo: o.id });
-            this.syncLights();
-          }
+          // Peça que já vem com luz (a fogueira acesa): a luz entra presa nela.
+          this.ownLights(o);
           this.select(o.id);
           this.changed();
           break;
@@ -1611,8 +1695,17 @@ export class PaintMap {
         st.last = w;
       }
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
       if (this.pan) {
+        // Clique direito sem arrastar, em cima de um objeto: abre o menu dele (estados, volumes, apagar).
+        const still = Math.hypot(e.clientX - this.pan.x, e.clientY - this.pan.y) < 5;
+        if (this.pan.button === 2 && still && e.type === "pointerup") {
+          const o = this.hit(...this.toWorld(e));
+          if (o && assetById(o.asset)?.kind !== "detalhe") {
+            this.select(o.id);
+            this.onObjectMenu?.({ x: e.clientX, y: e.clientY, id: o.id });
+          }
+        }
         this.pan = null;
         this.app.canvas.style.cursor = this.tool === "mover" ? "grab" : this.tool === "selecionar" ? "default" : "crosshair";
         return;

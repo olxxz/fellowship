@@ -291,3 +291,193 @@ $gold: #d4a24c
   &:focus-visible
     outline: 2px solid #a99cf5
     outline-offset: 2px
+
+// ── Menu do objeto (radial): os botões em volta do ponteiro. Só aparece (fade), sem crescer.
+.menuBackdrop
+  position: fixed
+  inset: 0
+  z-index: 40
+
+.radial
+  position: fixed
+  width: 0
+  height: 0
+  animation: fadeIn 0.14s ease-out
+
+.radialTitle
+  position: absolute
+  transform: translate(-50%, -50%)
+  padding: 6px 10px
+  border-radius: 999px
+  background: rgba(18, 17, 22, 0.92)
+  border: 1px solid $line
+  color: $muted
+  font-size: 12px
+  white-space: nowrap
+  pointer-events: none
+
+.radialItem
+  position: absolute
+  transform: translate(-50%, -50%)
+  min-height: 36px
+  padding: 6px 14px
+  border-radius: 999px
+  border: 1px solid $line
+  background: $btn
+  color: $ink
+  font: inherit
+  font-size: 13px
+  white-space: nowrap
+  cursor: pointer
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45)
+  &:hover
+    border-color: $muted
+  &[aria-checked="true"]
+    border-color: $gold
+    color: $gold
+  &[data-danger]
+    color: #f08c84
+  &:focus-visible
+    outline: 2px solid #a99cf5
+    outline-offset: 2px
+
+@keyframes fadeIn
+  from
+    opacity: 0
+  to
+    opacity: 1
+
+// ── Editor de volumes (janela por cima de tudo).
+.dialogBackdrop
+  position: fixed
+  inset: 0
+  z-index: 50
+  display: grid
+  place-items: center
+  padding: 16px
+  background: rgba(8, 8, 12, 0.6)
+  animation: fadeIn 0.14s ease-out
+
+.dialog
+  width: min(980px, 100%)
+  max-height: calc(100dvh - 32px)
+  overflow: auto
+  display: grid
+  gap: 14px
+  padding: 18px
+  border-radius: 14px
+  background: $bg
+  border: 1px solid $line
+  color: $ink
+  h2
+    margin: 0 0 4px
+    font-size: 18px
+  p
+    margin: 0
+
+.editorViews
+  display: grid
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr)
+  align-items: start
+  gap: 12px
+  @media (max-width: 700px)
+    grid-template-columns: minmax(0, 1fr)
+  figure
+    margin: 0
+    display: grid
+    gap: 6px
+  figcaption
+    color: $muted
+    font-size: 12px
+
+.topView, .sideView
+  width: 100%
+  border-radius: 10px
+  border: 1px solid $line
+  background: repeating-conic-gradient(#1d1c22 0% 25%, #17161b 0% 50%) 0 0 / 20px 20px
+  touch-action: none
+  user-select: none
+
+.topView
+  display: block
+  height: auto
+  max-height: 56dvh
+
+.sideView
+  display: block
+  height: min(56dvh, 420px)
+
+.shape
+  fill: rgba(110, 170, 255, 0.28)
+  stroke: #6eaaff
+  stroke-width: 0.004
+  cursor: move
+  &[data-suspended]
+    fill: rgba(212, 162, 76, 0.24)
+    stroke: $gold
+  &[data-selected]
+    stroke-width: 0.008
+    fill-opacity: 0.4
+
+.handle
+  fill: #fff
+  stroke: #121116
+  stroke-width: 0.004
+  cursor: nwse-resize
+
+.lightDot
+  fill: #ffd27a
+  stroke: #121116
+  stroke-width: 0.004
+  cursor: grab
+
+.sideGrid
+  stroke: #2a2930
+  stroke-width: 0.01
+
+.sideGround
+  stroke: #6b6a74
+  stroke-width: 0.03
+
+.sideBar
+  rect:first-child
+    fill: rgba(110, 170, 255, 0.35)
+    stroke: #6eaaff
+    stroke-width: 0.006
+  &[data-selected] rect:first-child
+    fill: rgba(212, 162, 76, 0.45)
+    stroke: $gold
+
+.sideEdge
+  fill: transparent
+  cursor: ns-resize
+  &:hover
+    fill: rgba(255, 255, 255, 0.25)
+
+.editorPanel
+  display: grid
+  gap: 12px
+
+.dialogHead
+  display: grid
+  gap: 4px
+
+.dialogFoot
+  display: flex
+  flex-wrap: wrap
+  gap: 8px
+  align-items: center
+
+.spacer
+  flex: 1
+
+.sideWrap
+  position: relative
+
+.sideLabel
+  position: absolute
+  left: 6px
+  transform: translateY(-100%)
+  color: $muted
+  font-size: 11px
+  pointer-events: none

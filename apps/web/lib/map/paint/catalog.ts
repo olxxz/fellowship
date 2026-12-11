@@ -3,6 +3,8 @@
 //
 // Escala: 1 quadrado da grade = 1,5 m = 256 px na arte. O tamanho de cada objeto vem em quadrados.
 
+import { pieceHeight, resolveState, type PieceBase, type PieceLight, type ResolvedState, type Volume } from "./pieces";
+
 /** Quantos pixels da arte cabem num quadrado da grade. */
 export const CELL = 256;
 
@@ -38,41 +40,60 @@ export const TERRAINS: Record<TerrainId, TerrainDef> = {
 export type AssetKind = "detalhe" | "objeto" | "estrutura" | "arvore";
 export const KIND_ORDER: AssetKind[] = ["detalhe", "objeto", "estrutura", "arvore"];
 
-export interface AssetDef {
+/**
+ * Uma peça do catálogo: imagem, tamanho, volumes (o que ocupa espaço e entre que alturas), a luz que vem junto e os
+ * estados (outra imagem, outra luz). O formato das peças está em `pieces.ts`.
+ * `url` pode ser "gerado:<nome>" para um desenho feito por código (`images.ts`), até a arte de verdade chegar.
+ */
+export interface AssetDef extends PieceBase {
   id: string;
-  label: string;
-  url: string;
   kind: AssetKind;
   /** Largura em quadrados (a altura segue a proporção da imagem). */
   size: number;
-  /** Altura em metros (padrão; cada objeto pode mudar). Luz mais baixa que isto não ilumina o topo dele. */
-  height: number;
-  /**
-   * O que bloqueia a luz de quem está mais baixo que o objeto, em frações da imagem (centro em 0, de −0,5 a 0,5):
-   * retângulos [x, y, largura, altura] (as rodas da carroça, as paredes da cabana) ou o raio do tronco (árvores).
-   */
-  blockers?: Array<[number, number, number, number]>;
-  trunk?: number;
-  /** Uma luz que vem junto ao pôr o objeto (o id de um tipo de luz): a fogueira já acesa, o poste com lampião. */
-  light?: string;
 }
 
+const rect = (x: number, y: number, w: number, h: number, bottom: number, top: number, label?: string): Volume => ({ shape: { type: "rect", x, y, w, h }, bottom, top, label });
+const circle = (x: number, y: number, r: number, bottom: number, top: number, label?: string): Volume => ({ shape: { type: "circle", x, y, r }, bottom, top, label });
+
 export const ASSETS: AssetDef[] = [
-  { id: "carvalho", label: "Carvalho", url: `${BASE}/arvore_carvalho_01.webp`, kind: "arvore", size: 3, height: 6, trunk: 0.05 },
-  { id: "cabana", label: "Cabana de palha", url: `${BASE}/estrutura_cabana_palha_01.webp`, kind: "estrutura", size: 3, height: 4, blockers: [[0, 0, 0.86, 0.9]] },
+  {
+    id: "carvalho",
+    label: "Carvalho",
+    url: `${BASE}/arvore_carvalho_01.webp`,
+    kind: "arvore",
+    size: 3,
+    // O tronco até 3 m; dali para cima, a copa (o lampião alto perto da árvore faz sombra da copa no chão).
+    volumes: [circle(0, 0, 0.05, 0, 3, "tronco"), circle(0, 0, 0.4, 3, 6, "copa")],
+  },
+  { id: "cabana", label: "Cabana de palha", url: `${BASE}/estrutura_cabana_palha_01.webp`, kind: "estrutura", size: 3, volumes: [rect(0, 0, 0.86, 0.9, 0, 4, "paredes")] },
   {
     id: "carroca",
     label: "Carroça",
     url: `${BASE}/prop_carroca_01.webp`,
     kind: "objeto",
     size: 2,
-    height: 1.2,
-    // As quatro rodas (a caçamba fica no alto: a luz de baixo passa por baixo dela, mas não pelas rodas).
-    blockers: [
-      [-0.24, 0.02, 0.05, 0.18],
-      [0.24, 0.02, 0.05, 0.18],
-      [-0.24, 0.31, 0.05, 0.18],
-      [0.24, 0.31, 0.05, 0.18],
+    // As rodas vão do chão; a caçamba fica no alto: a luz de baixo passa por baixo dela, mas não pelas rodas.
+    volumes: [
+      rect(-0.24, 0.02, 0.05, 0.18, 0, 0.9, "roda"),
+      rect(0.24, 0.02, 0.05, 0.18, 0, 0.9, "roda"),
+      rect(-0.24, 0.31, 0.05, 0.18, 0, 0.9, "roda"),
+      rect(0.24, 0.31, 0.05, 0.18, 0, 0.9, "roda"),
+      rect(0, 0.14, 0.42, 0.62, 0.6, 1.2, "caçamba"),
+    ],
+  },
+  {
+    id: "fogueira",
+    label: "Fogueira",
+    url: "gerado:lenha",
+    kind: "objeto",
+    size: 1.1,
+    volumes: [circle(0, 0, 0.3, 0, 0.3, "lenha")],
+    light: { kind: "fogueira", height: 0.6 },
+    // Os estados: o mestre troca pelo menu do objeto (clique direito).
+    states: [
+      { id: "acesa", label: "Acesa" },
+      { id: "apagada", label: "Apagada", url: "gerado:lenha-apagada", light: null },
+      { id: "magica", label: "Fogo mágico", light: { kind: "magica", height: 0.6 } },
     ],
   },
   { id: "trevo1", label: "Trevos", url: `${BASE}/decalque_trevo_01.webp`, kind: "detalhe", size: 0.5, height: 0.1 },
@@ -83,6 +104,27 @@ export const ASSETS: AssetDef[] = [
 ];
 
 export const assetById = (id: string) => ASSETS.find((a) => a.id === id);
+
+/**
+ * Ajustes feitos no editor de volumes (por peça e estado), por cima do catálogo. No laboratório ficam no navegador;
+ * na Forja, irão para o banco junto com a peça.
+ */
+export type PieceEdit = { volumes?: Volume[]; light?: PieceLight | null };
+const edits = new Map<string, PieceEdit>();
+export function setPieceEdit(asset: string, state: string, edit: PieceEdit | null) {
+  if (edit) edits.set(`${asset}:${state}`, edit);
+  else edits.delete(`${asset}:${state}`);
+}
+export const pieceEdit = (asset: string, state: string) => edits.get(`${asset}:${state}`);
+
+/** A peça num estado, com os ajustes do editor. */
+export function pieceState(def: AssetDef, stateId?: string): ResolvedState {
+  const r = resolveState(def, stateId);
+  const e = edits.get(`${def.id}:${r.id}`);
+  if (!e) return r;
+  const volumes = e.volumes ?? r.volumes;
+  return { ...r, volumes, light: e.light !== undefined ? e.light : r.light, height: def.height ?? pieceHeight(volumes, r.height) };
+}
 
 /** Os grupos do pincel de detalhes: o que ele espalha, sorteando entre os itens. */
 export const DETAIL_SETS: Record<string, { label: string; ids: string[] }> = {
