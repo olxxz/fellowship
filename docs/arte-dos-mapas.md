@@ -22,6 +22,13 @@ SpriteCook) ou de um artista. Servem para os assets combinarem entre si e funcio
 8. **Faixas** (estrada, margem de rio, topo de parede, espuma): 2048 px de comprimento, emendáveis só no comprimento,
    sumindo em transparente nas laterais.
 9. **Nomes:** `<bioma>_<tipo>_<nome>_<nn>.png`; o mapa de altura é `..._height.png` com o mesmo nome.
+10. **Estados da mesma peça** (fogueira acesa e apagada, lampião aceso e apagado): mesma tela, mesmo tamanho, a peça
+    no mesmo lugar e no mesmo ângulo; só muda o que o estado muda. Assim a troca no mapa não "pula". Nome:
+    `..._<estado>.png` (`fogueira_lenha_01_acesa.png`, `fogueira_lenha_01_apagada.png`).
+11. **Fogo e luz:** a chama é um asset separado da lenha ou do suporte (o editor anima e põe a luz dela). Nada de
+    brilho pintado no chão nem halo em volta: a luz no chão é do editor. A chama pode ser clara no miolo, com borda
+    suave mas recortada em transparência de verdade. Uma versão em tons de cinza (miolo branco) serve para o editor
+    tingir de qualquer cor (fogo mágico, fogo verde).
 
 ## Como conferir
 
