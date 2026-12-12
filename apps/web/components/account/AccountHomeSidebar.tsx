@@ -45,7 +45,7 @@ export function AccountHomeSidebar({ friends, incoming, initialUnread }: { frien
           <ChannelRow icon="map" name="Explorar" href={exploreHref} linkAs={PendingLink} active={path === exploreHref} onClick={closeDrawer} />
           <ChannelRow icon="box" name="Pacotes" href={packsHref} linkAs={PendingLink} active={path.startsWith(packsHref)} onClick={closeDrawer} />
           <ChannelRow icon="sheet" name="Modelos de ficha" href={templatesHref} linkAs={PendingLink} active={path.startsWith(templatesHref)} onClick={closeDrawer} />
-          <ChannelRow icon="book" name="Aventuras" href="/a" linkAs={PendingLink} active={path.startsWith("/a/") || path === "/a"} onClick={closeDrawer} />
+          <ChannelRow icon="anvil" name="Forja" href="/forja" linkAs={PendingLink} active={path.startsWith("/forja")} onClick={closeDrawer} />
           <ChannelRow
             icon="users"
             name="Amigos"
@@ -57,6 +57,8 @@ export function AccountHomeSidebar({ friends, incoming, initialUnread }: { frien
             meta={incoming > 0 ? `${incoming} ${incoming === 1 ? "pedido" : "pedidos"}` : undefined}
           />
           <ChannelRow icon="plus" name="Criar Cenário" href={createSpaceHref} linkAs={PendingLink} active={path === createSpaceHref} onClick={closeDrawer} />
+          {/* O que está em teste (as aventuras, a Mesa nova): fora da casca do app. */}
+          <ChannelRow icon="book" name="Laboratório" href="/lab" linkAs={PendingLink} active={false} onClick={closeDrawer} />
         </ChannelCategory>
         <ChannelCategory name="Mensagens diretas">
           {friends.length === 0 ? (
