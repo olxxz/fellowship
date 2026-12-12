@@ -50,7 +50,15 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
   const [msg, setMsg] = useState<{ text: string; href?: string } | null>(null);
 
   useEffect(() => {
-    void db().auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
+    // Sem as chaves do banco (rodando sem .env): fica como "sem conta", e o editor segue funcionando.
+    try {
+      void db()
+        .auth.getUser()
+        .then(({ data }) => setUserId(data.user?.id ?? null))
+        .catch(() => setUserId(null));
+    } catch {
+      queueMicrotask(() => setUserId(null));
+    }
   }, []);
   useEffect(() => {
     if (!userId) return;
