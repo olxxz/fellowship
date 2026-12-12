@@ -217,6 +217,18 @@ export function LabPintar() {
           <p className={styles.muted}>{current.dica}</p>
         </section>
 
+        <section className={styles.group}>
+          <h2>Andar</h2>
+          <div className={styles.chips} role="radiogroup" aria-label="Andar">
+            {["Térreo", "1º andar", "2º andar"].map((nome, k) => (
+              <button key={nome} type="button" role="radio" aria-checked={(status?.level ?? 0) === k} className={styles.chip} onClick={() => map.current?.setLevel(k)}>
+                {nome}
+              </button>
+            ))}
+          </div>
+          {(status?.level ?? 0) > 0 && <p className={styles.muted}>O que você põe entra neste andar. Os de baixo ficam escurecidos; os de cima, escondidos. A casa de baixo que tiver outra em cima ganha laje no lugar do telhado.</p>}
+        </section>
+
         {(tool === "terreno" || tool === "forma") && (
           <section className={styles.group}>
             <h2>Terreno</h2>

@@ -209,6 +209,12 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   mureta), inclinação e beiral (`houseDims` em `lib/map/paint/houses.ts`, com testes). A luz segue as alturas: abaixo do
   topo da parede, a parede bloqueia; entre a parede e a cumeeira, o telhado (a casa inteira); acima da cumeeira, passa
   por cima e ilumina o telhado. A sombra da casa cresce com a altura.
+- ✅ **Andares** (térreo, 1º e 2º): cada casa, objeto e luz tem um andar. Editando um andar, os de cima somem e os de
+  baixo ficam escurecidos (menos onde há piso do andar editado); o que se põe entra nele e só ele dá para selecionar.
+  Cada andar tem as próprias camadas e o próprio mapa de luz (as paredes de um andar não bloqueiam a luz do outro).
+  A casa com outra em cima ganha laje no lugar do telhado: vira o chão do andar de cima (um terraço em volta, onde dá
+  para pôr objetos e luzes). Luz de um andar de baixo ilumina o telhado de cima se for mais alta contando os andares
+  (3 m cada, `LEVEL_HEIGHT`). A imagem exportada mostra todos os andares.
 - ✅ **Fogo do pacote 03** (`public/lab/fogo`): fogueira, braseiro, tocha de chão e de parede, poste com lampião e
   castiçal, cada um aceso e apagado (a fogueira também com fogo mágico). As chamas são as pintadas: a da fogueira
   colorida e a cinza, que o editor tinge na cor de cada luz.

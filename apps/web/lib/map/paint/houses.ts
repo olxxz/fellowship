@@ -35,7 +35,15 @@ export interface House {
   roofShape?: RoofShape;
   roofPitch?: number;
   eave?: number;
+  /** O andar (0 = térreo, sem: térreo). A casa do primeiro andar fica em cima da do térreo. */
+  level?: number;
 }
+
+/**
+ * A altura de um andar, em metros: o piso do primeiro andar fica a 3 m do chão. Serve para comparar luzes de andares
+ * diferentes (o lampião alto do térreo ilumina o telhado do primeiro andar se passar dessa altura mais a do telhado).
+ */
+export const LEVEL_HEIGHT = 3;
 
 /** Formatos de telhado: quatro águas (padrão), duas águas (as pontas ficam em empena) e laje (plano, com mureta). */
 export type RoofShape = "quatro" | "duas" | "laje";

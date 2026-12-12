@@ -65,7 +65,19 @@ export class HouseLayer {
     });
   }
 
-  private constructor(P: typeof PIXI, tex: Textures) {
+  /**
+   * Outra camada de casas com as mesmas texturas (uma por andar). Só a primeira (a de load) apaga as texturas no
+   * destroy; as outras apagam só os próprios desenhos.
+   */
+  spawn(): HouseLayer {
+    return new HouseLayer(this.P, this.tex, false);
+  }
+
+  private constructor(
+    P: typeof PIXI,
+    tex: Textures,
+    private readonly ownsTextures = true,
+  ) {
     this.P = P;
     this.tex = tex;
     this.floors = new P.Container();
@@ -80,18 +92,20 @@ export class HouseLayer {
    * Redesenha todas as casas. `hideRoof`: a casa cujo telhado some (a que o mestre está editando); `showRoofs`:
    * falso esconde todos. `highLight`: a luz que chega no alto num ponto (ambiente e lampiões altos).
    */
-  draw(houses: House[], opts: { hideRoof: number | null; showRoofs: boolean; day: DayLight; highLight: (x: number, y: number, height: number) => [number, number, number] }) {
+  draw(houses: House[], opts: { hideRoof: number | null; showRoofs: boolean; day: DayLight; covered?: Set<number>; litAbove?: Set<number>; highLight: (x: number, y: number, height: number) => [number, number, number] }) {
     for (const c of [this.floors, this.walls, this.shadows, this.roofs]) c.removeChildren().forEach((d) => d.destroy({ children: true }));
     for (const h of houses) {
       this.drawFloor(h);
       this.drawWalls(h);
       this.drawShadow(h, opts.day);
-      if (opts.showRoofs && opts.hideRoof !== h.id) this.drawRoof(h, opts.day, opts.highLight);
+      // Casa com outra em cima: o telhado vira laje (é o chão do andar de cima, e aparece em volta dele).
+      if (opts.showRoofs && opts.hideRoof !== h.id) this.drawRoof(opts.covered?.has(h.id) ? { ...h, roofShape: "laje" } : h, opts.day, opts.litAbove?.has(h.id) ? () => [1, 1, 1] : opts.highLight);
     }
   }
 
   destroy() {
     for (const c of [this.floors, this.walls, this.shadows, this.roofs]) c.destroy({ children: true });
+    if (!this.ownsTextures) return;
     const n = this.tex.neutral;
     for (const t of [...Object.values(this.tex.floors), ...Object.values(this.tex.roofs), this.tex.wall, this.tex.door, this.tex.window, ...Object.values(n.floors), ...Object.values(n.roofs), n.wall]) t.destroy(true);
   }
