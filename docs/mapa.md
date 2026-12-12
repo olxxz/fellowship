@@ -217,6 +217,13 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   repetindo na proporção dela; a cerca bloqueia a luz baixa); rio, trilha e calçada pintam o terreno (o rio ganha
   margem e espuma do próprio chão). Tudo o que passa da borda do mapa é cortado.
 - ✅ **Área da imagem** (ferramenta "Área da imagem"): arrasta um retângulo na grade e "Baixar imagem" exporta só ele.
+- ✅ **Forja** (bigorna na barra, logo abaixo do Início; `/forja`): criar mapa (o editor em tela inteira mora em
+  `/forja/mapa`; o `/lab/pintar` antigo redireciona), o catálogo de peças (`/forja/pecas`: estados, volumes e luz,
+  com o editor de volumes), modelos de ficha, pacotes, os mapas salvos (dos compêndios dos seus Cenários) e o
+  compêndio de cada Cenário. "Seus arquivos" (subir imagens e virar peça) vem depois.
+- ✅ **Início**: ganhou "Continuar de onde parou" (a última sessão jogada e o último mapa mexido) e "Novidades dos seus
+  Cenários" (as últimas mensagens dos canais de anúncios). As aventuras saíram do Início, da barra e do Explorar e
+  foram para o Laboratório (`/lab`, com a Mesa 1.0, o mapa-múndi e os dados).
 - ✅ **Biblioteca de mapas** (no painel do editor, com conta): "Salvar no compêndio" guarda o mapa como peça "mapa" do
   Cenário (a imagem da área escolhida; o arquivo do editor, comprimido, em anexos/m/<cenário>/…, que só quem cuida
   do compêndio lê; e as paredes, portas e luzes prontas para a Mesa em `data`). "Usar como cena" cria a cena na

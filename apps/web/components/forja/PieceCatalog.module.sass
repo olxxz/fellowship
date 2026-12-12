@@ -1,0 +1,138 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.wrap
+  display: grid
+  grid-template-columns: minmax(0, 1fr) 320px
+  gap: var(--space-5)
+  align-items: start
+  @media (max-width: 900px)
+    grid-template-columns: minmax(0, 1fr)
+
+.list
+  display: grid
+  gap: var(--space-3)
+
+.filters
+  display: flex
+  flex-wrap: wrap
+  gap: var(--space-2)
+  align-items: center
+  justify-content: space-between
+
+.chips
+  display: flex
+  flex-wrap: wrap
+  gap: 6px
+
+.chip
+  padding: 6px 12px
+  border-radius: 999px
+  border: 1px solid var(--border)
+  background: var(--bg-sidebar)
+  color: var(--text)
+  @include text-body-sm
+  cursor: pointer
+  &[aria-checked="true"]
+    border-color: var(--accent)
+    color: var(--accent-text)
+  &:focus-visible
+    @include focus-ring
+
+.search
+  min-width: 200px
+  padding: 8px 12px
+  border-radius: var(--radius-lg)
+  border: 1px solid var(--border)
+  background: var(--bg-input)
+  color: var(--text)
+  @include text-body-sm
+  &:focus-visible
+    @include focus-ring
+
+.grid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr))
+  gap: var(--space-2)
+
+.piece
+  display: grid
+  gap: 2px
+  padding: var(--space-2)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-lg)
+  background: var(--bg-sidebar)
+  color: var(--text)
+  text-align: left
+  cursor: pointer
+  img
+    width: 100%
+    aspect-ratio: 1
+    object-fit: contain
+    border-radius: var(--radius-md, 6px)
+    background: repeating-conic-gradient(#2a2a30 0% 25%, #222228 0% 50%) 0 0 / 16px 16px
+  span
+    @include text-body-sm
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+  small
+    @include text-body-sm
+    color: var(--text-faint)
+    min-height: 1.2em
+  &[aria-pressed="true"]
+    border-color: var(--accent)
+  &:focus-visible
+    @include focus-ring
+
+.detail
+  position: sticky
+  top: var(--space-4)
+  display: grid
+  gap: var(--space-3)
+  padding: var(--space-4)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-sidebar)
+  h3
+    margin: 0
+    @include text-label
+
+.preview
+  img
+    width: 100%
+    aspect-ratio: 1
+    object-fit: contain
+    border-radius: var(--radius-lg)
+    background: repeating-conic-gradient(#2a2a30 0% 25%, #222228 0% 50%) 0 0 / 20px 20px
+
+.facts
+  display: grid
+  grid-template-columns: auto minmax(0, 1fr)
+  gap: 4px var(--space-3)
+  margin: 0
+  @include text-body-sm
+  dt
+    color: var(--text-faint)
+  dd
+    margin: 0
+
+.primary
+  display: inline-flex
+  align-items: center
+  justify-content: center
+  gap: 6px
+  min-height: 38px
+  border: 0
+  border-radius: var(--radius-lg)
+  background: var(--accent)
+  color: var(--on-accent)
+  @include text-label
+  cursor: pointer
+  &:focus-visible
+    @include focus-ring
+
+.muted
+  @include text-body-sm
+  color: var(--text-muted)
+  margin: 0

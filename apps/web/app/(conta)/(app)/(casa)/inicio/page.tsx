@@ -4,8 +4,6 @@ import Link from "next/link";
 import { NotificationsPrompt } from "@/components/account/NotificationsPrompt";
 import { LocalTime } from "@/components/common/LocalTime";
 import { ContentHeader } from "@/components/shell/ContentHeader";
-import { adventures } from "@/lib/adventures";
-import { asset } from "@/lib/adventures/asset";
 import { getFriendsView, getMySpaces, requireAccount } from "@/lib/app/queries";
 import { appSpaceHref, campaignAppHref, createSpaceHref, dmHref, exploreHref, friendsHref } from "@/lib/routes";
 import styles from "./page.module.sass";
@@ -18,8 +16,9 @@ interface MyCampaign {
 }
 
 /**
- * Início: primeiro o que está acontecendo (sessão ao vivo, o mestre chamando, próximas sessões), depois os
- * Cenários (com banner e ícone), aventuras e amigos, com atalhos para criar e explorar.
+ * Início: primeiro o que está acontecendo (sessão ao vivo, o mestre chamando, próximas sessões), depois o que dá para
+ * continuar (a última sessão jogada, o último mapa mexido), as novidades dos Cenários (os anúncios), os Cenários e os
+ * amigos. As aventuras (histórias prontas) foram para o Laboratório.
  */
 export default async function InicioPage() {
   const { supabase, profile } = await requireAccount();
@@ -66,6 +65,48 @@ export default async function InicioPage() {
   const votedIn = new Set(((myVotes ?? []) as { campaign_id: string }[]).map((v) => v.campaign_id));
   const toVote = voters.filter((c) => openPolls.some((p) => p.campaign_id === c.id) && !votedIn.has(c.id));
   const spaceBy = new Map(spaces.map((s) => [s.id, s]));
+  // Continuar de onde parou: a última sessão que terminou (nas minhas campanhas) e o último mapa que eu mexi.
+  const [{ data: lastSession }, { data: lastMap }] = await Promise.all([
+    campaigns.length
+      ? supabase
+          .from("campaign_sessions")
+          .select("campaign_id, number, ended_at")
+          .not("ended_at", "is", null)
+          .in(
+            "campaign_id",
+            campaigns.map((c) => c.id),
+          )
+          .order("ended_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from("compendium_entries").select("id, name, image_url, space_id, updated_at").eq("kind", "mapa").eq("created_by", profile.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const last = lastSession as { campaign_id: string; number: number; ended_at: string } | null;
+  const lastCampaign = last ? campaigns.find((c) => c.id === last.campaign_id && !liveBy.has(c.id)) : undefined;
+  const map = lastMap as { id: string; name: string; image_url: string | null; space_id: string; updated_at: string } | null;
+  // Novidades: as últimas mensagens dos canais de anúncios dos meus Cenários.
+  const { data: newsChannels } = spaces.length
+    ? await supabase
+        .from("channels")
+        .select("id, name, space_id")
+        .eq("kind", "anuncios")
+        .in(
+          "space_id",
+          spaces.map((s) => s.id),
+        )
+    : { data: [] };
+  const channelBy = new Map(((newsChannels ?? []) as { id: string; name: string; space_id: string }[]).map((c) => [c.id, c]));
+  const { data: newsRows } = channelBy.size
+    ? await supabase
+        .from("messages")
+        .select("id, content, created_at, channel_id, author:profiles(display_name)")
+        .eq("kind", "texto")
+        .in("channel_id", [...channelBy.keys()])
+        .order("created_at", { ascending: false })
+        .limit(5)
+    : { data: [] };
+  const news = (newsRows ?? []) as unknown as Array<{ id: string; content: string; created_at: string; channel_id: string; author: { display_name: string } | null }>;
   // eslint-disable-next-line react-hooks/purity -- página do servidor, renderizada a cada pedido
   const now = Date.now();
   const live = campaigns.filter((c) => liveBy.has(c.id));
@@ -167,6 +208,71 @@ export default async function InicioPage() {
           </section>
         )}
 
+        {(lastCampaign || map) && (
+          <section className={styles.section}>
+            <h3 className={styles.overline}>Continuar de onde parou</h3>
+            <ul className={styles.upcoming}>
+              {lastCampaign && last && (
+                <li>
+                  <Link href={campaignAppHref(lastCampaign.space_id, lastCampaign.id)} className={styles.upcomingItem} style={playerColorStyle(lastCampaign.color)}>
+                    <Icon name="dice" size={20} className={styles.upcomingIcon} />
+                    <span className={styles.upcomingText}>
+                      <span className={styles.upcomingName}>{lastCampaign.name}</span>
+                      <span className={styles.spaceText}>
+                        Sessão {last.number} · {spaceBy.get(lastCampaign.space_id)?.name}
+                      </span>
+                    </span>
+                    <span className={styles.upcomingWhen}>
+                      Jogada em <LocalTime iso={last.ended_at} />
+                    </span>
+                  </Link>
+                </li>
+              )}
+              {map && (
+                <li>
+                  <Link href={`/forja/mapa?mapa=${map.id}`} className={styles.upcomingItem}>
+                    <Icon name="map" size={20} className={styles.upcomingIcon} />
+                    <span className={styles.upcomingText}>
+                      <span className={styles.upcomingName}>{map.name}</span>
+                      <span className={styles.spaceText}>Mapa na Forja · {spaceBy.get(map.space_id)?.name}</span>
+                    </span>
+                    <span className={styles.upcomingWhen}>Continuar pintando</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+
+        {news.length > 0 && (
+          <section className={styles.section}>
+            <h3 className={styles.overline}>Novidades dos seus Cenários</h3>
+            <ul className={styles.upcoming}>
+              {news.map((m) => {
+                const ch = channelBy.get(m.channel_id)!;
+                const sp = spaceBy.get(ch.space_id);
+                return (
+                  <li key={m.id}>
+                    <Link href={appSpaceHref(ch.space_id, ch.id)} className={styles.upcomingItem} style={sp ? playerColorStyle(sp.color) : undefined}>
+                      <Icon name="announcement" size={20} className={styles.upcomingIcon} />
+                      <span className={styles.upcomingText}>
+                        <span className={styles.upcomingName}>{m.content.length > 140 ? `${m.content.slice(0, 140)}…` : m.content}</span>
+                        <span className={styles.spaceText}>
+                          {sp?.name} · #{ch.name}
+                          {m.author ? ` · ${m.author.display_name}` : ""}
+                        </span>
+                      </span>
+                      <span className={styles.upcomingWhen}>
+                        <LocalTime iso={m.created_at} />
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
         <section className={styles.section}>
           <div className={styles.sectionHead}>
             <h3 className={styles.overline}>Seus Cenários</h3>
@@ -203,41 +309,6 @@ export default async function InicioPage() {
             </div>
           </div>
           {spaces.length === 0 && <p className={styles.spaceText}>Um Cenário é o universo do grupo: canais, compêndio e as campanhas que acontecem nesse mundo.</p>}
-        </section>
-
-        <section className={styles.section}>
-          <div className={styles.sectionHead}>
-            <h3 className={styles.overline}>Aventuras</h3>
-            <Link href="/a" className={styles.more}>
-              Ver todas <Icon name="book" size={16} />
-            </Link>
-          </div>
-          <div className={styles.grid}>
-            {adventures.map((a) => (
-              <Link key={a.id} href={`/a/${a.id}`} className={styles.adventure} style={playerColorStyle(a.cor)}>
-                {a.banner ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className={styles.adventureBanner} src={asset(a.banner)} alt="" />
-                ) : (
-                  <span className={styles.adventureSigla} aria-hidden="true">
-                    {a.sigla}
-                  </span>
-                )}
-                <span className={styles.spaceBody}>
-                  <span className={styles.spaceName}>{a.titulo}</span>
-                  <span className={styles.spaceText}>{a.resumo}</span>
-                  <span className={styles.spaceText}>
-                    {a.saga ? `${a.saga.rotulo ?? `Capítulo ${a.saga.ordem}`} · Saga ${a.saga.nome} · ` : ""}
-                    {a.genero} · ~{a.duracao} min
-                  </span>
-                </span>
-              </Link>
-            ))}
-            <Link href="/a" className={styles.create}>
-              <Icon name="book" size={22} />
-              Achar mais aventuras
-            </Link>
-          </div>
         </section>
 
         <section className={styles.section}>

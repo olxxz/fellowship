@@ -1,0 +1,66 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.page
+  min-height: 100dvh
+  max-width: 960px
+  margin: 0 auto
+  display: flex
+  flex-direction: column
+  gap: var(--space-4)
+  padding: var(--space-6) var(--space-5)
+  background: var(--bg-content)
+  color: var(--text)
+  @include mobile
+    padding: var(--space-5) var(--space-4)
+
+.back
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  @include text-body-sm
+  color: var(--text-muted)
+  text-decoration: none
+  &:hover
+    color: var(--text)
+  &:focus-visible
+    @include focus-ring
+
+.title
+  @include text-display
+  margin: 0
+
+.lead
+  @include text-body
+  color: var(--text-muted)
+  margin: 0
+
+.grid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))
+  gap: var(--space-3)
+
+.card
+  display: grid
+  align-content: start
+  gap: var(--space-1)
+  padding: var(--space-4)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-sidebar)
+  color: var(--text)
+  text-decoration: none
+  &:hover
+    border-color: var(--border-strong)
+  &:focus-visible
+    @include focus-ring
+
+.icon
+  color: var(--accent-text)
+
+.cardTitle
+  @include text-label
+
+.cardText
+  @include text-body-sm
+  color: var(--text-muted)

@@ -1,4 +1,4 @@
-// O editor de mapas do laboratório (/lab/pintar), desenhado pela placa de vídeo com PixiJS.
+// O editor de mapas da Forja (/forja/mapa), desenhado pela placa de vídeo com PixiJS.
 //
 // O mapa tem duas partes:
 // 1. O chão: uma "máscara" de pesos (quanto de cada terreno há em cada ponto) que o pincel pinta. Um shader

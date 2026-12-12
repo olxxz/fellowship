@@ -8,7 +8,7 @@
 // - o arquivo do editor (o mapa inteiro, JSON comprimido) em anexos/m/<cenário>/…, que só quem cuida do compêndio lê;
 // - a entrada do compêndio (tipo "mapa") com a imagem e, em data, o tamanho, o caminho do arquivo e as paredes e luzes
 //   já no formato da Mesa.
-// Também abre um mapa pelo endereço: /lab/pintar?mapa=<id da entrada>.
+// Também abre um mapa pelo endereço: /forja/mapa?mapa=<id da entrada>.
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -114,7 +114,7 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
     [map],
   );
 
-  // /lab/pintar?mapa=<id>: abre aquele mapa assim que o editor estiver pronto.
+  // /forja/mapa?mapa=<id>: abre aquele mapa assim que o editor estiver pronto.
   useEffect(() => {
     if (!map || !userId) return;
     const id = new URLSearchParams(window.location.search).get("mapa");

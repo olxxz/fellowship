@@ -35,11 +35,14 @@ export interface RailProps {
   adventuresActive?: boolean;
   /** Grupos prontos das aventuras (as histórias de cada saga). */
   adventureGroups?: Record<string, { name: string; items: string[] }>;
+  /** A Forja (criar mapas, peças, personagens e criaturas), logo abaixo do Início. */
+  forjaHref?: string;
+  forjaActive?: boolean;
 }
 
 /** Barra de Cenários: Início, um ícone por Cenário e o botão de criar. */
-export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHref, adventures = [], adventuresActive, adventureGroups }: RailProps) {
-  const homeActive = !activeSpaceId && !adventuresActive;
+export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHref, adventures = [], adventuresActive, adventureGroups, forjaHref, forjaActive }: RailProps) {
+  const homeActive = !activeSpaceId && !adventuresActive && !forjaActive;
   const { closeDrawer } = useShell();
   return (
     <div className={styles.rail}>
@@ -49,6 +52,13 @@ export function Rail({ homeHref, spaces, activeSpaceId, createHref, adventuresHr
             <Icon name="home" size={22} />
           </PendingIconLink>
         </li>
+        {forjaHref && (
+          <li className={cx(styles.item, forjaActive && styles.active)}>
+            <PendingIconLink href={forjaHref} className={cx(styles.icon, styles.home)} aria-label="Forja" aria-current={forjaActive ? "page" : undefined} title="Forja: criar mapas, peças, personagens e criaturas" onClick={closeDrawer}>
+              <Icon name="anvil" size={22} />
+            </PendingIconLink>
+          </li>
+        )}
       </ul>
       <span className={styles.separator} aria-hidden="true" />
       <RailList

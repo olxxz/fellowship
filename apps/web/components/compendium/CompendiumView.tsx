@@ -305,7 +305,7 @@ function EntryDetail({
       {entry.kind === "mapa" && inSpace && canEdit && (
         <p className={styles.help}>
           Mapa pintado no editor.{" "}
-          <a className={styles.linkButton} href={`/lab/pintar?mapa=${entry.id}`}>
+          <a className={styles.linkButton} href={`/forja/mapa?mapa=${entry.id}`}>
             Abrir no editor
           </a>{" "}
           para continuar pintando ou usar como cena numa campanha.

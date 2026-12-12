@@ -1,12 +1,14 @@
 "use client";
 
 import { Icon, type IconName } from "@fellowship/ui";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, PATHS, assetById, lightById, pieceState, ROOFS, setPieceEdit, WALLS, TERRAINS, TERRAIN_IDS, type PieceEdit } from "@/lib/map/paint/catalog";
+import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, PATHS, assetById, lightById, pieceState, ROOFS, WALLS, TERRAINS, TERRAIN_IDS } from "@/lib/map/paint/catalog";
 import { stateList } from "@/lib/map/paint/pieces";
 import { imageUrl } from "./images";
 import { MapLibrary } from "./MapLibrary";
 import { ObjectMenu } from "./ObjectMenu";
+import { applyStoredEdits, storeEdit } from "./pieceEdits";
 import { VolumeEditor } from "./VolumeEditor";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
 import { HOUSE_DEFAULTS, houseDims } from "@/lib/map/paint/houses";
@@ -16,15 +18,6 @@ import styles from "./pintar.module.sass";
 /** Uma cor (número) como "#rrggbb", o formato do seletor de cor. */
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
-/** Os ajustes do editor de volumes, guardados no navegador: { "peça:estado": ajuste }. */
-const EDITS_KEY = "lab:pintar:pecas:v1";
-function loadEdits(): Record<string, PieceEdit> {
-  try {
-    return JSON.parse(localStorage.getItem(EDITS_KEY) ?? "{}") as Record<string, PieceEdit>;
-  } catch {
-    return {};
-  }
-}
 
 // Laboratório de pintura de mapas: o painel à esquerda escolhe a ferramenta; o mapa (PaintMap) faz o resto.
 // O mapa fica guardado neste navegador; "Baixar imagem" salva o PNG; a Biblioteca de mapas guarda no compêndio de um
@@ -118,10 +111,7 @@ export function LabPintar() {
     let alive = true;
     let made: PaintMap | null = null;
     // Os ajustes de volumes já feitos valem antes de o mapa abrir.
-    for (const [key, edit] of Object.entries(loadEdits())) {
-      const [a, st] = key.split(":");
-      if (a && st) setPieceEdit(a, st, edit);
-    }
+    applyStoredEdits();
     if (host.current)
       PaintMap.create(host.current, (s) => {
         if (alive) setStatus(s);
@@ -204,8 +194,12 @@ export function LabPintar() {
   return (
     <main className={styles.page}>
       <aside className={styles.side}>
+        {/* De volta à Forja (o editor abre em tela inteira, fora da casca do app). */}
+        <Link href="/forja" className={styles.back}>
+          <Icon name="back" size={16} /> Forja
+        </Link>
         <header className={styles.head}>
-          <h1>Pintar mapa</h1>
+          <h1>Editor de mapas</h1>
           <span className={styles.row}>
             <button type="button" className={styles.icon} disabled={!status?.canUndo} onClick={() => map.current?.undo()} title="Desfazer (Ctrl Z)" aria-label="Desfazer">
               ↶
@@ -731,16 +725,7 @@ export function LabPintar() {
           stateId={editing.state}
           onClose={() => setEditing(null)}
           onApply={(edit) => {
-            setPieceEdit(editing.asset, editing.state, edit);
-            const all = loadEdits();
-            const key = `${editing.asset}:${editing.state}`;
-            if (edit) all[key] = edit;
-            else delete all[key];
-            try {
-              localStorage.setItem(EDITS_KEY, JSON.stringify(all));
-            } catch {
-              // Sem espaço ou bloqueado: vale só até fechar a página.
-            }
+            storeEdit(editing.asset, editing.state, edit);
             map.current?.refreshPiece(editing.asset);
           }}
         />

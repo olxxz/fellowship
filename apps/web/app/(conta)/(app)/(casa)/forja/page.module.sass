@@ -1,0 +1,119 @@
+@use "@fellowship/ui/styles/mixins" as *
+@use "@fellowship/ui/styles/typography" as *
+
+.page
+  flex: 1
+  overflow-y: auto
+  display: flex
+  flex-direction: column
+  gap: var(--space-6)
+  padding: var(--space-6) var(--space-5)
+  @include mobile
+    padding: var(--space-5) var(--space-4)
+
+.title
+  @include text-display
+
+.lead
+  @include text-body
+  color: var(--text-muted)
+  margin: var(--space-1) 0 0
+
+.section
+  display: flex
+  flex-direction: column
+  gap: var(--space-3)
+
+.sectionHead
+  display: flex
+  align-items: baseline
+  justify-content: space-between
+  gap: var(--space-3)
+
+.overline
+  @include text-overline
+  text-transform: uppercase
+  color: var(--text-faint)
+
+.more
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  @include text-body-sm
+  color: var(--accent-text)
+  text-decoration: none
+  &:hover
+    text-decoration: underline
+
+.grid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))
+  gap: var(--space-3)
+
+.card
+  display: grid
+  align-content: start
+  gap: var(--space-1)
+  padding: var(--space-4)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-sidebar)
+  color: var(--text)
+  text-decoration: none
+  &:hover
+    border-color: var(--border-strong)
+  &:focus-visible
+    @include focus-ring
+
+.cardIcon
+  color: var(--accent-text)
+  margin-bottom: var(--space-1)
+
+.cardTitle
+  @include text-label
+
+.cardText
+  @include text-body-sm
+  color: var(--text-muted)
+
+.maps
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr))
+  gap: var(--space-3)
+
+.map
+  display: grid
+  gap: 2px
+  padding: var(--space-2)
+  border: 1px solid var(--border)
+  border-radius: var(--radius-xl)
+  background: var(--bg-sidebar)
+  color: var(--text)
+  text-decoration: none
+  &:hover
+    border-color: var(--border-strong)
+  &:focus-visible
+    @include focus-ring
+
+.mapImage
+  aspect-ratio: 4 / 3
+  border-radius: var(--radius-lg)
+  background: var(--bg-raised) center / cover no-repeat
+  margin-bottom: var(--space-1)
+
+.spaceIcon
+  width: 36px
+  height: 36px
+  display: grid
+  place-items: center
+  border-radius: var(--radius-lg)
+  background: var(--player-color) center / cover no-repeat
+  color: #fff
+  @include text-label
+  margin-bottom: var(--space-1)
+
+.chips
+  display: flex
+  gap: var(--space-2)
+  color: var(--text-muted)
+  margin-top: var(--space-1)
