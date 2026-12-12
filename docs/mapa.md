@@ -221,6 +221,13 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   terra batida, telhado de ardósia; mesa, cadeira, cama, estante, baú (fechado e aberto) e lareira (acesa e apagada).
   Os mapas de altura dos terrenos são nivelados na mesma média ao carregar (`levelHeight`): senão a areia, pintada
   mais clara, ganhava toda mistura e tomava a ilha.
+- ✅ **Planície, peças de tingir e lobo do pacote 03** (lote 3, para teste; muitos arquivos vieram com o nome trocado e
+  foram renomeados pelo desenho): pinheiro e bétula (o pincel de árvores sorteia entre todas), arbustos, toco, tronco
+  caído, rochas, pedras de trilha (pincel "Pedras de trilha"), barril, caixote, saco, feno, poço, carroça carregada
+  (estado da carroça), laje de verdade; lobo parado e dormindo; cristal, cristais grandes, orbe, tapete, almofada e
+  barraca em cinza para tingir (`tint` no catálogo: a cor com que entram; o painel do objeto tem "Cor"). A luz de uma
+  peça de tingir tem a cor dela, e a peça que brilha (`glow`: cristal, orbe, vidro do lampião) aparece acesa no escuro.
+  O que ainda não tem uso ou não deu para identificar ficou em `public/lab/reserva` (com LEIA-ME).
 - ✅ **Fogo do pacote 03** (`public/lab/fogo`): fogueira, braseiro, tocha de chão e de parede, poste com lampião e
   castiçal, cada um aceso e apagado (a fogueira também com fogo mágico). As chamas são as pintadas: a da fogueira
   colorida e a cinza, que o editor tinge na cor de cada luz.

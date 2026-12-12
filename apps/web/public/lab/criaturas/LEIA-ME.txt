@@ -1,0 +1,3 @@
+Pacote 03, lote 03 (lobo com estados, para teste do compêndio). Os nomes vieram trocados: o parado estava em
+criatura_lobo_01_dormindo e o dormindo em tintavel/barco_vela_01. O dormindo foi reduzido dentro da tela para ficar
+na mesma escala do parado. Faltaram os estados andando e atacando.

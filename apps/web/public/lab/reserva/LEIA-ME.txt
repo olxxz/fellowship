@@ -1,0 +1,11 @@
+Reserva: assets do pacote 03 guardados para depois (gerados com o Nano Banana, a pedido do dono do projeto).
+
+Sem uso ainda (esperam ferramentas):
+- cerca_madeira_01, estrada_terra_01, costa_espuma_01, costa_penhasco_borda_01, rio_margem_01: faixas que repetem
+  no comprimento, para a ferramenta de caminhos e margens.
+- porta_dupla_01: precisa de porta com dois quadrados de largura.
+
+Vieram com o nome trocado e não dá para saber ao certo o que são (renomeados pelo desenho):
+- vela_de_barco_cinza_01 (estava em bandeira_01): a vela do barco em cinza, provavelmente a camada de tinta do barco.
+- vidro_redondo_cinza_01 (estava em barco_vela_01_tinta) e anel_de_vidro_cinza_01 (estava em pocao_01_tinta):
+  talvez partes da poção.

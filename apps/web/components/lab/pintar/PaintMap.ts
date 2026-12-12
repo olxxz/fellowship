@@ -832,8 +832,9 @@ export class PaintMap {
     const def = lightById(l.kind)!;
     const host = l.attachedTo === undefined ? undefined : this.objects.find((o) => o.id === l.attachedTo);
     const height = l.height ?? (host ? this.hostLight(host, l)?.height : undefined) ?? (host ? this.objectHeight(host) : def.height);
-    // Pureza: mistura a cor com o branco.
-    const base = l.color ?? def.color;
+    // A luz que vem com uma peça de tingir (o cristal) tem a cor da peça; pureza mistura a cor com o branco.
+    const tinted = l.owned && host?.tint !== undefined && assetById(host.asset)?.tint !== undefined;
+    const base = l.color ?? (tinted ? host!.tint! : def.color);
     const sat = l.saturation ?? 1;
     const mixc = (v: number) => Math.round(255 - (255 - v) * sat);
     const color = (mixc(base >> 16) << 16) | (mixc((base >> 8) & 255) << 8) | mixc(base & 255);
@@ -1322,6 +1323,17 @@ export class PaintMap {
     if (v.shadow && s.shadow) v.shadow.texture = s.shadow;
     this.placeShown(o);
   }
+  /** A cor do objeto selecionado (multiplica a imagem; nas peças em cinza, é a cor delas). null: a cor original. */
+  setSelectedTint(color: number | null) {
+    const o = this.objects.find((x) => x.id === this.selected);
+    if (!o) return;
+    if (color === null) delete o.tint;
+    else o.tint = color;
+    this.placeShown(o);
+    // A luz da peça (o brilho do cristal) acompanha a cor.
+    this.syncLights();
+    this.changed();
+  }
   /** Solta a luz selecionada do objeto: ela fica onde está, com a altura que tinha. */
   detachSelectedLight() {
     const l = this.lights.find((x) => x.id === this.selectedLight);
@@ -1418,7 +1430,10 @@ export class PaintMap {
     v.sprite.scale.set(k);
     // A cor de variação vezes a luz que chega no topo do objeto (detalhes rentes ao chão já recebem o mapa de luz).
     const base = o.tint ?? 0xffffff;
-    if (s.def.kind !== "detalhe") {
+    // Peça que brilha (cristal, orbe, o vidro do lampião) aparece acesa, sem a escuridão.
+    const def = assetById(o.asset);
+    const glowing = !!def && !!pieceState(def, o.state).light?.glow && this.lights.some((l) => l.owned && l.attachedTo === o.id);
+    if (s.def.kind !== "detalhe" && !glowing) {
       const [r, g, b] = this.lightAt(o.x, o.y, this.objectHeight(o), lvl(o));
       v.sprite.tint = (Math.round((base >> 16) * r) << 16) | (Math.round(((base >> 8) & 255) * g) << 8) | Math.round((base & 255) * b);
     } else v.sprite.tint = base;
@@ -1477,7 +1492,8 @@ export class PaintMap {
     const trees = this.tool === "arvores";
     const r = this.brushSize * CELL;
     const gap = trees ? CELL * 2 : CELL * 0.32;
-    const pool = trees ? ["carvalho"] : DETAIL_SETS[this.detailSet]!.ids;
+    // Árvores: sorteia entre todas as do catálogo (carvalho, pinheiro, bétula…).
+    const pool = trees ? ASSETS.filter((a) => a.kind === "arvore").map((a) => a.id) : DETAIL_SETS[this.detailSet]!.ids;
     const kind = trees ? "arvore" : "detalhe";
     const existing = this.objects.filter((o) => lvl(o) === this.level && assetById(o.asset)?.kind === kind);
     const max = trees ? 1 : Math.max(1, Math.round(this.strength * 4));
@@ -1696,7 +1712,8 @@ export class PaintMap {
         case "objeto": {
           this.pushUndo();
           // O objeto novo fica selecionado: R gira, + e − mudam o tamanho, sem trocar de ferramenta.
-          const o = this.addObject(this.placeAsset, w[0], w[1], 0, 1);
+          // Peça feita para tingir (o cristal, o tapete) entra na cor dela.
+          const o = this.addObject(this.placeAsset, w[0], w[1], 0, 1, assetById(this.placeAsset)?.tint);
           // Peça que já vem com luz (a fogueira acesa): a luz entra presa nela.
           this.ownLights(o);
           this.select(o.id);

@@ -35,6 +35,8 @@ export interface PieceLight {
   color?: number;
   /** false: sem o desenho da chama (o lampião, cujo vidro aceso já é o desenho da luz). */
   flame?: boolean;
+  /** A peça brilha: aparece acesa mesmo no escuro (o cristal, o orbe, o vidro do lampião). */
+  glow?: boolean;
 }
 
 /** O que muda de um estado para outro. O que não vier, vale o da peça. */

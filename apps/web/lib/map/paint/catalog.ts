@@ -24,6 +24,8 @@ const BASE = "/lab/planicie";
 /** O pacote 03: o fogo (fogueira, braseiro, tochas, lampião, castiçal e as chamas), a costa e as casas. */
 const FIRE = "/lab/fogo";
 const COAST = "/lab/costa";
+const CREATURES = "/lab/criaturas";
+const TINT = "/lab/tintavel";
 const HOUSE = "/lab/casas";
 
 export const TERRAINS: Record<TerrainId, TerrainDef> = {
@@ -62,6 +64,11 @@ export interface AssetDef extends PieceBase {
   kind: AssetKind;
   /** Largura em quadrados (a altura segue a proporção da imagem). */
   size: number;
+  /**
+   * Peça em tons de cinza, para tingir: o painel mostra a escolha de cor e esta é a cor com que ela entra no mapa
+   * (o cristal azul, o tapete vermelho). Qualquer peça pode receber cor; esta só diz que ela foi feita para isso.
+   */
+  tint?: number;
 }
 
 const rect = (x: number, y: number, w: number, h: number, bottom: number, top: number, label?: string): Volume => ({ shape: { type: "rect", x, y, w, h }, bottom, top, label });
@@ -91,6 +98,10 @@ export const ASSETS: AssetDef[] = [
       rect(-0.24, 0.31, 0.05, 0.18, 0, 0.9, "roda"),
       rect(0.24, 0.31, 0.05, 0.18, 0, 0.9, "roda"),
       rect(0, 0.14, 0.42, 0.62, 0.6, 1.2, "caçamba"),
+    ],
+    states: [
+      { id: "vazia", label: "Vazia" },
+      { id: "carregada", label: "Carregada", url: `${BASE}/prop_carroca_01_carregada.webp` },
     ],
   },
   // O fogo (pacote 03): cada peça com os estados acesa e apagada; o mestre troca pelo menu do objeto (clique direito).
@@ -158,7 +169,7 @@ export const ASSETS: AssetDef[] = [
     height: 5,
     volumes: [circle(0, 0, 0.06, 0, 4.6, "poste")],
     // O vidro aceso já é o desenho da luz: sem chama por cima.
-    light: { kind: "lampiao", height: 5, flame: false },
+    light: { kind: "lampiao", height: 5, flame: false, glow: true },
     states: [
       { id: "acesa", label: "Aceso" },
       { id: "apagada", label: "Apagado", url: `${FIRE}/fogo_poste_lampiao_01_apagada.webp`, light: null },
@@ -177,6 +188,48 @@ export const ASSETS: AssetDef[] = [
       { id: "apagada", label: "Apagado", url: `${FIRE}/fogo_castical_01_apagada.webp`, light: null },
     ],
   },
+  // A planície (pacote 03). O tamanho é o da imagem inteira; a peça ocupa só o miolo dela.
+  { id: "pinheiro", label: "Pinheiro", url: `${BASE}/arvore_pinheiro_01.webp`, kind: "arvore", size: 3, volumes: [circle(0, 0, 0.04, 0, 2, "tronco"), circle(0, 0, 0.38, 2, 8, "copa")] },
+  { id: "betula", label: "Bétula", url: `${BASE}/arvore_betula_01.webp`, kind: "arvore", size: 3, volumes: [circle(0, 0, 0.04, 0, 3, "tronco"), circle(0, 0, 0.38, 3, 7, "copa")] },
+  { id: "arbusto1", label: "Arbusto", url: `${BASE}/arbusto_01.webp`, kind: "objeto", size: 1.45, volumes: [circle(0, 0, 0.32, 0, 1.2, "arbusto")] },
+  { id: "arbusto2", label: "Arbusto (2)", url: `${BASE}/arbusto_02.webp`, kind: "objeto", size: 1.45, volumes: [circle(0, 0, 0.32, 0, 1.2, "arbusto")] },
+  { id: "toco", label: "Toco", url: `${BASE}/arvore_toco_01.webp`, kind: "objeto", size: 1.25, volumes: [circle(0, 0, 0.32, 0, 0.5, "toco")] },
+  { id: "troncoCaido", label: "Tronco caído", url: `${BASE}/arvore_tronco_caido_01.webp`, kind: "objeto", size: 3.5, volumes: [rect(0, 0, 0.86, 0.2, 0, 0.5, "tronco")] },
+  { id: "rocha1", label: "Rocha pequena", url: `${BASE}/rocha_01.webp`, kind: "objeto", size: 1.1, volumes: [circle(0, 0, 0.22, 0, 0.4, "rocha")] },
+  { id: "rocha2", label: "Rocha", url: `${BASE}/rocha_02.webp`, kind: "objeto", size: 1.5, volumes: [circle(0, 0, 0.3, 0, 0.8, "rocha")] },
+  { id: "rocha3", label: "Rocha grande", url: `${BASE}/rocha_03.webp`, kind: "objeto", size: 2.4, volumes: [circle(0, 0, 0.4, 0, 1.6, "rocha")] },
+  { id: "barril", label: "Barril", url: `${BASE}/barril_01.webp`, kind: "objeto", size: 1, volumes: [circle(0, 0, 0.25, 0, 1, "barril")] },
+  { id: "caixote", label: "Caixote", url: `${BASE}/caixote_01.webp`, kind: "objeto", size: 1.15, volumes: [rect(0, 0, 0.6, 0.6, 0, 0.7, "caixote")] },
+  { id: "saco", label: "Saco", url: `${BASE}/saco_01.webp`, kind: "objeto", size: 0.95, volumes: [circle(0, 0, 0.25, 0, 0.6, "saco")] },
+  { id: "feno", label: "Feno", url: `${BASE}/feno_01.webp`, kind: "objeto", size: 1.3, volumes: [circle(0, 0, 0.37, 0, 1.5, "feno")] },
+  { id: "poco", label: "Poço", url: `${BASE}/poco_01.webp`, kind: "objeto", size: 1.9, volumes: [circle(0, 0, 0.36, 0, 0.9, "borda")] },
+  { id: "trilha1", label: "Pedra de trilha", url: `${BASE}/trilha_pedras_01.webp`, kind: "detalhe", size: 1.1, height: 0.05 },
+  { id: "trilha2", label: "Pedra de trilha (2)", url: `${BASE}/trilha_pedras_02.webp`, kind: "detalhe", size: 1.1, height: 0.05 },
+  { id: "trilha3", label: "Pedra de trilha (3)", url: `${BASE}/trilha_pedras_03.webp`, kind: "detalhe", size: 1.1, height: 0.05 },
+  { id: "trilha4", label: "Pedra de trilha (4)", url: `${BASE}/trilha_pedras_04.webp`, kind: "detalhe", size: 1.1, height: 0.05 },
+  // Criatura com estados (teste do que o compêndio vai ligar: o lobo e as poses dele). Faltam andando e atacando.
+  {
+    id: "lobo",
+    label: "Lobo",
+    url: `${CREATURES}/criatura_lobo_01_parado.webp`,
+    kind: "objeto",
+    size: 1.9,
+    height: 0.8,
+    states: [
+      { id: "parado", label: "Parado" },
+      { id: "dormindo", label: "Dormindo", url: `${CREATURES}/criatura_lobo_01_dormindo.webp`, height: 0.4 },
+    ],
+  },
+  // Peças em cinza, para tingir com qualquer cor (a cor de entrada é a de `tint`).
+  { id: "cristal", label: "Cristal", url: `${TINT}/magia_cristal_01_cinza.webp`, kind: "objeto", size: 1.1, tint: 0x8fd0ff, volumes: [circle(0, 0, 0.22, 0, 0.8, "cristal")], light: { kind: "magica", height: 0.5, flame: false, glow: true } },
+  { id: "cristaisGrandes", label: "Cristais grandes", url: `${TINT}/magia_cristais_grandes_01_cinza.webp`, kind: "objeto", size: 2.2, tint: 0xc79bff, volumes: [circle(0, 0, 0.3, 0, 2, "cristais")], light: { kind: "magica", height: 1.2, flame: false, glow: true } },
+  { id: "orbe", label: "Orbe de luz", url: `${TINT}/magia_orbe_01_cinza.webp`, kind: "objeto", size: 0.8, height: 1.5, tint: 0xffe7a0, light: { kind: "magica", height: 1.5, flame: false, glow: true } },
+  { id: "tapete", label: "Tapete", url: `${TINT}/tapete_01_cinza.webp`, kind: "detalhe", size: 3.6, height: 0.02, tint: 0xb0503a },
+  { id: "almofada", label: "Almofada", url: `${TINT}/almofada_01_cinza.webp`, kind: "objeto", size: 0.8, height: 0.3, tint: 0x6a7fc0 },
+  { id: "barraca", label: "Barraca", url: `${TINT}/barraca_01_cinza.webp`, kind: "estrutura", size: 3.6, tint: 0xd9c9a0, volumes: [rect(0, 0, 0.36, 0.82, 0, 2, "lona")] },
+  { id: "bandeira", label: "Bandeira", url: `${TINT}/bandeira_01.webp`, kind: "objeto", size: 2, volumes: [circle(-0.24, 0, 0.02, 0, 4, "mastro")] },
+  { id: "estandarte", label: "Estandarte", url: `${TINT}/estandarte_01.webp`, kind: "objeto", size: 2.5, height: 3 },
+  { id: "barco", label: "Barco", url: `${TINT}/barco_01.webp`, kind: "objeto", size: 9, height: 1.5 },
   // A costa e o rio.
   { id: "madeiraTrazida", label: "Madeira trazida", url: `${COAST}/costa_madeira_trazida_01.webp`, kind: "objeto", size: 3, volumes: [rect(0, 0, 0.84, 0.25, 0, 0.4, "tronco")] },
   { id: "pedrasRio1", label: "Pedras do rio", url: `${COAST}/rio_pedras_01.webp`, kind: "objeto", size: 1.4, volumes: [circle(0, 0, 0.36, 0, 0.4, "pedras")] },
@@ -262,6 +315,7 @@ export const DETAIL_SETS: Record<string, { label: string; ids: string[] }> = {
   trevos: { label: "Trevos", ids: ["trevo1", "trevo2"] },
   grama: { label: "Grama alta", ids: ["gramaAlta"] },
   praia: { label: "Praia (conchas)", ids: ["conchas1", "conchas2", "conchas3", "pedrasRio2"] },
+  trilha: { label: "Pedras de trilha", ids: ["trilha1", "trilha2", "trilha3", "trilha4"] },
 };
 
 /**
@@ -326,8 +380,7 @@ export const ROOFS: MaterialDef[] = [
   { id: "palha", label: "Palha", url: `${BASE}/material_telhado_palha_01.webp` },
   { id: "barro", label: "Telha de barro", url: `${BASE}/material_telhado_barro_01.webp` },
   { id: "ardosia", label: "Ardósia", url: `${HOUSE}/material_telhado_ardosia_01.webp` },
-  // Provisória: o piso de pedra serve de laje até o material próprio chegar.
-  { id: "laje", label: "Laje de pedra", url: `${BASE}/material_piso_pedra_01.webp` },
+  { id: "laje", label: "Laje", url: `${BASE}/material_laje_01.webp` },
 ];
 /** O topo das paredes (faixas que repetem no comprimento). */
 export const WALLS: MaterialDef[] = [

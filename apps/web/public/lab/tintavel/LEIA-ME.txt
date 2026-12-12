@@ -1,0 +1,3 @@
+Pacote 03, lote 03 (peças que mudam de cor): em tons de cinza claros, o editor tinge na cor escolhida. Vieram com
+os nomes trocados no pacote; aqui estão renomeados pelo desenho. bandeira_01, estandarte_01 e barco_01 vieram
+coloridos (sem a camada de tinta separada) e entram como estão, para teste.

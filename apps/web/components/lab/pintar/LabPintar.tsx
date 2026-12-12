@@ -317,6 +317,31 @@ export function LabPintar() {
                 ))}
               </div>
             )}
+            <div className={styles.row}>
+              <label className={styles.field}>
+                <span>Cor{selAsset?.tint !== undefined ? " (peça de tingir)" : ""}</span>
+                <input
+                  type="color"
+                  className={styles.colorPick}
+                  value={hex(status.selected.tint ?? 0xffffff)}
+                  onClick={() => map.current?.checkpoint()}
+                  onChange={(e) => map.current?.setSelectedTint(parseInt(e.target.value.slice(1), 16))}
+                  aria-label="Cor do objeto"
+                />
+              </label>
+              {status.selected.tint !== undefined && (
+                <button
+                  type="button"
+                  className={styles.ghost}
+                  onClick={() => {
+                    map.current?.checkpoint();
+                    map.current?.setSelectedTint(selAsset?.tint ?? null);
+                  }}
+                >
+                  Cor original
+                </button>
+              )}
+            </div>
             {selAsset && (
               <button type="button" className={styles.ghost} onClick={() => setEditing({ asset: selAsset.id, state: pieceState(selAsset, status.selected!.state).id })}>
                 Volumes e luz…
