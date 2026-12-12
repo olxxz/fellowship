@@ -26,6 +26,7 @@ const FIRE = "/lab/fogo";
 const COAST = "/lab/costa";
 const CREATURES = "/lab/criaturas";
 const TINT = "/lab/tintavel";
+const DUNGEON = "/lab/masmorra";
 const HOUSE = "/lab/casas";
 
 export const TERRAINS: Record<TerrainId, TerrainDef> = {
@@ -213,15 +214,51 @@ export const ASSETS: AssetDef[] = [
     label: "Lobo",
     url: `${CREATURES}/criatura_lobo_01_parado.webp`,
     kind: "objeto",
-    size: 1.9,
+    // Os quatro estados do lote 4: mesma escala, virados para cima (o lobo tem ~1,3 quadrado de comprimento).
+    size: 1.6,
     height: 0.8,
     states: [
       { id: "parado", label: "Parado" },
+      { id: "andando", label: "Andando", url: `${CREATURES}/criatura_lobo_01_andando.webp` },
+      { id: "atacando", label: "Atacando", url: `${CREATURES}/criatura_lobo_01_atacando.webp` },
       { id: "dormindo", label: "Dormindo", url: `${CREATURES}/criatura_lobo_01_dormindo.webp`, height: 0.4 },
     ],
   },
   // Peças em cinza, para tingir com qualquer cor (a cor de entrada é a de `tint`).
-  { id: "cristal", label: "Cristal", url: `${TINT}/magia_cristal_01_cinza.webp`, kind: "objeto", size: 1.1, tint: 0x8fd0ff, volumes: [circle(0, 0, 0.22, 0, 0.8, "cristal")], light: { kind: "magica", height: 0.5, flame: false, glow: true } },
+  {
+    id: "cristal",
+    label: "Cristal",
+    url: `${TINT}/magia_cristal_01_cinza.webp`,
+    kind: "objeto",
+    size: 1.1,
+    tint: 0x8fd0ff,
+    volumes: [circle(0, 0, 0.25, 0, 0.8, "cristal")],
+    light: { kind: "magica", height: 0.5, flame: false, glow: true },
+    states: [
+      { id: "aceso", label: "Aceso" },
+      { id: "apagado", label: "Apagado", url: `${TINT}/magia_cristal_01_apagado_cinza.webp`, light: null },
+    ],
+  },
+  {
+    id: "cogumelos",
+    label: "Cogumelos",
+    url: `${TINT}/caverna_cogumelos_01_aceso_cinza.webp`,
+    kind: "objeto",
+    size: 1.2,
+    height: 0.3,
+    tint: 0x7fe0c0,
+    light: { kind: "magica", height: 0.3, flame: false, glow: true },
+    states: [
+      { id: "aceso", label: "Acesos" },
+      { id: "apagado", label: "Apagados", url: `${TINT}/caverna_cogumelos_01_apagado_cinza.webp`, light: null },
+    ],
+  },
+  // A runa brilha no chão: fica com os objetos (acima do escuro da noite), sem volume.
+  { id: "runa", label: "Runa no chão", url: `${TINT}/magia_runa_chao_01_cinza.webp`, kind: "objeto", size: 2.1, height: 0.02, tint: 0x9fd4ff, light: { kind: "magica", height: 0.3, flame: false, glow: true } },
+  { id: "pocao", label: "Poção", url: `${TINT}/pocao_01.webp`, kind: "objeto", size: 0.5, height: 0.2 },
+  { id: "flamula", label: "Flâmula", url: `${TINT}/flamula_01_cinza.webp`, kind: "objeto", size: 1.6, height: 2.5, tint: 0x7a2f2f },
+  { id: "tenda", label: "Tenda", url: `${TINT}/tenda_01_cinza.webp`, kind: "estrutura", size: 2.4, tint: 0x9a7b55, volumes: [rect(0, 0, 0.63, 0.63, 0, 2.2, "lona")] },
+  { id: "barracaLona", label: "Barraca de lona", url: `${TINT}/barraca_lona_01.webp`, kind: "estrutura", size: 3.6, volumes: [rect(0, 0, 0.36, 0.82, 0, 2, "lona")] },
   { id: "cristaisGrandes", label: "Cristais grandes", url: `${TINT}/magia_cristais_grandes_01_cinza.webp`, kind: "objeto", size: 2.2, tint: 0xc79bff, volumes: [circle(0, 0, 0.3, 0, 2, "cristais")], light: { kind: "magica", height: 1.2, flame: false, glow: true } },
   { id: "orbe", label: "Orbe de luz", url: `${TINT}/magia_orbe_01_cinza.webp`, kind: "objeto", size: 0.8, height: 1.5, tint: 0xffe7a0, light: { kind: "magica", height: 1.5, flame: false, glow: true } },
   { id: "tapete", label: "Tapete", url: `${TINT}/tapete_01_cinza.webp`, kind: "detalhe", size: 3.6, height: 0.02, tint: 0xb0503a },
@@ -229,7 +266,28 @@ export const ASSETS: AssetDef[] = [
   { id: "barraca", label: "Barraca", url: `${TINT}/barraca_01_cinza.webp`, kind: "estrutura", size: 3.6, tint: 0xd9c9a0, volumes: [rect(0, 0, 0.36, 0.82, 0, 2, "lona")] },
   { id: "bandeira", label: "Bandeira", url: `${TINT}/bandeira_01.webp`, kind: "objeto", size: 2, volumes: [circle(-0.24, 0, 0.02, 0, 4, "mastro")] },
   { id: "estandarte", label: "Estandarte", url: `${TINT}/estandarte_01.webp`, kind: "objeto", size: 2.5, height: 3 },
-  { id: "barco", label: "Barco", url: `${TINT}/barco_01.webp`, kind: "objeto", size: 9, height: 1.5 },
+  { id: "estandarte2", label: "Estandarte (2)", url: `${TINT}/estandarte_02.webp`, kind: "objeto", size: 2.2, height: 3 },
+  // O barco tem ~6 quadrados de comprimento (a imagem é estreita: 1 de largura para 2 de altura).
+  { id: "barco", label: "Barco", url: `${TINT}/barco_vela_01.webp`, kind: "objeto", size: 3.4, height: 1.5, volumes: [rect(0, 0, 0.56, 0.88, 0, 1.2, "casco")] },
+  // A masmorra e a caverna (lote 4).
+  { id: "entulho1", label: "Entulho", url: `${DUNGEON}/masmorra_entulho_01.webp`, kind: "objeto", size: 1.25, volumes: [circle(0, 0, 0.36, 0, 0.6, "entulho")] },
+  { id: "entulho2", label: "Entulho (2)", url: `${DUNGEON}/masmorra_entulho_02.webp`, kind: "objeto", size: 1.25, volumes: [circle(0, 0, 0.32, 0, 0.5, "entulho")] },
+  { id: "entulho3", label: "Entulho (3)", url: `${DUNGEON}/masmorra_entulho_03.webp`, kind: "objeto", size: 1.25, volumes: [circle(0, 0, 0.28, 0, 0.4, "entulho")] },
+  { id: "pilar", label: "Pilar", url: `${DUNGEON}/masmorra_pilar_01.webp`, kind: "objeto", size: 1.25, volumes: [rect(0, 0, 0.8, 0.8, 0, 4, "pilar")] },
+  {
+    id: "grade",
+    label: "Grade",
+    url: `${DUNGEON}/masmorra_grade_01_fechada.webp`,
+    kind: "objeto",
+    size: 2.5,
+    height: 3,
+    // Fechada, as barras bloqueiam a luz baixa (e a visão, na Mesa); aberta, só a moldura no alto.
+    volumes: [rect(0, 0, 0.82, 0.3, 0, 3, "barras")],
+    states: [
+      { id: "fechada", label: "Fechada" },
+      { id: "aberta", label: "Aberta", url: `${DUNGEON}/masmorra_grade_01_aberta.webp`, volumes: [rect(0, 0, 0.82, 0.3, 2.6, 3, "moldura")] },
+    ],
+  },
   // A costa e o rio.
   { id: "madeiraTrazida", label: "Madeira trazida", url: `${COAST}/costa_madeira_trazida_01.webp`, kind: "objeto", size: 3, volumes: [rect(0, 0, 0.84, 0.25, 0, 0.4, "tronco")] },
   { id: "pedrasRio1", label: "Pedras do rio", url: `${COAST}/rio_pedras_01.webp`, kind: "objeto", size: 1.4, volumes: [circle(0, 0, 0.36, 0, 0.4, "pedras")] },
@@ -339,6 +397,11 @@ const PATHS_DIR = "/lab/caminhos";
 export const PATHS: PathDef[] = [
   { id: "estrada", label: "Estrada", width: 3, url: `${PATHS_DIR}/estrada_terra_01.webp`, layer: "chao" },
   { id: "cerca", label: "Cerca", width: 1, url: `${PATHS_DIR}/cerca_madeira_01.webp`, layer: "objeto", height: 1.2 },
+  // Bordas desenhadas (faixas): a parede de pedra da caverna bloqueia a luz; as outras são só desenho.
+  { id: "bordaCaverna", label: "Borda de caverna", width: 2.5, url: `${PATHS_DIR}/caverna_parede_borda_01.webp`, layer: "chao", height: 3 },
+  { id: "bordaPenhasco", label: "Borda de penhasco", width: 2.5, url: `${PATHS_DIR}/costa_penhasco_borda_01.webp`, layer: "chao" },
+  { id: "margemRio", label: "Margem de rio", width: 2.5, url: `${PATHS_DIR}/rio_margem_01.webp`, layer: "chao" },
+  { id: "espuma", label: "Espuma", width: 1.5, url: `${PATHS_DIR}/costa_espuma_01.webp`, layer: "chao" },
   { id: "rio", label: "Rio", width: 2, paint: "agua" },
   { id: "trilha", label: "Trilha de terra", width: 1.2, paint: "terra" },
   { id: "calcada", label: "Calçada de pedra", width: 1.5, paint: "pedra" },
@@ -370,6 +433,7 @@ export interface LightDef {
 
 /** As chamas pintadas: cada uma na cor dela e em cinza (para tingir). */
 export type FlameArt = "fogueira" | "tocha" | "vela";
+// A cinza da vela sai da colorida, por código (a do gerador veio como um disco de brilho).
 export const FLAME_ART: Record<FlameArt, { cor: string; cinza: string }> = {
   fogueira: { cor: `${FIRE}/fogo_chama_fogueira_01.webp`, cinza: `${FIRE}/fogo_chama_fogueira_01_cinza.webp` },
   tocha: { cor: `${FIRE}/fogo_chama_tocha_01.webp`, cinza: `${FIRE}/fogo_chama_tocha_01_cinza.webp` },
@@ -402,6 +466,9 @@ export const FLOORS: MaterialDef[] = [
   { id: "madeira", label: "Tábuas", url: `${BASE}/material_piso_madeira_01.webp` },
   { id: "pedra", label: "Pedra", url: `${BASE}/material_piso_pedra_01.webp` },
   { id: "terraBatida", label: "Terra batida", url: `${HOUSE}/material_piso_terra_batida_01.webp` },
+  // Masmorra e caverna: salas montadas como casas (parede de pedra, sem telhado à vista).
+  { id: "lajotas", label: "Lajotas", url: `${DUNGEON}/masmorra_piso_lajotas_01.webp` },
+  { id: "caverna", label: "Chão de caverna", url: `${DUNGEON}/caverna_chao_01.webp` },
 ];
 export const ROOFS: MaterialDef[] = [
   { id: "palha", label: "Palha", url: `${BASE}/material_telhado_palha_01.webp` },

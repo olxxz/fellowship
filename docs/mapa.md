@@ -242,6 +242,12 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   barraca em cinza para tingir (`tint` no catálogo: a cor com que entram; o painel do objeto tem "Cor"). A luz de uma
   peça de tingir tem a cor dela, e a peça que brilha (`glow`: cristal, orbe, vidro do lampião) aparece acesa no escuro.
   O que ainda não tem uso ou não deu para identificar ficou em `public/lab/reserva` (com LEIA-ME).
+- ✅ **Lote 4 do pacote 03** (para teste): lobo com os quatro estados (parado, andando, atacando, dormindo), fogueira e
+  lareira apagadas refeitas, chama da vela vista de cima (a cinza sai da colorida, por código), cristal e cogumelos
+  acesos e apagados, runa no chão (brilha), poção, flâmula e tenda em cinza, barraca de lona, barco e estandarte novos;
+  masmorra (entulho, pilar, grade aberta e fechada) e os pisos de lajotas e de caverna (para salas montadas como
+  casas). Caminhos novos com as faixas que estavam guardadas: borda de caverna (bloqueia a luz), borda de penhasco,
+  margem de rio e espuma.
 - ✅ **Fogo do pacote 03** (`public/lab/fogo`): fogueira, braseiro, tocha de chão e de parede, poste com lampião e
   castiçal, cada um aceso e apagado (a fogueira também com fogo mágico). As chamas são as pintadas: a da fogueira
   colorida e a cinza, que o editor tinge na cor de cada luz.
