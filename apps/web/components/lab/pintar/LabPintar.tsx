@@ -713,12 +713,6 @@ export function LabPintar() {
 
         <MapLibrary map={mapObj} />
 
-        <section className={styles.group}>
-          <h2>Arte</h2>
-          <p className={styles.muted}>
-            Pacote Planície gerado com o Nano Banana para testes. A areia ainda é provisória (a terra clareada) e a água é desenhada pelo editor, até o pacote da costa chegar.
-          </p>
-        </section>
       </aside>
       <div ref={host} className={styles.canvas}>
         {!ready && !failed && <p className={styles.loading}>Preparando as texturas…</p>}

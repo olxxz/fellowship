@@ -1,3 +1,0 @@
-Pacote 03, lote 02 (costa e água): gerado com o Nano Banana para o laboratório de pintura, a pedido do dono do
-projeto. Reduzido para webp. Só entram aqui os arquivos que o editor já usa; as faixas (espuma, borda de penhasco,
-margem de rio) e os mapas de altura que ainda não têm uso ficam fora até a ferramenta de caminhos e margens.

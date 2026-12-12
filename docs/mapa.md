@@ -168,7 +168,7 @@ sincronizadas: dá para abrir o mestre numa e um jogador noutra.
 
 ## Pintar mapas (laboratório)
 
-`/lab/pintar` é o editor de mapas de batalha com arte de verdade (pacote "Planície", gerado com o Nano Banana).
+`/lab/pintar` é o editor de mapas de batalha com arte de verdade (pacote "Planície" e os lotes do pacote 03).
 O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
 
 - ✅ Pincel de terreno (grama, grama florida, terra, areia, água) com **mistura por altura**: na borda, vence o terreno
@@ -253,7 +253,7 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   (estado da carroça), laje de verdade; lobo parado e dormindo; cristal, cristais grandes, orbe, tapete, almofada e
   barraca em cinza para tingir (`tint` no catálogo: a cor com que entram; o painel do objeto tem "Cor"). A luz de uma
   peça de tingir tem a cor dela, e a peça que brilha (`glow`: cristal, orbe, vidro do lampião) aparece acesa no escuro.
-  O que ainda não tem uso ou não deu para identificar ficou em `public/lab/reserva` (com LEIA-ME).
+  O que ainda não tem uso ou não deu para identificar ficou em `public/lab/reserva` (notas em `docs/arte-dos-mapas.md`, "Pacotes guardados").
 - ✅ **Lote 4 do pacote 03** (para teste): lobo com os quatro estados (parado, andando, atacando, dormindo), fogueira e
   lareira apagadas refeitas, chama da vela vista de cima (a cinza sai da colorida, por código), cristal e cogumelos
   acesos e apagados, runa no chão (brilha), poção, flâmula e tenda em cinza, barraca de lona, barco e estandarte novos;

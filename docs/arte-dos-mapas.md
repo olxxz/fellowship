@@ -46,3 +46,16 @@ As casas são montadas no editor, não geradas prontas: piso desenhado em qualqu
 pela borda (que viram paredes de verdade na Mesa, bloqueando visão e luz), portas e janelas sobre as paredes, móveis
 como assets separados e o telhado gerado pelo editor a partir do formato (com a textura escolhida). Do gerador vêm só
 os materiais (pisos, topos de parede, telhados) e as peças (portas, janelas, móveis).
+
+## Pacotes guardados
+
+A arte de `apps/web/public/lab/` saiu do pacote 03 (lotes 1 a 4), gerado a pedido do dono do projeto e reduzido
+para webp. As notas ficam aqui, não na pasta pública. O que ainda falta acertar:
+
+- **Nomes trocados:** muitos arquivos dos lotes 3 e 4 vieram com o nome de outro; foram renomeados pelo desenho.
+- **`masmorra/grade_*`:** veio meio de lado (aparecem as pernas do suporte); refazer vista de cima.
+- **`tintavel/bandeira_01`, `estandarte_01`:** vieram coloridos, sem a versão cinza para tingir.
+- **`reserva/`:** sem uso por enquanto.
+  - `porta_dupla_01`: espera porta com dois quadrados de largura.
+  - `vela_de_barco_cinza_01/02`, `vidro_redondo_cinza_01/02`, `anel_de_vidro_cinza_01`: deviam ser as camadas de
+    tinta do barco e da poção, mas vieram com outro desenho e não batem com a imagem base.

@@ -1,3 +1,0 @@
-Pacote 03, lote 01 (fogo e estados): gerado com o Nano Banana para o laboratório de pintura, a pedido do
-dono do projeto. Reduzido para webp (768 px os objetos, 512 px as chamas). Os mapas de altura ficaram de fora
-por enquanto (o editor ainda não usa altura nos objetos).
