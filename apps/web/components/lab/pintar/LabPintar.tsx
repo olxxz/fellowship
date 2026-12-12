@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, PATHS, assetById, lightById, pieceState, ROOFS, setPieceEdit, WALLS, TERRAINS, TERRAIN_IDS, type PieceEdit } from "@/lib/map/paint/catalog";
 import { stateList } from "@/lib/map/paint/pieces";
 import { imageUrl } from "./images";
+import { MapLibrary } from "./MapLibrary";
 import { ObjectMenu } from "./ObjectMenu";
 import { VolumeEditor } from "./VolumeEditor";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
@@ -26,7 +27,8 @@ function loadEdits(): Record<string, PieceEdit> {
 }
 
 // Laboratório de pintura de mapas: o painel à esquerda escolhe a ferramenta; o mapa (PaintMap) faz o resto.
-// Nada vai ao banco: o mapa fica guardado neste navegador e "Baixar imagem" salva o PNG.
+// O mapa fica guardado neste navegador; "Baixar imagem" salva o PNG; a Biblioteca de mapas guarda no compêndio de um
+// Cenário e usa o mapa como cena numa campanha.
 
 const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }> = [
   { id: "terreno", nome: "Pincel", icon: "pencil", dica: "Pinta o terreno escolhido. Água apaga a terra." },
@@ -708,6 +710,8 @@ export function LabPintar() {
           </div>
           <p className={styles.muted}>O mapa fica guardado neste navegador. Dá para desfazer um recomeço com Ctrl Z.</p>
         </section>
+
+        <MapLibrary map={mapObj} />
 
         <section className={styles.group}>
           <h2>Arte</h2>

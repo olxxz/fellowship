@@ -217,6 +217,12 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   repetindo na proporção dela; a cerca bloqueia a luz baixa); rio, trilha e calçada pintam o terreno (o rio ganha
   margem e espuma do próprio chão). Tudo o que passa da borda do mapa é cortado.
 - ✅ **Área da imagem** (ferramenta "Área da imagem"): arrasta um retângulo na grade e "Baixar imagem" exporta só ele.
+- ✅ **Biblioteca de mapas** (no painel do editor, com conta): "Salvar no compêndio" guarda o mapa como peça "mapa" do
+  Cenário (a imagem da área escolhida; o arquivo do editor, comprimido, em anexos/m/<cenário>/…, que só quem cuida
+  do compêndio lê; e as paredes, portas e luzes prontas para a Mesa em `data`). "Usar como cena" cria a cena na
+  campanha escolhida (`import_map_scene`): a imagem da área, as paredes e portas das casas, os objetos altos (volume do
+  chão a 1,8 m ou mais) e as luzes, só do térreo (`PaintMap.forMesa`). A busca lista os mapas do Cenário pelo nome; um
+  clique abre para continuar pintando. No compêndio, a peça mapa tem "Abrir no editor" (`/lab/pintar?mapa=<id>`).
 - ✅ **Andares** (térreo, 1º e 2º): cada casa, objeto e luz tem um andar. Editando um andar, os de cima somem e os de
   baixo ficam escurecidos (menos onde há piso do andar editado); o que se põe entra nele e só ele dá para selecionar.
   Cada andar tem as próprias camadas e o próprio mapa de luz (as paredes de um andar não bloqueiam a luz do outro).

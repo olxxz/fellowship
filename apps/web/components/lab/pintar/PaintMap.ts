@@ -12,7 +12,7 @@
 import type * as PIXI from "pixi.js";
 import { ASSETS, CELL, COAST_TEXTURES, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, WALLS, TERRAIN_IDS, assetById, lightById, pathById, PATHS, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
-import { HOUSE_DEFAULTS, LEVEL_HEIGHT, houseAt, houseDims, nearestWallCell, sideLength, sideLine, toggleOpening, wallPieces, type House } from "@/lib/map/paint/houses";
+import { HOUSE_DEFAULTS, LEVEL_HEIGHT, houseAt, houseDims, nearestWallCell, sideLength, sideLine, toggleOpening, wallPieces, wallsForMesa, type House } from "@/lib/map/paint/houses";
 import { falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
 import { blocks, scaleVolumes, stateList, volumeSegments } from "@/lib/map/paint/pieces";
 import { distanceToPath, resample, ribbon, smooth, type Pt } from "@/lib/map/paint/paths";
@@ -33,6 +33,29 @@ export type Starter = "ilha" | "campo" | "mar";
 /** Um objeto no mapa. x e y são o centro, em pixels da arte; rot em radianos. */
 /** As medidas de uma casa que o painel muda. */
 export type HouseShape = Required<Pick<House, "wallHeight" | "wallThickness" | "roofShape" | "roofPitch" | "eave">>;
+
+/** O mapa inteiro guardado (navegador ou arquivo da peça "mapa"): ver PaintMap.source(). */
+export interface MapSource {
+  v?: number;
+  cols: number;
+  rows: number;
+  weights: string;
+  cliff?: string;
+  objects: MapObject[];
+  lights?: MapLight[];
+  houses?: House[];
+  paths?: MapPath[];
+  hour?: number;
+  exportRect?: { x: number; y: number; w: number; h: number } | null;
+}
+
+/** O que a Mesa recebe ao usar o mapa como cena (o formato de import_map_scene), em quadrados. */
+export interface MesaScene {
+  cols: number;
+  rows: number;
+  walls: Array<{ kind: "parede" | "objeto" | "porta"; points: Array<[number, number]>; aberta?: boolean }>;
+  lights: Array<{ x: number; y: number; raio: number; cor: string; intensidade: number }>;
+}
 
 /** Um caminho com faixa (estrada, cerca): o traço suavizado, em pixels da arte, e a largura em quadrados. */
 export interface MapPath {
@@ -1722,9 +1745,16 @@ export class PaintMap {
   private emit() {
     this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, lightValues: this.lightValues(), selectedHouse: this.houses.find((h) => h.id === this.selectedHouse) ?? null, cols: this.cols, rows: this.rows, level: this.level, levels: Math.max(this.levels.length, this.level + 1), exportRect: this.exportRect });
   }
+  /**
+   * O mapa inteiro, para guardar e abrir de novo (no navegador, ou como arquivo da peça "mapa" do compêndio): o
+   * terreno (pesos e penhasco, em base64), objetos, luzes, casas, caminhos, a hora e a área da imagem.
+   */
+  source(): MapSource {
+    return { v: 1, cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, paths: this.paths, hour: this.hour, exportRect: this.exportRect };
+  }
   private save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, paths: this.paths, hour: this.hour, exportRect: this.exportRect }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.source()));
     } catch {
       // Sem espaço ou sem armazenamento (aba anônima): o mapa vale só até fechar.
     }
@@ -1732,8 +1762,62 @@ export class PaintMap {
   private load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return false;
-      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; cliff?: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; paths?: MapPath[]; hour?: number; exportRect?: PaintMap["exportRect"] };
+      return raw ? this.applySource(JSON.parse(raw) as MapSource) : false;
+    } catch {
+      return false;
+    }
+  }
+  /**
+   * O que vai para a Mesa ao usar o mapa como cena: o tamanho (o da área da imagem), as paredes e portas das casas, os
+   * objetos altos (volume do chão a 1,8 m ou mais bloqueia a visão) e as luzes, em quadrados contados do canto da
+   * área. Só o térreo: a Mesa ainda não tem andares.
+   */
+  forMesa(): MesaScene {
+    const r = this.exportRect ?? { x: 0, y: 0, w: this.cols, h: this.rows };
+    const round = (v: number) => Math.round(v * 1000) / 1000;
+    const local = (x: number, y: number): [number, number] => [round(x - r.x), round(y - r.y)];
+    const inside = ([x, y]: [number, number]) => x >= -0.5 && y >= -0.5 && x <= r.w + 0.5 && y <= r.h + 0.5;
+    const walls: MesaScene["walls"] = [];
+    for (const h of this.houses) {
+      if (lvl(h)) continue;
+      for (const w of wallsForMesa(h)) {
+        const points = w.points.map(([x, y]) => local(x, y));
+        if (points.some(inside)) walls.push(w.kind === "porta" ? { kind: "porta", points, aberta: !!w.aberta } : { kind: "parede", points });
+      }
+    }
+    for (const o of this.objects) {
+      const def = assetById(o.asset);
+      const tex = this.spriteOf(o)?.tex;
+      if (lvl(o) || !def || !tex) continue;
+      const w = def.size * CELL * o.scale;
+      const at = { x: o.x, y: o.y, rot: o.rot, w, h: (w * tex.height) / tex.width };
+      for (const v of this.objectVolumes(o)) {
+        if (v.bottom > 0.1 || v.top < 1.8) continue;
+        const segs = volumeSegments(v, at);
+        const points = [...segs.map((sg) => local(sg[0] / CELL, sg[1] / CELL)), local(segs[0]![0] / CELL, segs[0]![1] / CELL)];
+        if (points.some(inside)) walls.push({ kind: "objeto", points });
+      }
+    }
+    const lights: MesaScene["lights"] = [];
+    for (const l of this.lights) {
+      if (lvl(l) || !lightById(l.kind)) continue;
+      const p = this.lightProps(l);
+      const [x, y] = local(l.x / CELL, l.y / CELL);
+      if (inside([x, y])) lights.push({ x, y, raio: round(p.radius / CELL), cor: `#${p.color.toString(16).padStart(6, "0")}`, intensidade: round(p.intensity) });
+    }
+    return { cols: r.w, rows: r.h, walls, lights };
+  }
+  /** Abre um mapa guardado (de source()), guardando o atual para desfazer. */
+  loadSource(s: MapSource) {
+    this.pushUndo();
+    if (!this.applySource(s)) throw new Error("Este arquivo de mapa não abriu (formato estranho).");
+    this.changed();
+  }
+  private applySource(s: MapSource) {
+    try {
+      this.selected = null;
+      this.selectedLight = null;
+      this.selectedHouse = null;
       const weights = fromBase64(s.weights);
       if (weights.length !== s.cols * MASK * s.rows * MASK * 4) return false;
       this.resize(s.cols, s.rows);

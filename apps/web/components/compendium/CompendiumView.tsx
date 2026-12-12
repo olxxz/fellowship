@@ -302,6 +302,15 @@ function EntryDetail({
         entry.body && <div className={styles.body}>{entry.body}</div>
       )}
       {(entry.kind === "grupo" || entry.kind === "faccao") && inSpace && <EntryMembers entry={entry} all={all} canEdit={canEdit} onOpen={onOpen} />}
+      {entry.kind === "mapa" && inSpace && canEdit && (
+        <p className={styles.help}>
+          Mapa pintado no editor.{" "}
+          <a className={styles.linkButton} href={`/lab/pintar?mapa=${entry.id}`}>
+            Abrir no editor
+          </a>{" "}
+          para continuar pintando ou usar como cena numa campanha.
+        </p>
+      )}
       {(entry.kind === "personagem" || entry.kind === "criatura") && inSpace && <EntrySheets entry={entry} campaignId={campaignId} canEdit={canEdit} />}
       {base && (
         <p className={styles.help}>

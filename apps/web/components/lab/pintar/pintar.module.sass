@@ -481,3 +481,41 @@ $gold: #d4a24c
   color: $muted
   font-size: 11px
   pointer-events: none
+
+// Biblioteca de mapas: os mapas salvos, com a miniatura.
+.mapList
+  display: grid
+  gap: 6px
+  max-height: 320px
+  overflow-y: auto
+
+.mapItem
+  display: grid
+  grid-template-columns: 48px minmax(0, 1fr) auto
+  align-items: center
+  gap: 8px
+  padding: 6px
+  border-radius: 8px
+  border: 1px solid $line
+  background: $btn
+  color: $ink
+  font: inherit
+  font-size: 13px
+  text-align: left
+  cursor: pointer
+  img
+    width: 48px
+    height: 36px
+    object-fit: cover
+    border-radius: 4px
+  span
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+  small
+    color: $muted
+  &[aria-current]
+    border-color: $gold
+  &:focus-visible
+    outline: 2px solid #a99cf5
+    outline-offset: 2px
