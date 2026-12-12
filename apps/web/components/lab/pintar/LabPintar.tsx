@@ -9,7 +9,7 @@ import { ObjectMenu } from "./ObjectMenu";
 import { VolumeEditor } from "./VolumeEditor";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
 import { HOUSE_DEFAULTS, houseDims } from "@/lib/map/paint/houses";
-import { PaintMap, type HouseShape, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
+import { MAX_CELLS, PaintMap, type HouseShape, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
 
 /** Uma cor (número) como "#rrggbb", o formato do seletor de cor. */
@@ -39,6 +39,7 @@ const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }
   { id: "selecionar", nome: "Selecionar", icon: "pointer", dica: "Clique num objeto para mover, girar (R) ou apagar (Delete)." },
   { id: "apagarObjetos", nome: "Apagar objetos", icon: "eraser", dica: "Tira árvores e detalhes onde passar." },
   { id: "mover", nome: "Mover a vista", icon: "move", dica: "Arraste para andar pelo mapa (ou segure espaço, ou o botão do meio)." },
+  { id: "recorte", nome: "Área da imagem", icon: "crop", dica: "Arraste um retângulo na grade: é o que sai em \"Baixar imagem\" (o resto do mapa continua aqui)." },
 ];
 
 const BRUSHABLE: Array<{ id: Brushable; nome: string; swatch: string }> = [
@@ -98,6 +99,7 @@ export function LabPintar() {
   const [wall, setWall] = useState(WALLS[0]!.id);
   const [roofs, setRoofs] = useState(true);
   const [colors, setColors] = useState<{ floor?: number; roof?: number; wall?: number }>({});
+  const [autoGrow, setAutoGrow] = useState(true);
   const [houseShape, setHouseShape] = useState<HouseShape>({ ...HOUSE_DEFAULTS });
   /** Muda uma medida da casa (o desfazer é guardado no começo do gesto, em onPointerDown). */
   const shapeField = <K extends keyof HouseShape>(k: K, v: HouseShape[K]) => setHouseShape((s) => ({ ...s, [k]: v }));
@@ -147,6 +149,7 @@ export function LabPintar() {
   useEffect(() => map.current?.setStrength(strength), [strength, ready]);
   useEffect(() => map.current?.setBeach(beach), [beach, ready]);
   useEffect(() => map.current?.setGrid(grid), [grid, ready]);
+  useEffect(() => map.current?.setAutoGrow(autoGrow), [autoGrow, ready]);
   useEffect(() => map.current?.setTime(hour), [hour, ready]);
   useEffect(() => map.current?.setLightKind(lightKind), [lightKind, ready]);
   useEffect(() => map.current?.setVariation(sizeVar, colorVar), [sizeVar, colorVar, ready]);
@@ -611,6 +614,41 @@ export function LabPintar() {
             <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
             Mostrar a grade (1 quadrado = 1,5 m)
           </label>
+          <h2>Tamanho</h2>
+          <p className={styles.muted}>
+            {status ? `${status.cols} × ${status.rows} quadrados (${(status.cols * 1.5).toLocaleString("pt-BR")} × ${(status.rows * 1.5).toLocaleString("pt-BR")} m)` : ""}. Cresce até {MAX_CELLS} × {MAX_CELLS}.
+          </p>
+          <div className={styles.row}>
+            {(
+              [
+                ["n", "Norte ↑"],
+                ["s", "Sul ↓"],
+                ["o", "Oeste ←"],
+                ["l", "Leste →"],
+              ] as const
+            ).map(([side, nome]) => (
+              <button key={side} type="button" className={styles.ghost} onClick={() => map.current?.grow(side)} title={`Mais 4 quadrados ao ${nome.split(" ")[0]!.toLowerCase()}`}>
+                {nome}
+              </button>
+            ))}
+          </div>
+          <label className={styles.check}>
+            <input type="checkbox" checked={autoGrow} onChange={(e) => setAutoGrow(e.target.checked)} />
+            Crescer sozinho ao pintar além da borda
+          </label>
+          <p className={styles.muted}>
+            Imagem: {status?.exportRect ? `${status.exportRect.w} × ${status.exportRect.h} quadrados (a área escolhida)` : "o mapa inteiro"}.
+          </p>
+          <div className={styles.row}>
+            <button type="button" className={styles.ghost} onClick={() => setTool("recorte")}>
+              Escolher a área
+            </button>
+            {status?.exportRect && (
+              <button type="button" className={styles.ghost} onClick={() => map.current?.clearExportRect()}>
+                Mapa inteiro
+              </button>
+            )}
+          </div>
           <button type="button" className={styles.primary} onClick={() => void download()}>
             Baixar imagem
           </button>

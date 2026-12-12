@@ -253,6 +253,28 @@ export const icons = {
       <path d="m11 12 9-9M16 7l3 3M14 9l2 2" />
     </>
   ),
+  // Bigorna: a Forja (onde se criam mapas, peças, personagens e criaturas).
+  anvil: (
+    <>
+      <path d="M3 6h14a4 4 0 0 0 4-2v4a2 2 0 0 1-2 2h-4v3l3 4H6l3-4v-3H7a4 4 0 0 1-4-4z" />
+      <path d="M5 21h14" />
+    </>
+  ),
+  // Recorte: a área da imagem exportada.
+  crop: (
+    <>
+      <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+      <path d="M2 6h14a2 2 0 0 1 2 2v14" />
+    </>
+  ),
+  // Caminho: estrada, rio, cerca (uma linha que liga dois pontos).
+  route: (
+    <>
+      <circle cx="6" cy="19" r="2" />
+      <circle cx="18" cy="5" r="2" />
+      <path d="M7.5 17.5c1.5-3 4-3.5 5-6s3-3.5 4-5" />
+    </>
+  ),
   potion: (
     <>
       <path d="M10 3h4M10.5 3v5.2a6 6 0 1 0 3 0V3" />

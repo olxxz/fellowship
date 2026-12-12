@@ -21,7 +21,7 @@ import { HouseLayer } from "./HouseLayer";
 import { canvas, loadPieceImage, loadPixels, toCanvas } from "./images";
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
 
-export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover";
+export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover" | "recorte";
 /** O que a ferramenta Casa faz ao clicar: desenhar (ou selecionar e mover) uma casa, ou pôr porta ou janela. */
 export type HouseMode = "desenhar" | "porta" | "janela";
 export type PaintShape = "retangulo" | "elipse" | "laco";
@@ -91,6 +91,8 @@ export interface PaintStatus {
   /** O andar em edição e quantos andares o mapa tem (com algo neles). */
   level: number;
   levels: number;
+  /** A área da imagem exportada (sem: o mapa inteiro). */
+  exportRect: { x: number; y: number; w: number; h: number } | null;
 }
 
 /**
@@ -117,6 +119,13 @@ const lvl = (x: { level?: number }) => x.level ?? 0;
 
 /** Pontos da máscara por quadrado, e quantos pixels da arte cada ponto cobre. */
 const MASK = 24;
+/**
+ * O maior lado do mapa, em quadrados (64 = 96 m). O mapa cresce para qualquer lado até aqui; mais que isso pede o
+ * mapa em pedaços (cada um com a própria máscara), que fica para depois.
+ */
+export const MAX_CELLS = 64;
+/** Quantos quadrados o mapa cresce de uma vez (pelos botões ou ao pintar na borda). */
+const GROW = 4;
 const WS = CELL / MASK;
 /** Cada repetição das texturas de terreno cobre 4 quadrados (1024 px). */
 const TILE = 1024;
@@ -283,6 +292,10 @@ export class PaintMap {
   private level = 0;
   /** Exportando: todos os andares aparecem, sem o véu. */
   private viewAll = false;
+  /** A área da imagem exportada, em quadrados (sem: o mapa inteiro). */
+  private exportRect: { x: number; y: number; w: number; h: number } | null = null;
+  /** Pintar além da borda aumenta o mapa. */
+  private autoGrow = true;
   // Variação do pincel de árvores e de detalhes (0 a 1).
   private sizeVar = 0.3;
   private colorVar = 0.1;
@@ -312,7 +325,7 @@ export class PaintMap {
   private beach = true;
   private showGrid = true;
   private selected: number | null = null;
-  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
+  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa" | "recorte"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
   private pan: { x: number; y: number; vx: number; vy: number; button: number } | null = null;
   /**
    * Quem mostra o menu do objeto (clique direito sem arrastar): a interface põe a função aqui. Recebe a posição na
@@ -472,6 +485,60 @@ export class PaintMap {
     this.grid.visible = on;
   }
 
+  /**
+   * Aumenta o mapa: tantos quadrados a mais de cada lado (até MAX_CELLS). O que já existe fica onde está na tela
+   * (crescer para a esquerda ou para cima empurra as coordenadas, e a vista anda junto). A borda nova continua o
+   * terreno da borda velha (a grama segue grama, o mar segue mar).
+   */
+  expand(left: number, top: number, right: number, bottom: number) {
+    const cols = Math.min(MAX_CELLS, this.cols + left + right);
+    const rows = Math.min(MAX_CELLS, this.rows + top + bottom);
+    // Sem espaço: corta do lado pedido.
+    left = Math.min(left, cols - this.cols);
+    top = Math.min(top, rows - this.rows);
+    if (cols === this.cols && rows === this.rows) return false;
+    const [ow, oh, oldW, oldC] = [this.mw, this.mh, this.weights, this.cliff];
+    this.resize(cols, rows);
+    const ox = left * MASK;
+    const oy = top * MASK;
+    for (let y = 0; y < this.mh; y++)
+      for (let x = 0; x < this.mw; x++) {
+        // O ponto velho mais perto (dentro do mapa velho): a borda se estende.
+        const sx = Math.min(ow - 1, Math.max(0, x - ox));
+        const sy = Math.min(oh - 1, Math.max(0, y - oy));
+        const inside = x - ox === sx && y - oy === sy;
+        const si = sy * ow + sx;
+        const di = y * this.mw + x;
+        this.weights.set(oldW.subarray(si * 4, si * 4 + 4), di * 4);
+        // O penhasco não se estende (é desenho da borda, não do terreno).
+        if (inside) this.cliff[di] = oldC[si]!;
+      }
+    const dx = left * CELL;
+    const dy = top * CELL;
+    for (const o of this.objects) [o.x, o.y] = [o.x + dx, o.y + dy];
+    for (const l of this.lights) [l.x, l.y] = [l.x + dx, l.y + dy];
+    this.houses = this.houses.map((h) => ({ ...h, x: h.x + left, y: h.y + top }));
+    if (this.exportRect) this.exportRect = { ...this.exportRect, x: this.exportRect.x + left, y: this.exportRect.y + top };
+    this.view.position.set(this.view.x - dx * this.view.scale.x, this.view.y - dy * this.view.scale.y);
+    this.refreshAll();
+    this.syncLights();
+    this.changed();
+    return true;
+  }
+  /** Aumenta o mapa por um lado (botões do painel), guardando para desfazer. */
+  grow(side: "n" | "s" | "l" | "o") {
+    this.pushUndo();
+    if (!this.expand(side === "o" ? GROW : 0, side === "n" ? GROW : 0, side === "l" ? GROW : 0, side === "s" ? GROW : 0)) this.undoStack.pop();
+  }
+  setAutoGrow(on: boolean) {
+    this.autoGrow = on;
+  }
+  /** Volta a exportar o mapa inteiro. */
+  clearExportRect() {
+    this.exportRect = null;
+    this.changed();
+  }
+
   /** Um mapa novo, de um dos modelos, com o tamanho em quadrados. */
   start(kind: Starter, cols: number, rows: number) {
     this.pushUndo();
@@ -482,6 +549,7 @@ export class PaintMap {
     this.selectedHouse = null;
     this.syncLights();
     this.cliff.fill(0);
+    this.exportRect = null;
     if (kind === "mar") this.weights.fill(0);
     else this.generate(kind);
     this.refreshAll();
@@ -539,7 +607,8 @@ export class PaintMap {
     // Na imagem vão todos os andares, sem o véu de edição.
     this.viewAll = true;
     this.drawHousesNow();
-    const c = this.app.renderer.extract.canvas({ target: this.content, frame: new this.P.Rectangle(0, 0, this.cols * CELL, this.rows * CELL), resolution: scale }) as HTMLCanvasElement;
+    const r = this.exportRect ?? { x: 0, y: 0, w: this.cols, h: this.rows };
+    const c = this.app.renderer.extract.canvas({ target: this.content, frame: new this.P.Rectangle(r.x * CELL, r.y * CELL, r.w * CELL, r.h * CELL), resolution: scale }) as HTMLCanvasElement;
     this.grid.visible = gridWas;
     this.selectedHouse = editing;
     this.viewAll = false;
@@ -1546,11 +1615,11 @@ export class PaintMap {
     this.saveTimer = setTimeout(() => this.save(), 800);
   }
   private emit() {
-    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, lightValues: this.lightValues(), selectedHouse: this.houses.find((h) => h.id === this.selectedHouse) ?? null, cols: this.cols, rows: this.rows, level: this.level, levels: Math.max(this.levels.length, this.level + 1) });
+    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, lightValues: this.lightValues(), selectedHouse: this.houses.find((h) => h.id === this.selectedHouse) ?? null, cols: this.cols, rows: this.rows, level: this.level, levels: Math.max(this.levels.length, this.level + 1), exportRect: this.exportRect });
   }
   private save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, hour: this.hour }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, hour: this.hour, exportRect: this.exportRect }));
     } catch {
       // Sem espaço ou sem armazenamento (aba anônima): o mapa vale só até fechar.
     }
@@ -1559,7 +1628,7 @@ export class PaintMap {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; cliff?: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; hour?: number };
+      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; cliff?: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; hour?: number; exportRect?: PaintMap["exportRect"] };
       const weights = fromBase64(s.weights);
       if (weights.length !== s.cols * MASK * s.rows * MASK * 4) return false;
       this.resize(s.cols, s.rows);
@@ -1569,6 +1638,7 @@ export class PaintMap {
       this.objects = s.objects.filter((o) => assetById(o.asset));
       this.lights = (s.lights ?? []).filter((l) => lightById(l.kind));
       this.houses = s.houses ?? [];
+      this.exportRect = s.exportRect ?? null;
       this.nextId = Math.max(0, ...this.objects.map((o) => o.id), ...this.lights.map((l) => l.id), ...this.houses.map((h) => h.id)) + 1;
       this.redrawHouses();
       if (typeof s.hour === "number") this.setTime(s.hour);
@@ -1630,6 +1700,15 @@ export class PaintMap {
     if (this.stroke?.kind === "casa") {
       const r = this.gridRect(this.stroke.start, this.stroke.last);
       g.rect(r.x * CELL, r.y * CELL, r.w * CELL, r.h * CELL).stroke({ width: line * 1.5, color: r.w >= 2 && r.h >= 2 ? 0xffffff : 0xf08a8a, alpha: 0.95 });
+    }
+    // A área da imagem: o retângulo sendo escolhido, ou o escolhido (o resto do mapa escurece com a ferramenta Recorte).
+    const er = this.stroke?.kind === "recorte" ? this.gridRect(this.stroke.start, this.stroke.last) : this.exportRect;
+    if (er) {
+      if (this.tool === "recorte") {
+        g.rect(0, 0, this.cols * CELL, this.rows * CELL).fill({ color: 0x000000, alpha: 0.45 });
+        g.rect(er.x * CELL, er.y * CELL, er.w * CELL, er.h * CELL).cut();
+      }
+      g.rect(er.x * CELL, er.y * CELL, er.w * CELL, er.h * CELL).stroke({ width: line * 2, color: 0xd4a24c, alpha: 0.95 });
     }
     const selH = this.houses.find((h) => h.id === this.selectedHouse);
     if (selH && this.tool === "casa") g.rect(selH.x * CELL, selH.y * CELL, selH.w * CELL, selH.h * CELL).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
@@ -1720,6 +1799,10 @@ export class PaintMap {
           this.changed();
           break;
         }
+        case "recorte":
+          // A área da imagem exportada: arrasta um retângulo (na grade).
+          this.stroke = { kind: "recorte", ...base };
+          break;
         case "casa": {
           const sx = w[0] / CELL;
           const sy = w[1] / CELL;
@@ -1790,8 +1873,21 @@ export class PaintMap {
         this.view.position.set(this.pan.vx + e.clientX - this.pan.x, this.pan.vy + e.clientY - this.pan.y);
         return;
       }
-      const st = this.stroke;
+      let st = this.stroke;
       if (!st) return;
+      // Pintando além da borda: o mapa cresce daquele lado (e o traço anda junto com as coordenadas).
+      if (this.autoGrow && (st.kind === "pintar" || st.kind === "forma" || st.kind === "espalhar")) {
+        const W = this.cols * CELL;
+        const H = this.rows * CELL;
+        const g = [w[0] < 0 ? GROW : 0, w[1] < 0 ? GROW : 0, w[0] > W ? GROW : 0, w[1] > H ? GROW : 0] as const;
+        if (g.some((v) => v) && this.expand(...g)) {
+          const sx = g[0] * CELL;
+          const sy = g[1] * CELL;
+          const shift = (p: [number, number]): [number, number] => [p[0] + sx, p[1] + sy];
+          st = this.stroke = { ...st, last: shift(st.last), start: shift(st.start), points: st.points.map(shift) };
+          [w[0], w[1]] = this.toWorld(e);
+        }
+      }
       const [lx, ly] = st.last;
       const dist = Math.hypot(w[0] - lx, w[1] - ly);
       if (st.kind === "pintar") {
@@ -1812,7 +1908,7 @@ export class PaintMap {
       } else if (st.kind === "forma") {
         st.last = w;
         if (this.shape === "laco" && dist > WS * 2) st.points.push(w);
-      } else if (st.kind === "casa") {
+      } else if (st.kind === "casa" || st.kind === "recorte") {
         st.last = w;
       } else if (st.kind === "moverCasa" && st.grab) {
         const h = this.houses.find((x) => x.id === this.selectedHouse);
@@ -1883,6 +1979,14 @@ export class PaintMap {
             for (const [x, y] of st.points.slice(1)) ctx.lineTo(x, y);
             ctx.closePath();
           });
+      }
+      if (st.kind === "recorte") {
+        const r = this.gridRect(st.start, st.last);
+        if (r.w >= 1 && r.h >= 1) {
+          this.exportRect = r;
+          this.changed();
+        }
+        return;
       }
       if (st.kind === "casa") {
         const r = this.gridRect(st.start, st.last);
