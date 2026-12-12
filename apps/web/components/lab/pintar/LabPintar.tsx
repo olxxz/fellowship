@@ -12,8 +12,9 @@ import { applyStoredEdits, storeEdit } from "./pieceEdits";
 import { loadSpacePieces } from "@/components/forja/spacePieces";
 import { VolumeEditor } from "./VolumeEditor";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
-import { HOUSE_DEFAULTS, houseDims } from "@/lib/map/paint/houses";
-import { MAX_CELLS, PaintMap, type HouseShape, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
+import { GRID_MAX_M, GRID_MIN_M, type GridKind, type Snap } from "@/lib/map/paint/grid";
+import { HOUSE_DEFAULTS, houseDims, housePerimeter } from "@/lib/map/paint/houses";
+import { MAX_CELLS, PaintMap, type HouseForm, type HouseShape, type Brushable, type HouseMode, type PaintShape, type PaintStatus, type PaintTool, type Starter } from "./PaintMap";
 import styles from "./pintar.module.sass";
 
 /** Uma cor (número) como "#rrggbb", o formato do seletor de cor. */
@@ -31,7 +32,7 @@ const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }
   { id: "arvores", nome: "Árvores", icon: "tree", dica: "Planta árvores variadas onde passar." },
   { id: "objeto", nome: "Objeto", icon: "box", dica: "Clique para pôr. O último posto fica selecionado: R gira, + e − mudam o tamanho, Delete apaga." },
   { id: "caminho", nome: "Caminhos", icon: "route", dica: "Arraste o traço: vira estrada, cerca, rio ou trilha, suavizado. Desfazer (Ctrl Z) tira; Apagar objetos também." },
-  { id: "casa", nome: "Casas", icon: "doorOpen", dica: "Arraste para desenhar uma casa na grade. Clique numa casa para ver dentro e arrastar; Delete apaga." },
+  { id: "casa", nome: "Construções", icon: "doorOpen", dica: "Casas, torres, muralhas, castelos: de qualquer formato, na grade ou fora dela. Clique numa para ver dentro, arrastar e mudar os pontos; R gira, Delete apaga." },
   { id: "luz", nome: "Luzes", icon: "sun", dica: "Clique para pôr uma luz; arraste para mudar de lugar, Delete apaga. À noite é ela que ilumina." },
   { id: "selecionar", nome: "Selecionar", icon: "pointer", dica: "Clique num objeto para mover, girar (R) ou apagar (Delete)." },
   { id: "apagarObjetos", nome: "Apagar objetos", icon: "eraser", dica: "Tira árvores e detalhes onde passar." },
@@ -45,6 +46,40 @@ const BRUSHABLE: Array<{ id: Brushable; nome: string; swatch: string }> = [
   { id: "penhasco" as const, nome: "Costa: penhasco", swatch: "" },
   { id: "praia" as const, nome: "Costa: praia", swatch: "" },
 ];
+
+/** Os formatos das construções: arrastando uma caixa, ou clicando os pontos (livre e muralha). */
+const FORMS: Array<{ id: HouseForm; nome: string }> = [
+  { id: "retangulo", nome: "Retângulo" },
+  { id: "L", nome: "Em L" },
+  { id: "redonda", nome: "Redonda" },
+  { id: "oitavado", nome: "Oitavado" },
+  { id: "livre", nome: "Livre" },
+  { id: "muralha", nome: "Muralha" },
+];
+
+/**
+ * Modelos de construção: um clique escolhe o formato, as medidas e os materiais das próximas (depois dá para mudar
+ * tudo). A casa comum e os pedaços de um castelo ou fortaleza.
+ */
+const MODELS: Array<{ id: string; nome: string; form: HouseForm; shape: HouseShape; floor: string; roof: string; wall: string }> = [
+  { id: "casa", nome: "Casa", form: "retangulo", shape: { ...HOUSE_DEFAULTS, battlements: false }, floor: "madeira", roof: "palha", wall: "madeira" },
+  { id: "torre", nome: "Torre redonda", form: "redonda", shape: { wallHeight: 10, wallThickness: 0.6, roofShape: "quatro", roofPitch: 60, eave: 0.25, battlements: false }, floor: "pedra", roof: "ardosia", wall: "pedra" },
+  { id: "torreAmeias", nome: "Torre com ameias", form: "oitavado", shape: { wallHeight: 12, wallThickness: 0.6, roofShape: "ameias", roofPitch: 35, eave: 0.1, battlements: false }, floor: "pedra", roof: "laje", wall: "pedra" },
+  { id: "torreao", nome: "Torreão", form: "retangulo", shape: { wallHeight: 14, wallThickness: 0.8, roofShape: "ameias", roofPitch: 35, eave: 0.1, battlements: false }, floor: "lajotas", roof: "laje", wall: "pedra" },
+  { id: "muralha", nome: "Muralha", form: "muralha", shape: { wallHeight: 8, wallThickness: 1.5, roofShape: "nenhum", roofPitch: 35, eave: 0, battlements: true }, floor: "", roof: "laje", wall: "pedra" },
+  { id: "patio", nome: "Pátio murado", form: "livre", shape: { wallHeight: 6, wallThickness: 1, roofShape: "nenhum", roofPitch: 35, eave: 0, battlements: true }, floor: "", roof: "laje", wall: "pedra" },
+];
+
+/** Os tipos de grade. */
+const GRIDS: Array<{ id: GridKind; nome: string }> = [
+  { id: "quadrada", nome: "Quadrada" },
+  { id: "hexPonta", nome: "Hexágonos em pé" },
+  { id: "hexLado", nome: "Hexágonos deitados" },
+  { id: "nenhuma", nome: "Sem grade" },
+];
+
+/** Uma medida em metros para a tela: "45 cm", "1,5 m". */
+const meters = (m: number) => (m < 1 ? `${Math.round(m * 100)} cm` : `${(Math.round(m * 100) / 100).toLocaleString("pt-BR")} m`);
 
 /** Cores prontas para os materiais das casas (sem cor = a natural da textura). */
 const PALETTE: Array<{ nome: string; cor: number | undefined }> = [
@@ -99,7 +134,10 @@ export function LabPintar() {
   const [autoGrow, setAutoGrow] = useState(true);
   const [pathKind, setPathKind] = useState(PATHS[0]!.id);
   const [pathWidth, setPathWidth] = useState(PATHS[0]!.width);
-  const [houseShape, setHouseShape] = useState<HouseShape>({ ...HOUSE_DEFAULTS });
+  const [houseShape, setHouseShape] = useState<HouseShape>({ ...HOUSE_DEFAULTS, battlements: false });
+  const [houseForm, setHouseForm] = useState<HouseForm>("retangulo");
+  const [snap, setSnap] = useState<Snap>("grade");
+  const [doorWidth, setDoorWidth] = useState(1);
   /** Muda uma medida da casa (o desfazer é guardado no começo do gesto, em onPointerDown). */
   const shapeField = <K extends keyof HouseShape>(k: K, v: HouseShape[K]) => setHouseShape((s) => ({ ...s, [k]: v }));
   // O menu do objeto (clique direito) e o editor de volumes aberto (peça e estado).
@@ -160,6 +198,9 @@ export function LabPintar() {
   useEffect(() => map.current?.setShowRoofs(roofs), [roofs, ready]);
   useEffect(() => map.current?.setHouseColors(colors), [colors, ready]);
   useEffect(() => map.current?.setHouseShape(houseShape), [houseShape, ready]);
+  useEffect(() => map.current?.setHouseForm(houseForm), [houseForm, ready]);
+  useEffect(() => map.current?.setSnap(snap), [snap, ready]);
+  useEffect(() => map.current?.setDoorWidth(doorWidth), [doorWidth, ready]);
   // Selecionou uma casa: o painel mostra os materiais dela (mudar ali muda a casa).
   const houseId = status?.selectedHouse?.id ?? null;
   // Os valores dos controles da seleção (os do objeto ou da luz, ou os do catálogo quando não foram mudados).
@@ -174,8 +215,10 @@ export function LabPintar() {
       setRoof(status.selectedHouse.roof);
       setWall(status.selectedHouse.wall ?? WALLS[0]!.id);
       setColors(status.selectedHouse.colors ?? {});
-      const d = houseDims(status.selectedHouse);
-      setHouseShape({ wallHeight: d.wallHeight, wallThickness: d.wallThickness, roofShape: d.roofShape, roofPitch: d.roofPitch, eave: d.eave });
+      const h = status.selectedHouse;
+      const d = houseDims(h);
+      // O formato de telhado escolhido (não o que vale: "duas águas" num L continua escolhido, e vale quatro).
+      setHouseShape({ wallHeight: d.wallHeight, wallThickness: d.wallThickness, roofShape: h.roofShape ?? HOUSE_DEFAULTS.roofShape, roofPitch: d.roofPitch, eave: d.eave, battlements: !!h.battlements });
     }
   }
 
@@ -394,7 +437,28 @@ export function LabPintar() {
 
         {tool === "casa" && (
           <section className={styles.group}>
-            <h2>Casa</h2>
+            <h2>Construção</h2>
+            <div className={styles.chips} role="group" aria-label="Modelos">
+              {MODELS.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => {
+                    // O modelo vale para as próximas: a selecionada fica como está.
+                    map.current?.deselectHouse();
+                    setHouseMode("desenhar");
+                    setHouseForm(m.form);
+                    setHouseShape(m.shape);
+                    setFloor(m.floor);
+                    setRoof(m.roof);
+                    setWall(m.wall);
+                  }}
+                >
+                  {m.nome}
+                </button>
+              ))}
+            </div>
             <div className={styles.chips} role="radiogroup" aria-label="O que fazer">
               {(
                 [
@@ -408,28 +472,85 @@ export function LabPintar() {
                 </button>
               ))}
             </div>
+            {houseMode === "desenhar" && (
+              <div className={styles.chips} role="radiogroup" aria-label="Formato">
+                {FORMS.map((f) => (
+                  <button key={f.id} type="button" role="radio" aria-checked={houseForm === f.id} className={styles.chip} onClick={() => setHouseForm(f.id)}>
+                    {f.nome}
+                  </button>
+                ))}
+              </div>
+            )}
+            {houseMode === "porta" && (
+              <div className={styles.chips} role="radiogroup" aria-label="Largura da porta">
+                {(
+                  [
+                    [1, "Porta"],
+                    [2, "Porta dupla"],
+                    [3, "Portão"],
+                  ] as const
+                ).map(([w, nome]) => (
+                  <button key={w} type="button" role="radio" aria-checked={doorWidth === w} className={styles.chip} onClick={() => setDoorWidth(w)}>
+                    {nome}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className={styles.chips} role="radiogroup" aria-label="Encaixe">
+              {(
+                [
+                  ["grade", "Na grade"],
+                  ["meia", "Meia grade"],
+                  ["livre", "Livre"],
+                ] as const
+              ).map(([id, nome]) => (
+                <button key={id} type="button" role="radio" aria-checked={snap === id} className={styles.chip} onClick={() => setSnap(id)}>
+                  {nome}
+                </button>
+              ))}
+            </div>
             <p className={styles.muted}>
-              {houseMode === "desenhar"
-                ? "Arraste para desenhar (no mínimo 2×2 quadrados). As paredes e o telhado saem sozinhos."
-                : houseMode === "porta"
-                  ? "Clique perto de uma parede para pôr uma porta. Clique de novo para abrir; mais uma vez, tira."
-                  : "Clique perto de uma parede para pôr uma janela; clique de novo para tirar."}
+              {houseMode === "porta"
+                ? "Clique perto de uma parede para pôr a porta. Clique de novo para abrir; mais uma vez, tira."
+                : houseMode === "janela"
+                  ? "Clique perto de uma parede para pôr uma janela; clique de novo para tirar."
+                  : houseForm === "livre"
+                    ? "Clique os cantos, um por um. Clique no primeiro (ou dê dois cliques, ou Enter) para fechar."
+                    : houseForm === "muralha"
+                      ? "Clique os pontos da muralha. Dois cliques (ou Enter) terminam. Portão: ferramenta Porta, largura Portão."
+                      : "Arraste para desenhar. Selecionada, arraste os pontos para mudar o formato; o ponto do meio de um lado cria uma quina, dois cliques numa quina tiram."}
             </p>
+            {(status?.draft ?? 0) > 0 && (
+              <div className={styles.row}>
+                <span className={styles.muted}>{status!.draft} pontos</span>
+                <button type="button" className={styles.chip} onClick={() => map.current?.finishDraft()}>
+                  Terminar
+                </button>
+                <button type="button" className={styles.chip} onClick={() => map.current?.cancelDraft()}>
+                  Desistir
+                </button>
+              </div>
+            )}
             <h2>Medidas</h2>
             <label className={styles.field}>
-              <span>Altura da parede: {houseShape.wallHeight.toLocaleString("pt-BR")} m</span>
-              <input type="range" min={2} max={8} step={0.25} value={houseShape.wallHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("wallHeight", Number(e.target.value))} />
+              <span>Altura da parede: {meters(houseShape.wallHeight)}</span>
+              <input type="range" min={2} max={20} step={0.25} value={houseShape.wallHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("wallHeight", Number(e.target.value))} />
             </label>
             <label className={styles.field}>
-              <span>Espessura da parede: {Math.round(houseShape.wallThickness * 150)} cm</span>
-              <input type="range" min={0.1} max={0.6} step={0.05} value={houseShape.wallThickness} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("wallThickness", Number(e.target.value))} />
+              <span>
+                Espessura da parede: {meters(houseShape.wallThickness * 1.5)}
+                {houseShape.wallThickness >= 0.45 ? " (dá para andar em cima)" : ""}
+              </span>
+              <input type="range" min={0.1} max={2} step={0.05} value={houseShape.wallThickness} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("wallThickness", Number(e.target.value))} />
             </label>
-            <div className={styles.chips} role="radiogroup" aria-label="Formato do telhado">
+            <div className={styles.chips} role="radiogroup" aria-label="Telhado">
               {(
                 [
                   ["quatro", "Quatro águas"],
                   ["duas", "Duas águas"],
                   ["laje", "Laje"],
+                  ["ameias", "Ameias"],
+                  ["nenhum", "Sem telhado"],
                 ] as const
               ).map(([id, nome]) => (
                 <button
@@ -441,8 +562,8 @@ export function LabPintar() {
                   onClick={() => {
                     map.current?.checkpoint();
                     shapeField("roofShape", id);
-                    // Laje pede o material de laje (e sair da laje volta para a palha), para não ficar palha plana.
-                    if (id === "laje") setRoof("laje");
+                    // Laje e ameias pedem o material de laje (e sair delas volta para a palha), para não ficar palha plana.
+                    if (id === "laje" || id === "ameias") setRoof("laje");
                     else if (roof === "laje") setRoof("palha");
                   }}
                 >
@@ -450,18 +571,38 @@ export function LabPintar() {
                 </button>
               ))}
             </div>
-            {houseShape.roofShape !== "laje" && (
+            {houseShape.roofShape === "duas" && <p className={styles.muted}>Duas águas só no retângulo; nos outros formatos, o telhado sai de quatro águas.</p>}
+            {(houseShape.roofShape === "quatro" || houseShape.roofShape === "duas") && (
               <label className={styles.field}>
                 <span>Inclinação do telhado: {houseShape.roofPitch}°</span>
-                <input type="range" min={15} max={60} step={5} value={houseShape.roofPitch} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("roofPitch", Number(e.target.value))} />
+                <input type="range" min={15} max={70} step={5} value={houseShape.roofPitch} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("roofPitch", Number(e.target.value))} />
               </label>
             )}
-            <label className={styles.field}>
-              <span>Beiral: {Math.round(houseShape.eave * 150)} cm</span>
-              <input type="range" min={0} max={0.6} step={0.02} value={houseShape.eave} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("eave", Number(e.target.value))} />
-            </label>
+            {houseShape.roofShape !== "nenhum" && (
+              <label className={styles.field}>
+                <span>Beiral: {meters(houseShape.eave * 1.5)}</span>
+                <input type="range" min={0} max={0.6} step={0.02} value={houseShape.eave} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => shapeField("eave", Number(e.target.value))} />
+              </label>
+            )}
+            {(houseShape.roofShape === "nenhum" || houseForm === "muralha") && (
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={houseShape.battlements}
+                  onChange={(e) => {
+                    map.current?.checkpoint();
+                    shapeField("battlements", e.target.checked);
+                  }}
+                />
+                Ameias no alto da parede
+              </label>
+            )}
             <h2>Piso</h2>
             <div className={styles.swatches} role="radiogroup" aria-label="Piso">
+              <button type="button" role="radio" aria-checked={floor === ""} className={styles.swatch} onClick={() => setFloor("")}>
+                <span className={styles.swatchImg} />
+                Sem piso
+              </button>
               {FLOORS.map((f) => (
                 <button key={f.id} type="button" role="radio" aria-checked={floor === f.id} className={styles.swatch} onClick={() => setFloor(f.id)}>
                   <span className={styles.swatchImg} style={{ backgroundImage: `url(${f.url})` }} />
@@ -523,10 +664,18 @@ export function LabPintar() {
             {status?.selectedHouse && (
               <>
                 <p className={styles.muted}>
-                  Casa de {status.selectedHouse.w}×{status.selectedHouse.h} quadrados. O telhado dela some enquanto você edita.
+                  {status.selectedHouse.open ? "Muralha" : "Construção"} com {meters(housePerimeter(status.selectedHouse) * 1.5)} de parede. O telhado dela some enquanto você edita.
                 </p>
+                <div className={styles.row}>
+                  <span className={styles.muted}>Girar</span>
+                  {[-90, -15, 15, 90].map((deg) => (
+                    <button key={deg} type="button" className={styles.chip} onClick={() => map.current?.rotateSelectedHouse(deg)} aria-label={`Girar ${Math.abs(deg)}° ${deg < 0 ? "para a esquerda" : "para a direita"}`}>
+                      {deg < 0 ? "↺" : "↻"} {Math.abs(deg)}°
+                    </button>
+                  ))}
+                </div>
                 <button type="button" className={styles.danger} onClick={() => map.current?.deleteSelectedHouse()}>
-                  Apagar esta casa
+                  Apagar esta construção
                 </button>
               </>
             )}
@@ -644,10 +793,67 @@ export function LabPintar() {
             <input type="checkbox" checked={beach} onChange={(e) => setBeach(e.target.checked)} />
             Praia automática na beira da água
           </label>
-          <label className={styles.check}>
-            <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
-            Mostrar a grade (1 quadrado = 1,5 m)
-          </label>
+          <h2>Grade</h2>
+          <div className={styles.chips} role="radiogroup" aria-label="Tipo de grade">
+            {GRIDS.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                role="radio"
+                aria-checked={status?.grid.kind === g.id}
+                className={styles.chip}
+                onClick={() => {
+                  map.current?.checkpoint();
+                  map.current?.setGridConfig({ ...status!.grid, kind: g.id });
+                }}
+              >
+                {g.nome}
+              </button>
+            ))}
+          </div>
+          {status && status.grid.kind !== "nenhuma" && (
+            <>
+              <label className={styles.field}>
+                <span>
+                  Cada casa da grade: {meters(status.grid.size)} ({((status.grid.size / 1.5) * 5).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} pés)
+                </span>
+                <input
+                  type="range"
+                  min={GRID_MIN_M}
+                  max={GRID_MAX_M}
+                  step={0.25}
+                  value={status.grid.size}
+                  onPointerDown={() => map.current?.checkpoint()}
+                  onChange={(e) => map.current?.setGridConfig({ ...status.grid, size: Number(e.target.value) })}
+                />
+              </label>
+              <div className={styles.chips}>
+                {[1.5, 3, 5].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={styles.chip}
+                    aria-pressed={status.grid.size === m}
+                    onClick={() => {
+                      map.current?.checkpoint();
+                      map.current?.setGridConfig({ ...status.grid, size: m });
+                    }}
+                  >
+                    {meters(m)}
+                  </button>
+                ))}
+              </div>
+              <label className={styles.check}>
+                <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
+                Mostrar a grade aqui
+              </label>
+              <label className={styles.check}>
+                <input type="checkbox" checked={!!status.grid.inImage} onChange={(e) => map.current?.setGridConfig({ ...status.grid, inImage: e.target.checked })} />
+                Grade na imagem baixada
+              </label>
+              {status.grid.kind !== "quadrada" && <p className={styles.muted}>A Mesa ainda só tem grade quadrada: a cena vai com quadrados do mesmo tamanho.</p>}
+            </>
+          )}
           <h2>Tamanho</h2>
           <p className={styles.muted}>
             {status ? `${status.cols} × ${status.rows} quadrados (${(status.cols * 1.5).toLocaleString("pt-BR")} × ${(status.rows * 1.5).toLocaleString("pt-BR")} m)` : ""}. Cresce até {MAX_CELLS} × {MAX_CELLS}.

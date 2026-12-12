@@ -55,7 +55,8 @@ para webp. As notas ficam aqui, não na pasta pública. O que ainda falta acerta
 - **Nomes trocados:** muitos arquivos dos lotes 3 e 4 vieram com o nome de outro; foram renomeados pelo desenho.
 - **`masmorra/grade_*`:** veio meio de lado (aparecem as pernas do suporte); refazer vista de cima.
 - **`tintavel/bandeira_01`, `estandarte_01`:** vieram coloridos, sem a versão cinza para tingir.
+- **`casas/porta_dupla_01`:** em uso na porta dupla e no portão (esticada até 3 quadrados); um portão de castelo
+  próprio (ferro, mais pesado) ficaria melhor.
 - **`reserva/`:** sem uso por enquanto.
-  - `porta_dupla_01`: espera porta com dois quadrados de largura.
   - `vela_de_barco_cinza_01/02`, `vidro_redondo_cinza_01/02`, `anel_de_vidro_cinza_01`: deviam ser as camadas de
     tinta do barco e da poção, mas vieram com outro desenho e não batem com a imagem base.

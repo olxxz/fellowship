@@ -479,6 +479,11 @@ export interface MaterialDef {
   id: string;
   label: string;
   url: string;
+  /**
+   * Só nas paredes: o piso (id de FLOORS) que cobre o alto da parede grossa (o adarve da muralha, por onde se anda).
+   * A faixa da parede fica nas duas beiradas.
+   */
+  top?: string;
 }
 export const FLOORS: MaterialDef[] = [
   { id: "madeira", label: "Tábuas", url: `${BASE}/material_piso_madeira_01.webp` },
@@ -496,9 +501,13 @@ export const ROOFS: MaterialDef[] = [
 ];
 /** O topo das paredes (faixas que repetem no comprimento). */
 export const WALLS: MaterialDef[] = [
-  { id: "madeira", label: "Madeira", url: `${BASE}/material_parede_madeira_01.webp` },
-  { id: "pedra", label: "Pedra", url: `${HOUSE}/material_parede_pedra_01.webp` },
-  { id: "taipa", label: "Taipa", url: `${HOUSE}/material_parede_taipa_01.webp` },
+  { id: "madeira", label: "Madeira", url: `${BASE}/material_parede_madeira_01.webp`, top: "madeira" },
+  { id: "pedra", label: "Pedra", url: `${HOUSE}/material_parede_pedra_01.webp`, top: "lajotas" },
+  { id: "taipa", label: "Taipa", url: `${HOUSE}/material_parede_taipa_01.webp`, top: "terraBatida" },
 ];
 export const DOOR_URL = `${BASE}/porta_madeira_01.webp`;
 export const WINDOW_URL = `${BASE}/janela_madeira_01.webp`;
+/** A porta de dois quadrados (porta dupla, portão): as duas folhas entre dois postes. */
+export const DOUBLE_DOOR_URL = `${HOUSE}/porta_dupla_01.webp`;
+/** Quanto da largura da imagem da porta dupla vai de poste a poste (o resto é transparente nas pontas). */
+export const DOUBLE_DOOR_SPAN = 628 / 768;

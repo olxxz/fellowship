@@ -268,8 +268,29 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   águas, iluminado pela hora do dia (cada água clareia ou escurece conforme está virada para o sol), com sombra.
   Porta e janela clicando na parede; o telhado some enquanto a casa é editada (ou todos, pela opção). A geometria
   fica em `lib/map/paint/houses.ts` (com testes), incluindo as paredes de verdade para a Mesa (`wallsForMesa`).
+- ✅ **Construções de qualquer formato** (ferramenta Construções): a casa virou um contorno (`outline` em
+  `lib/map/paint/houses.ts`, geometria pura em `outline.ts`, com testes), dentro ou fora da grade. Formatos prontos
+  arrastando uma caixa (retângulo, L, redonda, oitavado) ou clicando os pontos (livre; muralha, que é uma linha
+  aberta só de parede). Selecionada, arrastam-se as quinas, o meio de um lado cria quina, dois cliques numa quina
+  tiram; R gira 15°. Encaixe na grade, no meio passo ou livre.
+  - Portas e janelas ficam numa posição do perímetro (funcionam em parede curva); porta de 1, porta dupla (2) e
+    portão (3 quadrados). Mapas antigos (casa de retângulo e aberturas por lado) abrem convertidos (`normalizeHouse`).
+  - Telhado de águas iguais de qualquer formato, num shader (`roofShader.ts`): cada ponto pertence ao lado mais perto
+    cuja "cunha" (entre as bissetrizes das quinas) o cobre. Exato no convexo (cone na torre redonda), no L, T e U;
+    em formatos muito recortados é uma aproximação do esqueleto reto. Duas águas só no retângulo.
+  - Castelo: paredes de até 3 m de espessura e 20 m de altura; a parede grossa vira adarve (piso de cima, com a faixa
+    da parede nas beiradas). Telhado com ameias, sem telhado (pátio), ameias no alto da muralha, sem piso. Modelos
+    prontos: casa, torre redonda, torre com ameias, torreão, muralha, pátio murado.
+  - A sombra de todas as construções de um andar sai numa textura só, de baixa resolução e desfocada (sem escurecer em
+    dobro onde se cruzam); sem telhado, cada parede faz a sua.
+- ✅ **Grade configurável** (`lib/map/paint/grid.ts`, com testes): quadrada, hexágonos em pé ou deitados, ou nenhuma;
+  o tamanho de cada casa (0,5 a 15 m) e a opção de sair na imagem. A unidade do editor continua o quadrado de 1,5 m; a
+  grade é uma régua por cima, guardada com o mapa, e a origem dela anda quando o mapa cresce. "Usar como cena" mede
+  tudo na grade escolhida (a Mesa ainda só tem grade quadrada).
 - 🔜 Sombras projetadas de verdade (mapa de alturas do mundo + raio em direção ao sol; tronco aparecendo na sombra
-  com o sol baixo), móveis, casas em L ou livres, "Usar como cena" levando as paredes das casas para a Mesa.
+  com o sol baixo), móveis.
+- 🔜 Construções: escada entre andares, portão levadiço e ponte, muralha com torres que se encaixam sozinhas,
+  telhado por esqueleto reto exato, curvas de verdade (arco) na edição.
 - 🔜 Areia, mar e espuma com a arte do pacote, estrada e rio por traço com margens, "Usar como cena" na Mesa.
 
 ## Palco (Mesa 1.0)

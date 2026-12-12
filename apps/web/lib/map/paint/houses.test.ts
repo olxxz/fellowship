@@ -1,107 +1,145 @@
 import { describe, expect, it } from "vitest";
-import { gableRoof, HOUSE_DEFAULTS, houseDims, hipRoof, roofPlanes, houseAt, nearestWallCell, toggleOpening, wallPieces, wallsForMesa, type House } from "./houses";
+import { HOUSE_DEFAULTS, wallChains, houseAt, houseDims, nearestWall, normalizeHouse, openingPlace, openingSpot, toggleOpening, wallRuns, wallsForMesa, type House } from "./houses";
+import { ellipseShape, lShape, rectShape } from "./outline";
 
-const casa = (over: Partial<House> = {}): House => ({ id: 1, x: 2, y: 3, w: 4, h: 3, floor: "madeira", roof: "palha", openings: [], ...over });
+const casa = (over: Partial<House> = {}): House => ({ id: 1, outline: rectShape(2, 3, 6, 6), floor: "madeira", roof: "palha", openings: [], ...over });
 
-describe("wallPieces", () => {
-  it("sem aberturas: um trecho por lado", () => {
-    const p = wallPieces(casa());
-    expect(p).toHaveLength(4);
-    expect(p.find((x) => x.side === "n")).toEqual({ side: "n", from: 0, to: 4 });
-    expect(p.find((x) => x.side === "l")).toEqual({ side: "l", from: 0, to: 3 });
+describe("normalizeHouse", () => {
+  it("converte a casa antiga (retângulo e aberturas por lado) para contorno e perímetro", () => {
+    const h = normalizeHouse({
+      id: 7,
+      x: 2,
+      y: 3,
+      w: 4,
+      h: 3,
+      floor: "pedra",
+      roof: "barro",
+      openings: [
+        { side: "n", at: 1, kind: "porta" },
+        { side: "l", at: 0, kind: "janela" },
+        { side: "s", at: 0, kind: "porta", aberta: true },
+        { side: "o", at: 2, kind: "janela" },
+      ],
+      level: 1,
+    })!;
+    expect(h.outline).toEqual(rectShape(2, 3, 6, 6));
+    // Norte: 1,5. Leste: 4 + 0,5. Sul, quadrado 0 (o da esquerda): 4 + 3 + 3,5. Oeste, quadrado 2 (o de baixo): 11 + 0,5.
+    expect(h.openings.map((o) => o.at)).toEqual([1.5, 4.5, 10.5, 11.5]);
+    expect(h.openings[2]!.aberta).toBe(true);
+    expect(h.level).toBe(1);
+    // O meio da porta do sul fica de fato no quadrado da esquerda.
+    expect(openingPlace(h, h.openings[2]!).center).toEqual([2.5, 6]);
+    expect(openingPlace(h, h.openings[3]!).center).toEqual([2, 5.5]);
   });
 
-  it("uma porta no meio do lado de baixo divide a parede em três pedaços", () => {
-    const p = wallPieces(casa({ openings: [{ side: "s", at: 1, kind: "porta" }] })).filter((x) => x.side === "s");
-    expect(p.map((x) => [x.from, x.to, x.opening?.kind ?? null])).toEqual([
-      [0, 1, null],
-      [1, 2, "porta"],
-      [2, 4, null],
-    ]);
-  });
-});
-
-describe("hipRoof", () => {
-  it("retângulo deitado: dois trapézios e dois triângulos, a cumeeira no meio", () => {
-    const r = hipRoof(0, 0, 6, 4);
-    expect(r.map((p) => p.points.length / 2)).toEqual([4, 4, 3, 3]);
-    // A cumeeira vai de x=2 a x=4 na altura do meio.
-    expect(r[0]!.points.slice(4)).toEqual([4, 2, 2, 2]);
-    expect(r.map((p) => p.facing)).toEqual([
-      [0, -1],
-      [0, 1],
-      [-1, 0],
-      [1, 0],
-    ]);
-  });
-
-  it("em pé: os trapézios ficam nas laterais", () => {
-    const r = hipRoof(0, 0, 4, 6);
-    expect(r[0]!.facing).toEqual([-1, 0]);
-    expect(r[0]!.points.length / 2).toBe(4);
+  it("aceita o formato novo e recusa lixo", () => {
+    const h = casa({ outline: lShape(0, 0, 4, 4) });
+    expect(normalizeHouse(JSON.parse(JSON.stringify(h)))!.outline).toEqual(h.outline);
+    expect(normalizeHouse({ id: 1, outline: [[0, 0]] })).toBeNull();
+    expect(normalizeHouse("casa")).toBeNull();
   });
 });
 
-describe("cliques", () => {
-  it("acha a casa e a parede mais perto (por dentro ou por fora)", () => {
+describe("paredes e aberturas", () => {
+  it("uma porta no meio do lado de baixo divide a parede", () => {
+    const h = casa({ openings: [{ at: 4 + 3 + 1.5, kind: "porta" }] });
+    const runs = wallRuns(h);
+    expect(runs.map((r) => [r.from, r.to, r.opening?.kind ?? null])).toEqual([
+      [0, 8, null],
+      [8, 9, "porta"],
+      [9, 14, null],
+    ]);
+    const mesa = wallsForMesa(h);
+    expect(mesa.filter((w) => w.kind === "porta")).toEqual([{ kind: "porta", aberta: false, points: [[5, 6], [4, 6]] }]);
+    // Uma parede por lado (os trechos que atravessam quinas são cortados nelas).
+    expect(mesa.filter((w) => w.kind === "parede")).toHaveLength(5);
+  });
+
+  it("a porta que passa da volta do perímetro continua no começo", () => {
+    const h = casa({ openings: [{ at: 0, kind: "porta", width: 2 }] });
+    const runs = wallRuns(h);
+    expect(runs[0]).toMatchObject({ from: 0, to: 1, opening: { kind: "porta" } });
+    expect(runs[runs.length - 1]).toMatchObject({ from: 13, to: 14 });
+    // Na Mesa, a porta é uma só.
+    expect(wallsForMesa(h).filter((w) => w.kind === "porta")).toHaveLength(1);
+  });
+
+  it("encaixe: a porta cabe no lado e cai no meio de um quadrado", () => {
     const h = casa();
-    expect(houseAt([h], 3, 4)?.id).toBe(1);
-    expect(houseAt([h], 9, 9)).toBeNull();
-    expect(nearestWallCell(h, 3.5, 3.2)).toEqual({ side: "n", at: 1 });
-    expect(nearestWallCell(h, 6.3, 4.5)).toEqual({ side: "l", at: 1 });
-    expect(nearestWallCell(h, 4, 4.5)).toBeNull();
+    expect(openingSpot(h, 1.3, 1, true)).toBe(1.5);
+    // Não passa da ponta do lado.
+    expect(openingSpot(h, 3.9, 1, true)).toBe(3.5);
+    expect(openingSpot(h, 3.9, 2, false)).toBe(3);
+    // Parede curva (lados curtos): fica onde clicou.
+    const torre = casa({ outline: ellipseShape(0, 0, 4, 4) });
+    expect(openingSpot(torre, 2.345, 1, true)).toBeCloseTo(2.345);
   });
 
   it("porta: põe fechada, abre, tira; com o outro tipo, troca", () => {
-    let h = toggleOpening(casa(), "n", 2, "porta");
-    expect(h.openings).toEqual([{ side: "n", at: 2, kind: "porta" }]);
-    h = toggleOpening(h, "n", 2, "porta");
-    expect(h.openings).toEqual([{ side: "n", at: 2, kind: "porta", aberta: true }]);
-    h = toggleOpening(h, "n", 2, "porta");
+    let h = toggleOpening(casa(), 2.5, "porta");
+    expect(h.openings).toEqual([{ at: 2.5, kind: "porta" }]);
+    h = toggleOpening(h, 2.4, "porta");
+    expect(h.openings).toEqual([{ at: 2.5, kind: "porta", aberta: true }]);
+    h = toggleOpening(h, 2.5, "porta");
     expect(h.openings).toEqual([]);
-    h = toggleOpening(h, "n", 2, "porta");
-    h = toggleOpening(h, "n", 2, "janela");
-    expect(h.openings).toEqual([{ side: "n", at: 2, kind: "janela" }]);
-    h = toggleOpening(h, "n", 2, "janela");
-    expect(h.openings).toEqual([]);
+    h = toggleOpening(toggleOpening(h, 2.5, "porta"), 2.5, "janela");
+    expect(h.openings).toEqual([{ at: 2.5, kind: "janela" }]);
+  });
+
+  it("acha a construção e a parede (muralha: perto da linha)", () => {
+    const h = casa();
+    expect(houseAt([h], [3, 4])?.id).toBe(1);
+    expect(houseAt([h], [9, 9])).toBeNull();
+    expect(nearestWall(h, [3.5, 3.2])).toBeCloseTo(1.5);
+    expect(nearestWall(h, [4, 4.5])).toBeNull();
+    const muralha: House = { ...casa(), id: 2, open: true, outline: [[0, 0], [10, 0]] };
+    expect(houseAt([muralha], [5, 0.2])?.id).toBe(2);
+    expect(houseAt([muralha], [5, 1])).toBeNull();
   });
 });
 
-describe("wallsForMesa", () => {
-  it("paredes em quadrados, com a porta separada", () => {
-    const w = wallsForMesa(casa({ openings: [{ side: "o", at: 1, kind: "porta" }] }));
-    expect(w.filter((x) => x.kind === "porta")).toEqual([{ kind: "porta", aberta: false, points: [[2, 4], [2, 5]] }]);
-    expect(w.filter((x) => x.kind === "parede")).toHaveLength(5);
-  });
-});
-
-describe("medidas e telhados", () => {
-  const casa = (extra: Partial<House> = {}): House => ({ id: 1, x: 0, y: 0, w: 4, h: 2, floor: "madeira", roof: "palha", openings: [], ...extra });
-
-  it("sem medidas, valem as padrão", () => {
+describe("houseDims", () => {
+  it("sem medidas: as padrão; o telhado sobe até o meio do lado curto", () => {
     const d = houseDims(casa());
     expect(d.wallHeight).toBe(HOUSE_DEFAULTS.wallHeight);
-    expect(d.roofShape).toBe("quatro");
-    expect(d.ridge).toBeGreaterThan(d.wallHeight);
+    // Lado curto 3: profundidade 1,5 + beiral, a 35°.
+    expect(d.rise).toBeCloseTo((1.5 + HOUSE_DEFAULTS.eave) * 1.5 * Math.tan((35 * Math.PI) / 180), 1);
   });
 
-  it("a cumeeira sobe com a inclinação e com a largura do lado curto", () => {
-    expect(houseDims(casa({ roofPitch: 45 })).ridge).toBeGreaterThan(houseDims(casa({ roofPitch: 20 })).ridge);
-    expect(houseDims(casa({ h: 4 })).ridge).toBeGreaterThan(houseDims(casa()).ridge);
-    // 45°: sobe o mesmo que o meio do lado curto mais o beiral (em metros).
-    expect(houseDims(casa({ roofPitch: 45, eave: 0 })).rise).toBeCloseTo(1.5);
+  it("ameias e sem telhado; muralha nunca tem telhado; duas águas fora do retângulo vira quatro", () => {
+    expect(houseDims(casa({ roofShape: "ameias", wallHeight: 8 })).ridge).toBeCloseTo(9.1);
+    expect(houseDims(casa({ roofShape: "nenhum" })).ridge).toBe(3);
+    expect(houseDims({ ...casa(), open: true, roofShape: "quatro" }).roofShape).toBe("nenhum");
+    expect(houseDims(casa({ outline: lShape(0, 0, 4, 4), roofShape: "duas" })).roofShape).toBe("quatro");
+  });
+});
+
+describe("wallChains", () => {
+  it("sem porta: a volta inteira; com porta: uma cadeia que passa pelas quinas (e pelo começo do contorno)", () => {
+    expect(wallChains(casa())).toEqual([{ points: rectShape(2, 3, 6, 6), loop: true }]);
+    // Porta no sul (perímetro 8 a 9): a parede vai de x=4 no sul, sobe pelo oeste, passa pelo norte e pelo leste e
+    // volta até x=5 no sul. A janela não corta.
+    const h = casa({ openings: [{ at: 8.5, kind: "porta" }, { at: 1.5, kind: "janela" }] });
+    expect(wallChains(h)).toEqual([
+      {
+        points: [
+          [4, 6],
+          [2, 6],
+          [2, 3],
+          [6, 3],
+          [6, 6],
+          [5, 6],
+        ],
+        loop: false,
+      },
+    ]);
   });
 
-  it("laje é baixa (só a mureta) e tem um plano só", () => {
-    expect(houseDims(casa({ roofShape: "laje" })).rise).toBeCloseTo(0.3);
-    expect(roofPlanes("laje", 0, 0, 4, 2)).toHaveLength(1);
-  });
-
-  it("duas águas: dois planos pelos lados compridos, cumeeira no meio", () => {
-    const deitada = gableRoof(0, 0, 4, 2);
-    expect(deitada.map((p) => p.side)).toEqual(["n", "s"]);
-    expect(deitada[0]!.points).toContain(1);
-    const em_pe = gableRoof(0, 0, 2, 4);
-    expect(em_pe.map((p) => p.side)).toEqual(["o", "l"]);
+  it("muralha: a linha, cortada no portão", () => {
+    const m: House = { ...casa(), open: true, outline: [[0, 0], [10, 0], [10, 6]], openings: [{ at: 5, kind: "porta", width: 2 }] };
+    expect(wallChains(m)).toEqual([
+      { points: [[0, 0], [4, 0]], loop: false },
+      { points: [[6, 0], [10, 0], [10, 6]], loop: false },
+    ]);
   });
 });

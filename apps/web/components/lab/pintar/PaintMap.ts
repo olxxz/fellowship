@@ -12,7 +12,9 @@
 import type * as PIXI from "pixi.js";
 import { ASSETS, CELL, COAST_TEXTURES, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, WALLS, TERRAIN_IDS, assetById, isSpacePiece, lightById, pathById, unregisterPiece, PATHS, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
-import { HOUSE_DEFAULTS, LEVEL_HEIGHT, houseAt, houseDims, nearestWallCell, sideLength, sideLine, toggleOpening, wallPieces, wallsForMesa, type House } from "@/lib/map/paint/houses";
+import { GRID_DEFAULT, gridLines, gridStep, normalizeGrid, shiftGrid, snapPoint, type GridConfig, type Snap } from "@/lib/map/paint/grid";
+import { HOUSE_DEFAULTS, LEVEL_HEIGHT, cloneHouse, hasRoof, houseAt, houseDims, nearestWall, normalizeHouse, openingPlace, openingSpot, runSegments, toggleOpening, wallRuns, wallsForMesa, type House } from "@/lib/map/paint/houses";
+import { MAX_EDGES, bounds, centroid, cleanOutline, contains, ellipseShape, lShape, octagonShape, offsetOutline, overlaps, rectShape, rotate, translate } from "@/lib/map/paint/outline";
 import { falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
 import { blocks, scaleVolumes, stateList, volumeSegments } from "@/lib/map/paint/pieces";
 import { distanceToPath, resample, ribbon, smooth, type Pt } from "@/lib/map/paint/paths";
@@ -23,16 +25,21 @@ import { canvas, loadPieceImage, loadPixels, toCanvas } from "./images";
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
 
 export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover" | "recorte" | "caminho";
-/** O que a ferramenta Casa faz ao clicar: desenhar (ou selecionar e mover) uma casa, ou pôr porta ou janela. */
+/** O que a ferramenta Casa faz ao clicar: desenhar (ou selecionar e mover) uma construção, ou pôr porta ou janela. */
 export type HouseMode = "desenhar" | "porta" | "janela";
+/**
+ * O formato da construção nova. Arrastando uma caixa: retângulo, L, redonda, oitavado. Clicando os pontos: livre
+ * (fecha ao clicar no primeiro ponto, com duplo clique ou Enter) e muralha (uma linha aberta: só a parede).
+ */
+export type HouseForm = "retangulo" | "L" | "redonda" | "oitavado" | "livre" | "muralha";
 export type PaintShape = "retangulo" | "elipse" | "laco";
 /** O que o pincel de terreno pinta: um terreno, ou água (apaga a terra). */
 export type Brushable = TerrainId | "agua" | "penhasco" | "praia";
 export type Starter = "ilha" | "campo" | "mar";
 
 /** Um objeto no mapa. x e y são o centro, em pixels da arte; rot em radianos. */
-/** As medidas de uma casa que o painel muda. */
-export type HouseShape = Required<Pick<House, "wallHeight" | "wallThickness" | "roofShape" | "roofPitch" | "eave">>;
+/** As medidas de uma construção que o painel muda (e as ameias no alto da parede, nas sem telhado). */
+export type HouseShape = Required<Pick<House, "wallHeight" | "wallThickness" | "roofShape" | "roofPitch" | "eave">> & { battlements: boolean };
 
 /** O mapa inteiro guardado (navegador ou arquivo da peça "mapa"): ver PaintMap.source(). */
 export interface MapSource {
@@ -47,6 +54,8 @@ export interface MapSource {
   paths?: MapPath[];
   hour?: number;
   exportRect?: { x: number; y: number; w: number; h: number } | null;
+  /** A grade (sem: quadrada de 1,5 m). */
+  grid?: GridConfig;
 }
 
 /** O que a Mesa recebe ao usar o mapa como cena (o formato de import_map_scene), em quadrados. */
@@ -126,6 +135,10 @@ export interface PaintStatus {
   levels: number;
   /** A área da imagem exportada (sem: o mapa inteiro). */
   exportRect: { x: number; y: number; w: number; h: number } | null;
+  /** A grade do mapa (o painel mostra a de um mapa aberto). */
+  grid: GridConfig;
+  /** Quantos pontos já foram clicados na construção livre ou na muralha (0: nenhuma sendo desenhada). */
+  draft: number;
 }
 
 /**
@@ -265,6 +278,7 @@ interface Snapshot {
   objects: MapObject[];
   lights: MapLight[];
   houses: House[];
+  grid: GridConfig;
 }
 
 /** Resolução das luzes: 1 ponto do mapa de luz para 16 pixels da arte (a luz é suave, não precisa de mais). */
@@ -304,7 +318,21 @@ export class PaintMap {
   private showRoofs = true;
   private houseColors: NonNullable<House["colors"]> = {};
   /** As medidas das próximas casas (altura e espessura da parede, telhado). */
-  private houseShape: HouseShape = { ...HOUSE_DEFAULTS };
+  private houseShape: HouseShape = { ...HOUSE_DEFAULTS, battlements: false };
+  private houseForm: HouseForm = "retangulo";
+  /** Como os pontos das construções encaixam (na grade, no meio passo, ou livres). */
+  private snap: Snap = "grade";
+  /** A largura das portas novas, em quadrados (2 ou 3: porta dupla, portão). */
+  private doorWidth = 1;
+  /** Os pontos já clicados da construção livre ou da muralha, em quadrados. */
+  private draft: Array<[number, number]> = [];
+  private gridCfg: GridConfig = { ...GRID_DEFAULT };
+  private readonly gridMask: PIXI.Graphics;
+  /**
+   * A última quina agarrada (construção, quina e quando): o duplo clique só tira uma quina se os dois cliques foram
+   * nela (o duplo clique que termina uma muralha não pode apagar o ponto que acabou de pôr).
+   */
+  private lastGrab: { house: number; index: number; at: number } | null = null;
 
   // A luz: a hora do dia (0 a 24) e o que sai dela (cor do ambiente, direção e tamanho das sombras).
   private hour = 14;
@@ -366,7 +394,7 @@ export class PaintMap {
   private beach = true;
   private showGrid = true;
   private selected: number | null = null;
-  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa" | "recorte" | "caminho"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
+  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa" | "vertice" | "recorte" | "caminho"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number]; vertex?: number } | null = null;
   private pan: { x: number; y: number; vx: number; vy: number; button: number } | null = null;
   /**
    * Quem mostra o menu do objeto (clique direito sem arrastar): a interface põe a função aqui. Recebe a posição na
@@ -473,7 +501,10 @@ export class PaintMap {
     // Tudo o que passa da borda (a copa na beira, a estrada que sai do mapa) é cortado: o mapa é o que vai na imagem.
     this.mapMask = new P.Graphics();
     this.levelsRoot.mask = this.mapMask;
-    this.content.addChild(this.levelsRoot, this.mapMask, this.grid);
+    // A grade também é cortada na borda (as linhas dos hexágonos passam dela).
+    this.gridMask = new P.Graphics();
+    this.grid.mask = this.gridMask;
+    this.content.addChild(this.levelsRoot, this.mapMask, this.grid, this.gridMask);
     this.levelAt(0);
     this.view.addChild(this.overlay);
     // O brilho de uma luz: um degradê redondo, do centro (cheio) até a borda (nada), desenhado uma vez.
@@ -523,6 +554,7 @@ export class PaintMap {
       this.selectedHouse = null;
       this.redrawHouses();
     }
+    if (t !== "casa") this.cancelDraft();
     this.app.canvas.style.cursor = t === "mover" ? "grab" : t === "selecionar" || t === "luz" || t === "casa" ? "default" : "crosshair";
   }
   setTerrain(t: Brushable) {
@@ -550,6 +582,14 @@ export class PaintMap {
   setGrid(on: boolean) {
     this.showGrid = on;
     this.grid.visible = on;
+  }
+  /** Troca a grade (tipo, tamanho, na imagem). Fica guardada com o mapa. */
+  setGridConfig(cfg: Omit<GridConfig, "ox" | "oy">) {
+    const next = normalizeGrid({ ...this.gridCfg, ...cfg });
+    if (JSON.stringify(next) === JSON.stringify(this.gridCfg)) return;
+    this.gridCfg = next;
+    this.drawGrid();
+    this.changed();
   }
 
   /**
@@ -584,7 +624,9 @@ export class PaintMap {
     const dy = top * CELL;
     for (const o of this.objects) [o.x, o.y] = [o.x + dx, o.y + dy];
     for (const l of this.lights) [l.x, l.y] = [l.x + dx, l.y + dy];
-    this.houses = this.houses.map((h) => ({ ...h, x: h.x + left, y: h.y + top }));
+    this.houses = this.houses.map((h) => ({ ...h, outline: translate(h.outline, left, top) }));
+    this.draft = this.draft.map(([x, y]) => [x + left, y + top]);
+    this.gridCfg = shiftGrid(this.gridCfg, left, top);
     for (const p of this.paths) p.points = p.points.map(([x, y]) => [x + dx, y + dy]);
     if (this.exportRect) this.exportRect = { ...this.exportRect, x: this.exportRect.x + left, y: this.exportRect.y + top };
     this.view.position.set(this.view.x - dx * this.view.scale.x, this.view.y - dy * this.view.scale.y);
@@ -668,7 +710,7 @@ export class PaintMap {
   /** O mapa inteiro em PNG. `scale`: 1 = 256 px por quadrado; 0,5 = metade (arquivo bem menor). */
   async exportPng(scale = 0.5): Promise<Blob> {
     const gridWas = this.grid.visible;
-    this.grid.visible = false;
+    this.grid.visible = !!this.gridCfg.inImage;
     // Na imagem, o telhado da casa em edição volta (some só na tela do mestre).
     const editing = this.selectedHouse;
     this.selectedHouse = null;
@@ -1130,32 +1172,35 @@ export class PaintMap {
   private blockersFor(height: number, lx: number, ly: number, level: number, except?: number): Segment[] {
     const out: Segment[] = [];
     // A parede tem espessura: a linha que bloqueia fica na face de LÁ (longe da luz), para a parede inteira receber a
-    // luz do lado de cá (antes só a metade de cá acendia). Nas quinas, a linha passa um pouco da ponta para não abrir fresta.
-    // Pela altura: abaixo do topo da parede, bloqueia a parede; entre o topo da parede e a cumeeira, o telhado (a casa
-    // inteira, com o beiral); acima da cumeeira, a luz passa por cima.
+    // luz do lado de cá. Nas quinas, a linha passa um pouco da ponta para não abrir fresta.
+    // Pela altura: abaixo do alto da parede, bloqueia a parede; entre o alto da parede e a cumeeira, o telhado (a
+    // construção inteira, com o beiral); acima da cumeeira, a luz passa por cima. Janela e porta aberta são vãos.
     for (const h of this.houses) {
       if (lvl(h) !== level) continue;
       const d = houseDims(h);
       if (height >= d.ridge) continue;
-      if (height >= d.wallHeight) {
-        const e = d.eave;
-        const [x0, y0, x1, y1] = [(h.x - e) * CELL, (h.y - e) * CELL, (h.x + h.w + e) * CELL, (h.y + h.h + e) * CELL];
-        out.push([x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]);
+      if (height >= d.wallTop) {
+        if (!hasRoof(h)) continue;
+        const e = offsetOutline(h.outline, d.eave).map(([x, y]) => [x * CELL, y * CELL] as const);
+        e.forEach((p, i) => out.push([p[0], p[1], e[(i + 1) % e.length]![0], e[(i + 1) % e.length]![1]]));
         continue;
       }
       const half = d.wallThickness / 2;
-      for (const p of wallPieces(h)) {
-        if (p.opening && (p.opening.kind === "janela" || p.opening.aberta)) continue;
-        const [[ax, ay], [, by]] = sideLine(h, p.side);
-        const horizontal = ay === by;
-        const from = (p.from === 0 ? -half : p.from) * CELL;
-        const to = (p.to === sideLength(h, p.side) ? p.to + half : p.to) * CELL;
-        if (horizontal) {
-          const y = ay * CELL + (ly < ay * CELL ? half : -half) * CELL;
-          out.push([ax * CELL + from, y, ax * CELL + to, y]);
-        } else {
-          const x = ax * CELL + (lx < ax * CELL ? half : -half) * CELL;
-          out.push([x, ay * CELL + from, x, ay * CELL + to]);
+      for (const run of wallRuns(h)) {
+        if (run.opening && (run.opening.kind === "janela" || run.opening.aberta)) continue;
+        for (const sg of runSegments(h, run.from, run.to)) {
+          const len = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]) || 1;
+          const dir = [(sg.b[0] - sg.a[0]) / len, (sg.b[1] - sg.a[1]) / len] as const;
+          const n = [-dir[1], dir[0]] as const;
+          // A face longe da luz.
+          const side = (lx / CELL - sg.a[0]) * n[0] + (ly / CELL - sg.a[1]) * n[1] > 0 ? -half : half;
+          const ea = sg.cornerA ? half : 0;
+          const eb = sg.cornerB ? half : 0;
+          const ax = sg.a[0] - dir[0] * ea + n[0] * side;
+          const ay = sg.a[1] - dir[1] * ea + n[1] * side;
+          const bx = sg.b[0] + dir[0] * eb + n[0] * side;
+          const by = sg.b[1] + dir[1] * eb + n[1] * side;
+          out.push([ax * CELL, ay * CELL, bx * CELL, by * CELL]);
         }
       }
     }
@@ -1331,9 +1376,75 @@ export class PaintMap {
     this.houseShape = shape;
     const h = this.houses.find((x) => x.id === this.selectedHouse);
     if (!h) return;
-    const same = (Object.keys(shape) as Array<keyof HouseShape>).every((k) => houseDims(h)[k] === shape[k]);
+    const { battlements, ...dims } = shape;
+    const d = houseDims(h);
+    const same = (Object.keys(dims) as Array<keyof typeof dims>).every((k) => (h[k] ?? d[k]) === dims[k]) && !!h.battlements === battlements;
     if (same) return;
-    this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, ...shape } : x));
+    this.houses = this.houses.map((x) => (x.id === h.id ? withBattlements({ ...x, ...dims }, battlements) : x));
+    this.redrawHouses();
+    this.changed();
+  }
+  /** O formato das próximas construções. Trocar no meio de uma livre ou muralha descarta os pontos clicados. */
+  setHouseForm(form: HouseForm) {
+    this.houseForm = form;
+    this.cancelDraft();
+  }
+  setSnap(snap: Snap) {
+    this.snap = snap;
+  }
+  /** A largura das próximas portas (1 a 3 quadrados). */
+  setDoorWidth(w: number) {
+    this.doorWidth = Math.max(1, Math.min(3, Math.round(w)));
+  }
+  /** Gira a construção selecionada em volta do meio dela (em graus; horário). */
+  rotateSelectedHouse(deg: number) {
+    const h = this.houses.find((x) => x.id === this.selectedHouse);
+    if (!h) return;
+    this.pushUndo();
+    const c = h.open ? midpoint(h.outline) : centroid(h.outline);
+    const outline = cleanOutline(rotate(h.outline, (deg * Math.PI) / 180, c), !h.open);
+    this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, outline } : x));
+    this.redrawHouses();
+    this.changed();
+  }
+  /** Tira a seleção da construção (os modelos do painel valem para as próximas, não para a selecionada). */
+  deselectHouse() {
+    if (this.selectedHouse === null) return;
+    this.selectedHouse = null;
+    this.redrawHouses();
+    this.emit();
+  }
+  /** Desiste da construção livre ou da muralha que está sendo clicada. */
+  cancelDraft() {
+    if (!this.draft.length) return;
+    this.draft = [];
+    this.emit();
+  }
+  /** Termina a construção livre (fecha) ou a muralha (aberta) com os pontos já clicados. */
+  finishDraft() {
+    const open = this.houseForm === "muralha";
+    const pts = this.draft;
+    this.draft = [];
+    this.emit();
+    if (pts.length < (open ? 2 : 3)) return;
+    const outline = cleanOutline(pts.slice(0, MAX_EDGES), !open);
+    if (outline.length < (open ? 2 : 3)) return;
+    this.addHouse(outline, open);
+  }
+  /** Põe uma construção nova com o contorno dado e as medidas e materiais escolhidos no painel. */
+  private addHouse(outline: Array<[number, number]>, open: boolean) {
+    this.pushUndo();
+    const { battlements, ...dims } = this.houseShape;
+    const h: House = withBattlements(
+      { id: this.nextId++, outline, ...(open ? { open: true } : {}), floor: this.floorMat, roof: this.roofMat, wall: this.wallMat, colors: { ...this.houseColors }, ...dims, openings: [], ...(this.level ? { level: this.level } : {}) },
+      battlements,
+    );
+    this.houses.push(h);
+    // O que estava no terreno (árvores, tufos, objetos) sai: ninguém constrói em cima de um carvalho. Muralha: o que
+    // está em cima da linha.
+    const under = (x: number, y: number) => (open ? houseAt([h], [x / CELL, y / CELL]) !== null : contains(outline, [x / CELL, y / CELL]));
+    this.removeObjects((o) => lvl(o) === this.level && under(o.x, o.y));
+    this.selectedHouse = h.id;
     this.redrawHouses();
     this.changed();
   }
@@ -1370,39 +1481,118 @@ export class PaintMap {
   private drawHousesNow() {
     const top = Math.max(0, ...this.houses.map(lvl), ...this.objects.map(lvl), ...this.lights.map(lvl));
     this.levelAt(top);
+    const closed = this.houses.filter((h) => !h.open);
+    const flatTop = (h: House) => ["laje", "ameias"].includes(houseDims(h).roofShape);
     this.levels.forEach((L, k) => {
       const mine = this.houses.filter((h) => lvl(h) === k);
-      // Casa com outra em cima (no andar seguinte): o telhado vira laje, que é o chão de quem está em cima.
-      const above = this.houses.filter((h) => lvl(h) === k + 1);
-      const covered = new Set(mine.filter((h) => above.some((u) => u.x < h.x + h.w && u.x + u.w > h.x && u.y < h.y + h.h && u.y + u.h > h.y)).map((h) => h.id));
+      // Construção com outra em cima (no andar seguinte): o telhado vira laje, que é o chão de quem está em cima.
+      const above = closed.filter((h) => lvl(h) === k + 1);
+      const covered = new Set(mine.filter((h) => !h.open && above.some((u) => overlaps(h.outline, u.outline))).map((h) => h.id));
       // Com o andar de cima à vista, as lajes deste são o chão dele: quem as ilumina é o mapa de luz de lá.
       const upperShown = k + 1 <= this.viewTop() && k + 1 < this.levels.length;
-      const litAbove = new Set(upperShown ? mine.filter((h) => covered.has(h.id) || houseDims(h).roofShape === "laje").map((h) => h.id) : []);
+      const litAbove = new Set(upperShown ? mine.filter((h) => covered.has(h.id) || flatTop(h)).map((h) => h.id) : []);
       // "Mostrar os telhados" e o telhado que some na edição valem só no andar editado: os de baixo são vistos de
       // cima (o telhado deles, ou a laje, é o que aparece).
       const editingHere = k === this.viewTop();
-      L.houses.draw(mine, { hideRoof: editingHere && this.tool === "casa" ? this.selectedHouse : null, showRoofs: editingHere ? this.showRoofs : true, day: this.day, covered, litAbove, highLight: (x, y, height) => this.lightAt(x, y, height, k) });
-      // A área com piso deste andar (as casas dele e as lajes e casas cobertas do andar de baixo): onde vale o mapa
+      L.houses.draw(mine, {
+        hideRoof: editingHere && this.tool === "casa" ? this.selectedHouse : null,
+        showRoofs: editingHere ? this.showRoofs : true,
+        day: this.day,
+        covered,
+        litAbove,
+        highLight: (x, y, height) => this.lightAt(x, y, height, k),
+        renderer: this.app.renderer,
+        cols: this.cols,
+        rows: this.rows,
+      });
+      // A área com piso deste andar (as construções dele e as lajes e cobertas do andar de baixo): onde vale o mapa
       // de luz dele, e onde o véu não escurece.
-      const floorArea = [...mine, ...this.houses.filter((h) => lvl(h) === k - 1 && (houseDims(h).roofShape === "laje" || this.houses.some((u) => lvl(u) === k && u.x < h.x + h.w && u.x + u.w > h.x && u.y < h.y + h.h && u.y + u.h > h.y)))];
+      const floorArea = [...mine.filter((h) => !h.open), ...closed.filter((h) => lvl(h) === k - 1 && (flatTop(h) || closed.some((u) => lvl(u) === k && overlaps(h.outline, u.outline))))];
+      const poly = (h: House) => h.outline.flatMap(([x, y]) => [x * CELL, y * CELL]);
       const area = L.light?.area;
       if (area) {
         area.clear();
-        for (const h of floorArea) area.rect(h.x * CELL, h.y * CELL, h.w * CELL, h.h * CELL);
+        for (const h of floorArea) area.poly(poly(h), true);
         area.fill(0xffffff);
       }
       L.veil.clear().rect(0, 0, this.cols * CELL, this.rows * CELL).fill({ color: 0x05070a, alpha: 0.45 });
-      for (const h of floorArea) L.veil.rect(h.x * CELL, h.y * CELL, h.w * CELL, h.h * CELL).cut();
+      for (const h of floorArea) L.veil.poly(poly(h), true).cut();
     });
     this.applyLevelView();
   }
-  /** Um retângulo na grade a partir de dois pontos (em pixels da arte): de linha em linha da grade. */
+  /**
+   * Um retângulo encaixado na grade a partir de dois pontos (em pixels da arte), dentro do mapa: a área da imagem.
+   * Na grade quadrada, nas linhas dela (a imagem que vai para a Mesa começa numa linha); nas outras, nos quadrados.
+   */
   private gridRect(a: [number, number], b: [number, number]) {
-    const x0 = Math.round(Math.min(a[0], b[0]) / CELL);
-    const y0 = Math.round(Math.min(a[1], b[1]) / CELL);
-    const x1 = Math.round(Math.max(a[0], b[0]) / CELL);
-    const y1 = Math.round(Math.max(a[1], b[1]) / CELL);
-    return { x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(this.cols, x1) - Math.max(0, x0), h: Math.min(this.rows, y1) - Math.max(0, y0) };
+    const g = this.gridCfg.kind === "quadrada" ? this.gridCfg : GRID_DEFAULT;
+    const [x0, y0] = snapPoint(g, [Math.min(a[0], b[0]) / CELL, Math.min(a[1], b[1]) / CELL], "grade");
+    const [x1, y1] = snapPoint(g, [Math.max(a[0], b[0]) / CELL, Math.max(a[1], b[1]) / CELL], "grade");
+    const cx0 = Math.max(0, x0);
+    const cy0 = Math.max(0, y0);
+    return { x: cx0, y: cy0, w: Math.min(this.cols, x1) - cx0, h: Math.min(this.rows, y1) - cy0 };
+  }
+  /** O contorno da construção nova arrastando uma caixa (em pixels da arte), no formato escolhido e encaixado. */
+  private boxOutline(a: [number, number], b: [number, number]): Array<[number, number]> | null {
+    const p = this.snapHere([Math.min(a[0], b[0]) / CELL, Math.min(a[1], b[1]) / CELL]);
+    const q = this.snapHere([Math.max(a[0], b[0]) / CELL, Math.max(a[1], b[1]) / CELL]);
+    // Pequena demais (menos de meio quadrado de lado): não vale.
+    if (q[0] - p[0] < 0.5 || q[1] - p[1] < 0.5) return null;
+    const [x0, y0, x1, y1] = [p[0], p[1], q[0], q[1]];
+    if (this.houseForm === "L") {
+      // O braço: metade do lado menor, no passo do encaixe (para os lados de dentro também caírem na grade).
+      const step = this.snap === "livre" ? 0 : gridStep(this.gridCfg) / (this.snap === "meia" ? 2 : 1);
+      const half = Math.min(x1 - x0, y1 - y0) / 2;
+      return lShape(x0, y0, x1, y1, step ? Math.max(step, Math.round(half / step) * step) : half);
+    }
+    if (this.houseForm === "redonda") return ellipseShape(x0, y0, x1, y1);
+    if (this.houseForm === "oitavado") return octagonShape(x0, y0, x1, y1);
+    return rectShape(x0, y0, x1, y1);
+  }
+  /**
+   * Os pontos de edição de uma construção: as quinas (arrastar muda o formato) e o meio de cada lado (arrastar cria
+   * uma quina ali). A redonda (muitos lados) não tem: só muda de lugar e gira.
+   */
+  private handles(h: House): Array<{ p: [number, number]; index: number; insert?: number }> {
+    if (h.outline.length > 16) return [];
+    const n = h.outline.length;
+    const out: Array<{ p: [number, number]; index: number; insert?: number }> = h.outline.map((p, i) => ({ p, index: i }));
+    for (let i = 0; i < (h.open ? n - 1 : n); i++) {
+      const a = h.outline[i]!;
+      const b = h.outline[(i + 1) % n]!;
+      out.push({ p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], index: i + 1, insert: i + 1 });
+    }
+    return out;
+  }
+  /** O ponto de edição sob o ponteiro (em pixels da arte), com folga de uns 10 pixels de tela. As quinas primeiro. */
+  private handleAt(h: House, w: [number, number]) {
+    const reach = 10 / this.view.scale.x;
+    let best: { p: [number, number]; index: number; insert?: number } | null = null;
+    let bd = reach;
+    for (const hd of this.handles(h)) {
+      const d = Math.hypot(hd.p[0] * CELL - w[0], hd.p[1] * CELL - w[1]) + (hd.insert === undefined ? 0 : 0.01);
+      if (d < bd) {
+        bd = d;
+        best = hd;
+      }
+    }
+    return best;
+  }
+  /** Onde a porta ou a janela entraria, perto do ponteiro (em pixels da arte): a construção, a posição e a largura. */
+  private openingHere(w: [number, number]): { house: House; at: number; width: number } | null {
+    const q: [number, number] = [w[0] / CELL, w[1] / CELL];
+    for (const h of [...this.houses].reverse()) {
+      if (lvl(h) !== this.level) continue;
+      const s = nearestWall(h, q);
+      if (s === null) continue;
+      const width = this.houseMode === "janela" ? 1 : this.doorWidth;
+      return { house: h, at: openingSpot(h, s, width, this.snap !== "livre"), width };
+    }
+    return null;
+  }
+  /** Um ponto (em quadrados) encaixado do jeito escolhido no painel. */
+  private snapHere(q: [number, number]): [number, number] {
+    return snapPoint(this.gridCfg, q, this.snap);
   }
 
   /** A hora guardada com o mapa (o painel começa nela). */
@@ -1716,7 +1906,7 @@ export class PaintMap {
   // ───────────────────────────── Desfazer, guardar ─────────────────────────────
 
   private snapshot(): Snapshot {
-    return { cols: this.cols, rows: this.rows, paths: this.paths.map((p) => ({ ...p, points: p.points.map((q) => [...q] as Pt) })), weights: this.weights.slice(), cliff: this.cliff.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })), houses: this.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) })) };
+    return { cols: this.cols, rows: this.rows, paths: this.paths.map((p) => ({ ...p, points: p.points.map((q) => [...q] as Pt) })), weights: this.weights.slice(), cliff: this.cliff.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })), houses: this.houses.map(cloneHouse), grid: { ...this.gridCfg } };
   }
   private pushUndo() {
     if (this.mw) this.undoStack.push(this.snapshot());
@@ -1732,8 +1922,11 @@ export class PaintMap {
     this.cliff.set(s.cliff);
     this.objects = s.objects.map((o) => ({ ...o }));
     this.lights = s.lights.map((l) => ({ ...l }));
-    this.houses = s.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) }));
+    this.houses = s.houses.map(cloneHouse);
     this.paths = s.paths.map((p) => ({ ...p, points: p.points.map((q) => [...q] as Pt) }));
+    this.gridCfg = { ...s.grid };
+    this.drawGrid();
+    this.draft = [];
     this.selectedHouse = null;
     this.select(null);
     this.selectedLight = null;
@@ -1756,14 +1949,15 @@ export class PaintMap {
     this.saveTimer = setTimeout(() => this.save(), 800);
   }
   private emit() {
-    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, lightValues: this.lightValues(), selectedHouse: this.houses.find((h) => h.id === this.selectedHouse) ?? null, cols: this.cols, rows: this.rows, level: this.level, levels: Math.max(this.levels.length, this.level + 1), exportRect: this.exportRect });
+    this.onStatus({ canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0, selected: this.objects.find((o) => o.id === this.selected) ?? null, selectedLight: this.lights.find((l) => l.id === this.selectedLight) ?? null, lightValues: this.lightValues(), selectedHouse: this.houses.find((h) => h.id === this.selectedHouse) ?? null, cols: this.cols, rows: this.rows, level: this.level, levels: Math.max(this.levels.length, this.level + 1), exportRect: this.exportRect, grid: this.gridCfg, draft: this.draft.length });
   }
   /**
    * O mapa inteiro, para guardar e abrir de novo (no navegador, ou como arquivo da peça "mapa" do compêndio): o
    * terreno (pesos e penhasco, em base64), objetos, luzes, casas, caminhos, a hora e a área da imagem.
    */
   source(): MapSource {
-    return { v: 1, cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, paths: this.paths, hour: this.hour, exportRect: this.exportRect };
+    // v2: as construções com contorno (as antigas, de retângulo, abrem pelo normalizeHouse) e a grade.
+    return { v: 2, cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, paths: this.paths, hour: this.hour, exportRect: this.exportRect, grid: this.gridCfg };
   }
   private save() {
     try {
@@ -1781,15 +1975,17 @@ export class PaintMap {
     }
   }
   /**
-   * O que vai para a Mesa ao usar o mapa como cena: o tamanho (o da área da imagem), as paredes e portas das casas, os
-   * objetos altos (volume do chão a 1,8 m ou mais bloqueia a visão) e as luzes, em quadrados contados do canto da
-   * área. Só o térreo: a Mesa ainda não tem andares.
+   * O que vai para a Mesa ao usar o mapa como cena: o tamanho (o da área da imagem), as paredes e portas das
+   * construções, os objetos altos (volume do chão a 1,8 m ou mais bloqueia a visão) e as luzes, contados do canto da
+   * área e MEDIDOS NA GRADE do mapa (grade de 3 m: um quadrado da Mesa vale dois do editor). Só o térreo: a Mesa ainda
+   * não tem andares. A Mesa só tem grade quadrada: com hexágonos, vai a quadrada do mesmo tamanho.
    */
   forMesa(): MesaScene {
     const r = this.exportRect ?? { x: 0, y: 0, w: this.cols, h: this.rows };
+    const k = 1 / gridStep(this.gridCfg);
     const round = (v: number) => Math.round(v * 1000) / 1000;
-    const local = (x: number, y: number): [number, number] => [round(x - r.x), round(y - r.y)];
-    const inside = ([x, y]: [number, number]) => x >= -0.5 && y >= -0.5 && x <= r.w + 0.5 && y <= r.h + 0.5;
+    const local = (x: number, y: number): [number, number] => [round((x - r.x) * k), round((y - r.y) * k)];
+    const inside = ([x, y]: [number, number]) => x >= -0.5 * k && y >= -0.5 * k && x <= (r.w + 0.5) * k && y <= (r.h + 0.5) * k;
     const walls: MesaScene["walls"] = [];
     for (const h of this.houses) {
       if (lvl(h)) continue;
@@ -1816,9 +2012,9 @@ export class PaintMap {
       if (lvl(l) || !lightById(l.kind)) continue;
       const p = this.lightProps(l);
       const [x, y] = local(l.x / CELL, l.y / CELL);
-      if (inside([x, y])) lights.push({ x, y, raio: round(p.radius / CELL), cor: `#${p.color.toString(16).padStart(6, "0")}`, intensidade: round(p.intensity) });
+      if (inside([x, y])) lights.push({ x, y, raio: round((p.radius / CELL) * k), cor: `#${p.color.toString(16).padStart(6, "0")}`, intensidade: round(p.intensity) });
     }
-    return { cols: r.w, rows: r.h, walls, lights };
+    return { cols: round(r.w * k), rows: round(r.h * k), walls, lights };
   }
   /** Abre um mapa guardado (de source()), guardando o atual para desfazer. */
   loadSource(s: MapSource) {
@@ -1839,7 +2035,9 @@ export class PaintMap {
       if (cliff && cliff.length === this.cliff.length) this.cliff.set(cliff);
       this.objects = s.objects.filter((o) => assetById(o.asset));
       this.lights = (s.lights ?? []).filter((l) => lightById(l.kind));
-      this.houses = s.houses ?? [];
+      this.houses = (s.houses ?? []).map(normalizeHouse).filter((h): h is House => h !== null);
+      this.gridCfg = normalizeGrid(s.grid);
+      this.draft = [];
       this.exportRect = s.exportRect ?? null;
       this.paths = (s.paths ?? []).filter((p) => pathById(p.kind));
       this.nextId = Math.max(0, ...this.objects.map((o) => o.id), ...this.lights.map((l) => l.id), ...this.houses.map((h) => h.id), ...this.paths.map((p) => p.id)) + 1;
@@ -1870,9 +2068,9 @@ export class PaintMap {
   private drawGrid() {
     const g = this.grid;
     g.clear();
-    for (let x = 0; x <= this.cols; x++) g.moveTo(x * CELL, 0).lineTo(x * CELL, this.rows * CELL);
-    for (let y = 0; y <= this.rows; y++) g.moveTo(0, y * CELL).lineTo(this.cols * CELL, y * CELL);
+    for (const [a, b] of gridLines(this.gridCfg, this.cols, this.rows)) g.moveTo(a[0] * CELL, a[1] * CELL).lineTo(b[0] * CELL, b[1] * CELL);
     g.stroke({ width: 3, color: 0x000000, alpha: 0.18 });
+    this.gridMask.clear().rect(0, 0, this.cols * CELL, this.rows * CELL).fill(0xffffff);
     g.visible = this.showGrid;
   }
 
@@ -1899,10 +2097,19 @@ export class PaintMap {
       ].flatMap(([x, y]) => [sel.x + x! * c - y! * n, sel.y + x! * n + y! * c]);
       g.poly(pts, true).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
     }
-    // Casas: o retângulo sendo desenhado (já na grade), a casa selecionada e, com porta/janela, o quadrado da parede.
+    // Construções: o formato sendo arrastado (já encaixado), os pontos da livre ou da muralha, a selecionada com os
+    // pontos para arrastar e, com porta/janela, onde a abertura vai ficar.
+    const px = (pts: Array<[number, number]>) => pts.flatMap(([x, y]) => [x * CELL, y * CELL]);
     if (this.stroke?.kind === "casa") {
-      const r = this.gridRect(this.stroke.start, this.stroke.last);
-      g.rect(r.x * CELL, r.y * CELL, r.w * CELL, r.h * CELL).stroke({ width: line * 1.5, color: r.w >= 2 && r.h >= 2 ? 0xffffff : 0xf08a8a, alpha: 0.95 });
+      const o = this.boxOutline(this.stroke.start, this.stroke.last);
+      if (o) g.poly(px(o), true).stroke({ width: line * 1.5, color: 0xffffff, alpha: 0.95 });
+    }
+    if (this.tool === "casa" && this.draft.length) {
+      const next = this.pointer ? this.snapHere([this.pointer[0] / CELL, this.pointer[1] / CELL]) : null;
+      const pts = next ? [...this.draft, next] : this.draft;
+      g.poly(px(pts), false).stroke({ width: line * 1.5, color: 0xffffff, alpha: 0.95 });
+      // O primeiro ponto maior: clicar nele fecha a construção livre.
+      for (const [i, [x, y]] of this.draft.entries()) g.circle(x * CELL, y * CELL, (i === 0 ? 7 : 4) * line).fill({ color: i === 0 ? 0xd4a24c : 0xffffff });
     }
     // O traço do caminho enquanto é desenhado (a largura escolhida, translúcida).
     if (this.stroke?.kind === "caminho" && this.stroke.points.length > 1) {
@@ -1918,19 +2125,26 @@ export class PaintMap {
       g.rect(er.x * CELL, er.y * CELL, er.w * CELL, er.h * CELL).stroke({ width: line * 2, color: 0xd4a24c, alpha: 0.95 });
     }
     const selH = this.houses.find((h) => h.id === this.selectedHouse);
-    if (selH && this.tool === "casa") g.rect(selH.x * CELL, selH.y * CELL, selH.w * CELL, selH.h * CELL).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
+    if (selH && this.tool === "casa") {
+      g.poly(px(selH.outline), !selH.open).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
+      if (this.houseMode === "desenhar")
+        for (const hd of this.handles(selH)) {
+          if (hd.insert === undefined) g.rect(hd.p[0] * CELL - 6 * line, hd.p[1] * CELL - 6 * line, 12 * line, 12 * line).fill({ color: 0xd4a24c }).stroke({ width: line, color: 0x24170e });
+          else g.circle(hd.p[0] * CELL, hd.p[1] * CELL, 4 * line).fill({ color: 0xffffff, alpha: 0.85 }).stroke({ width: line, color: 0x24170e });
+        }
+    }
     if (this.tool === "casa" && this.houseMode !== "desenhar" && this.pointer) {
-      for (const h of [...this.houses].reverse()) {
-        if (lvl(h) !== this.level) continue;
-        const cell = nearestWallCell(h, this.pointer[0] / CELL, this.pointer[1] / CELL);
-        if (!cell) continue;
-        const horizontal = cell.side === "n" || cell.side === "s";
-        const ax = cell.side === "l" ? h.x + h.w : h.x;
-        const ay = cell.side === "s" ? h.y + h.h : h.y;
-        const cx = (horizontal ? ax + cell.at + 0.5 : ax) * CELL;
-        const cy = (horizontal ? ay : ay + cell.at + 0.5) * CELL;
-        g.rect(cx - (horizontal ? CELL / 2 : CELL * 0.2), cy - (horizontal ? CELL * 0.2 : CELL / 2), horizontal ? CELL : CELL * 0.4, horizontal ? CELL * 0.4 : CELL).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
-        break;
+      const spot = this.openingHere(this.pointer);
+      if (spot) {
+        const p = openingPlace(spot.house, { at: spot.at, kind: this.houseMode, width: spot.width });
+        const t = Math.max(0.35, houseDims(spot.house).wallThickness + 0.15) / 2;
+        const corners = [
+          [p.a[0] + p.inward[0] * t, p.a[1] + p.inward[1] * t],
+          [p.b[0] + p.inward[0] * t, p.b[1] + p.inward[1] * t],
+          [p.b[0] - p.inward[0] * t, p.b[1] - p.inward[1] * t],
+          [p.a[0] - p.inward[0] * t, p.a[1] - p.inward[1] * t],
+        ] as Array<[number, number]>;
+        g.poly(px(corners), true).stroke({ width: line * 1.5, color: 0xd4a24c, alpha: 1 });
       }
     }
     // As luzes: um ponto da cor delas (some na imagem exportada); a selecionada mostra o alcance.
@@ -2015,38 +2229,68 @@ export class PaintMap {
           this.stroke = { kind: "recorte", ...base };
           break;
         case "casa": {
-          const sx = w[0] / CELL;
-          const sy = w[1] / CELL;
-          if (this.houseMode === "desenhar") {
-            const h = houseAt(this.houses.filter((x) => lvl(x) === this.level), sx, sy);
-            if (h) {
-              // Clicou numa casa: seleciona (o telhado some para ver dentro) e pode arrastar para mudar de lugar.
-              this.pushUndo();
-              this.selectedHouse = h.id;
-              this.redrawHouses();
-              this.emit();
-              this.stroke = { kind: "moverCasa", ...base, grab: [sx - h.x, sy - h.y] };
-            } else {
-              this.selectedHouse = null;
-              this.redrawHouses();
-              this.emit();
-              this.stroke = { kind: "casa", ...base };
-            }
-            break;
-          }
-          // Porta ou janela: na parede mais perto do clique (por dentro ou por fora), em qualquer casa.
-          for (const h of [...this.houses].reverse()) {
-            if (lvl(h) !== this.level) continue;
-            const cell = nearestWallCell(h, sx, sy);
-            if (!cell) continue;
+          const q: [number, number] = [w[0] / CELL, w[1] / CELL];
+          if (this.houseMode !== "desenhar") {
+            // Porta ou janela: na parede mais perto do clique (por dentro ou por fora), em qualquer construção.
+            const spot = this.openingHere(w);
+            if (!spot) break;
             this.pushUndo();
-            const next = toggleOpening(h, cell.side, cell.at, this.houseMode);
-            this.houses = this.houses.map((x) => (x.id === h.id ? next : x));
-            this.selectedHouse = h.id;
+            const next = toggleOpening(spot.house, spot.at, this.houseMode, spot.width);
+            this.houses = this.houses.map((x) => (x.id === next.id ? next : x));
+            this.selectedHouse = next.id;
             this.redrawHouses();
             this.changed();
             break;
           }
+          // Um ponto da selecionada: arrasta a quina (ou cria uma no meio do lado e arrasta).
+          const sel = this.houses.find((x) => x.id === this.selectedHouse);
+          const hd = sel ? this.handleAt(sel, w) : null;
+          if (sel && hd) {
+            this.pushUndo();
+            if (hd.insert !== undefined) {
+              // A quina nova fica no meio do lado: o formato (e o perímetro, e as portas) não mudam até arrastar.
+              const outline = [...sel.outline];
+              outline.splice(hd.insert, 0, [hd.p[0], hd.p[1]]);
+              this.houses = this.houses.map((x) => (x.id === sel.id ? { ...x, outline } : x));
+            }
+            this.stroke = { kind: "vertice", ...base, vertex: hd.index };
+            this.lastGrab = { house: sel.id, index: hd.index, at: performance.now() };
+            break;
+          }
+          const here = this.houses.filter((x) => lvl(x) === this.level);
+          const clicking = this.houseForm === "livre" || this.houseForm === "muralha";
+          // Fora de um desenho por pontos, clicar numa construção seleciona (o telhado some para ver dentro) e arrastar
+          // muda de lugar.
+          const h = clicking && this.draft.length ? null : houseAt(here, q);
+          if (h) {
+            this.pushUndo();
+            this.selectedHouse = h.id;
+            this.redrawHouses();
+            this.emit();
+            this.stroke = { kind: "moverCasa", ...base, grab: [q[0] - h.outline[0]![0], q[1] - h.outline[0]![1]] };
+            break;
+          }
+          if (this.selectedHouse !== null) {
+            this.selectedHouse = null;
+            this.redrawHouses();
+            this.emit();
+          }
+          if (!clicking) {
+            this.stroke = { kind: "casa", ...base };
+            break;
+          }
+          // Livre ou muralha: cada clique é um ponto. Clicar no primeiro (livre) ou de novo no último (duplo clique)
+          // termina.
+          const p = this.snapHere(q);
+          const near = (a: [number, number]) => Math.hypot(p[0] - a[0], p[1] - a[1]) * CELL * this.view.scale.x < 12;
+          const first = this.draft[0];
+          const last = this.draft[this.draft.length - 1];
+          if ((this.houseForm === "livre" && first && this.draft.length >= 3 && near(first)) || (last && near(last))) {
+            this.finishDraft();
+            break;
+          }
+          if (this.draft.length < MAX_EDGES) this.draft.push(p);
+          this.emit();
           break;
         }
         case "luz": {
@@ -2127,11 +2371,26 @@ export class PaintMap {
           st.last = w;
         }
       } else if (st.kind === "moverCasa" && st.grab) {
+        // O primeiro ponto do contorno vai para onde o ponteiro manda (encaixado); o resto anda junto, sem sair do mapa.
         const h = this.houses.find((x) => x.id === this.selectedHouse);
-        const nx = Math.round(w[0] / CELL - st.grab[0]);
-        const ny = Math.round(w[1] / CELL - st.grab[1]);
-        if (h && (nx !== h.x || ny !== h.y)) {
-          this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, x: Math.max(0, Math.min(this.cols - x.w, nx)), y: Math.max(0, Math.min(this.rows - x.h, ny)) } : x));
+        if (h) {
+          const target = this.snapHere([w[0] / CELL - st.grab[0], w[1] / CELL - st.grab[1]]);
+          const b = bounds(h.outline);
+          const dx = Math.max(-b.x0, Math.min(this.cols - b.x1, target[0] - h.outline[0]![0]));
+          const dy = Math.max(-b.y0, Math.min(this.rows - b.y1, target[1] - h.outline[0]![1]));
+          if (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9) {
+            this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, outline: translate(x.outline, dx, dy) } : x));
+            this.redrawHouses();
+          }
+        }
+        st.last = w;
+      } else if (st.kind === "vertice" && st.vertex !== undefined) {
+        const h = this.houses.find((x) => x.id === this.selectedHouse);
+        const p = this.snapHere([Math.max(0, Math.min(this.cols, w[0] / CELL)), Math.max(0, Math.min(this.rows, w[1] / CELL))]);
+        const old = h?.outline[st.vertex];
+        if (h && old && (old[0] !== p[0] || old[1] !== p[1])) {
+          const vertex = st.vertex;
+          this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, outline: x.outline.map((v, i) => (i === vertex ? p : v)) } : x));
           this.redrawHouses();
         }
         st.last = w;
@@ -2209,14 +2468,13 @@ export class PaintMap {
         return;
       }
       if (st.kind === "casa") {
-        const r = this.gridRect(st.start, st.last);
-        if (r.w < 2 || r.h < 2) return;
-        this.pushUndo();
-        const h: House = { id: this.nextId++, ...r, floor: this.floorMat, roof: this.roofMat, wall: this.wallMat, colors: { ...this.houseColors }, ...this.houseShape, openings: [], ...(this.level ? { level: this.level } : {}) };
-        this.houses.push(h);
-        // O que estava no terreno da casa (árvores, tufos, objetos) sai: ninguém constrói em cima de um carvalho.
-        this.removeObjects((o) => lvl(o) === this.level && o.x > r.x * CELL && o.x < (r.x + r.w) * CELL && o.y > r.y * CELL && o.y < (r.y + r.h) * CELL);
-        this.selectedHouse = h.id;
+        const o = this.boxOutline(st.start, st.last);
+        if (o) this.addHouse(o, false);
+        return;
+      }
+      if (st.kind === "vertice") {
+        // Soltou a quina: tira as que ficaram em cima de outra ou no meio de uma reta (e põe no sentido certo).
+        this.houses = this.houses.map((x) => (x.id === this.selectedHouse ? { ...x, outline: cleanOutline(x.outline, !x.open) } : x));
         this.redrawHouses();
       }
       if (st.kind === "pintar" || st.kind === "forma") this.rebuildCoast();
@@ -2253,8 +2511,19 @@ export class PaintMap {
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         this.redo();
+      } else if (this.draft.length && (e.key === "Enter" || e.key === "Escape" || e.key === "Backspace")) {
+        // A construção por pontos: Enter termina, Esc desiste, Backspace tira o último ponto.
+        e.preventDefault();
+        if (e.key === "Enter") this.finishDraft();
+        else if (e.key === "Escape") this.cancelDraft();
+        else {
+          this.draft.pop();
+          this.emit();
+        }
       } else if (this.selectedHouse !== null && (e.key === "Delete" || e.key === "Backspace")) {
         this.deleteSelectedHouse();
+      } else if (this.selectedHouse !== null && e.key.toLowerCase() === "r") {
+        this.rotateSelectedHouse(e.shiftKey ? -15 : 15);
       } else if (this.selectedLight !== null && (e.key === "Delete" || e.key === "Backspace")) {
         this.deleteSelectedLight();
       } else if (this.selected !== null) {
@@ -2268,6 +2537,23 @@ export class PaintMap {
     const kd = (e: KeyboardEvent) => key(e, true);
     const ku = (e: KeyboardEvent) => key(e, false);
     const menu = (e: Event) => e.preventDefault();
+    // Duplo clique numa quina da construção selecionada: tira a quina (sobra no mínimo um triângulo, ou uma reta na
+    // muralha).
+    const dbl = (e: MouseEvent) => {
+      if (this.tool !== "casa" || this.houseMode !== "desenhar") return;
+      const h = this.houses.find((x) => x.id === this.selectedHouse);
+      const r = el.getBoundingClientRect();
+      const w: [number, number] = [(e.clientX - r.left - this.view.x) / this.view.scale.x, (e.clientY - r.top - this.view.y) / this.view.scale.y];
+      const hd = h ? this.handleAt(h, w) : null;
+      if (!h || !hd || hd.insert !== undefined || h.outline.length <= (h.open ? 2 : 3)) return;
+      const g = this.lastGrab;
+      if (!g || g.house !== h.id || g.index !== hd.index || performance.now() - g.at > 800) return;
+      // O arrasto do clique já guardou para desfazer.
+      this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, outline: cleanOutline(x.outline.filter((_, i) => i !== hd.index), !x.open) } : x));
+      this.redrawHouses();
+      this.changed();
+    };
+    el.addEventListener("dblclick", dbl);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
@@ -2285,6 +2571,7 @@ export class PaintMap {
       el.removeEventListener("pointerleave", leave);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("contextmenu", menu);
+      el.removeEventListener("dblclick", dbl);
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
     });
@@ -2300,4 +2587,16 @@ export class PaintMap {
     this.lights = this.lights.filter((l) => lvl(l) !== this.level || Math.hypot(l.x - w[0], l.y - w[1]) >= r);
     if (this.lights.length !== before) this.syncLights();
   }
+}
+
+/** Liga ou desliga as ameias no alto da parede (o campo só existe quando ligado). */
+function withBattlements(h: House, on: boolean): House {
+  const { battlements: _, ...rest } = h;
+  return on ? { ...rest, battlements: true } : rest;
+}
+
+/** O meio de uma linha aberta (a muralha gira em volta dele). */
+function midpoint(pts: Array<[number, number]>): [number, number] {
+  const b = bounds(pts);
+  return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
 }
