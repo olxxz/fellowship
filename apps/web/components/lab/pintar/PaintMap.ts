@@ -10,18 +10,19 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, COAST_TEXTURES, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, WALLS, TERRAIN_IDS, assetById, lightById, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, COAST_TEXTURES, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, WALLS, TERRAIN_IDS, assetById, lightById, pathById, PATHS, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
 import { HOUSE_DEFAULTS, LEVEL_HEIGHT, houseAt, houseDims, nearestWallCell, sideLength, sideLine, toggleOpening, wallPieces, type House } from "@/lib/map/paint/houses";
 import { falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
 import { blocks, scaleVolumes, stateList, volumeSegments } from "@/lib/map/paint/pieces";
-import { cleanAlpha, levelHeight, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
+import { distanceToPath, resample, ribbon, smooth, type Pt } from "@/lib/map/paint/paths";
+import { cleanAlpha, levelHeight, makeTileable, makeTileableX, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
 import { fbm, noise2 } from "@/lib/map/worldgen";
 import { HouseLayer } from "./HouseLayer";
 import { canvas, loadPieceImage, loadPixels, toCanvas } from "./images";
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from "./terrainShader";
 
-export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover" | "recorte";
+export type PaintTool = "terreno" | "forma" | "detalhes" | "arvores" | "objeto" | "casa" | "luz" | "selecionar" | "apagarObjetos" | "mover" | "recorte" | "caminho";
 /** O que a ferramenta Casa faz ao clicar: desenhar (ou selecionar e mover) uma casa, ou pôr porta ou janela. */
 export type HouseMode = "desenhar" | "porta" | "janela";
 export type PaintShape = "retangulo" | "elipse" | "laco";
@@ -32,6 +33,15 @@ export type Starter = "ilha" | "campo" | "mar";
 /** Um objeto no mapa. x e y são o centro, em pixels da arte; rot em radianos. */
 /** As medidas de uma casa que o painel muda. */
 export type HouseShape = Required<Pick<House, "wallHeight" | "wallThickness" | "roofShape" | "roofPitch" | "eave">>;
+
+/** Um caminho com faixa (estrada, cerca): o traço suavizado, em pixels da arte, e a largura em quadrados. */
+export interface MapPath {
+  id: number;
+  kind: string;
+  points: Pt[];
+  width: number;
+  level?: number;
+}
 
 export interface MapObject {
   id: number;
@@ -226,6 +236,7 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number, passes: num
 interface Snapshot {
   cols: number;
   rows: number;
+  paths: MapPath[];
   weights: Uint8Array;
   cliff: Uint8Array;
   objects: MapObject[];
@@ -289,6 +300,7 @@ export class PaintMap {
   /** Os andares (o 0 é o térreo) e o que o mestre está editando. Os de cima do editado ficam escondidos. */
   private readonly levels: Level[] = [];
   private readonly levelsRoot: PIXI.Container;
+  private readonly mapMask: PIXI.Graphics;
   private level = 0;
   /** Exportando: todos os andares aparecem, sem o véu. */
   private viewAll = false;
@@ -296,6 +308,12 @@ export class PaintMap {
   private exportRect: { x: number; y: number; w: number; h: number } | null = null;
   /** Pintar além da borda aumenta o mapa. */
   private autoGrow = true;
+  /** Os caminhos com faixa (estrada, cerca) e o desenho deles; o tipo e a largura do próximo. */
+  private paths: MapPath[] = [];
+  private readonly pathMeshes: PIXI.Mesh<PIXI.MeshGeometry, PIXI.Shader>[] = [];
+  private readonly pathTextures: Map<string, PIXI.Texture>;
+  private pathKind = PATHS[0]!.id;
+  private pathWidth = PATHS[0]!.width;
   // Variação do pincel de árvores e de detalhes (0 a 1).
   private sizeVar = 0.3;
   private colorVar = 0.1;
@@ -325,7 +343,7 @@ export class PaintMap {
   private beach = true;
   private showGrid = true;
   private selected: number | null = null;
-  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa" | "recorte"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
+  private stroke: { kind: "pintar" | "forma" | "mover" | "arrastar" | "espalhar" | "apagar" | "casa" | "moverCasa" | "recorte" | "caminho"; last: [number, number]; start: [number, number]; points: Array<[number, number]>; grab?: [number, number] } | null = null;
   private pan: { x: number; y: number; vx: number; vy: number; button: number } | null = null;
   /**
    * Quem mostra o menu do objeto (clique direito sem arrastar): a interface põe a função aqui. Recebe a posição na
@@ -360,7 +378,15 @@ export class PaintMap {
       Promise.all(ASSETS.flatMap((a) => stateList(a).map(async (st) => [`${a.id}:${st.id}`, a, await loadSprite(a, pieceState(a, st.id).url)] as const))),
       HouseLayer.load(P),
     ]);
-    return new PaintMap(P, app, terrains, sprites, houses, fires, onStatus);
+    // As faixas dos caminhos repetem no comprimento.
+    const pathTextures = new Map<string, PIXI.Texture>();
+    await Promise.all(
+      PATHS.filter((d) => d.url).map(async (d) => {
+        const c = toCanvas(makeTileableX(await loadPixels(d.url!)));
+        pathTextures.set(d.id, new P.Texture({ source: new P.CanvasSource({ resource: c, addressMode: "repeat", autoGenerateMipmaps: true }) }));
+      }),
+    );
+    return new PaintMap(P, app, terrains, sprites, houses, fires, pathTextures, onStatus);
   }
 
   private constructor(
@@ -370,8 +396,10 @@ export class PaintMap {
     sprites: ReadonlyArray<readonly [string, AssetDef, Awaited<ReturnType<typeof loadSprite>>]>,
     houseLayer: HouseLayer,
     fires: Map<string, PIXI.Texture>,
+    pathTextures: Map<string, PIXI.Texture>,
     onStatus: (s: PaintStatus) => void,
   ) {
+    this.pathTextures = pathTextures;
     this.houseLayer = houseLayer;
     this.fires = fires;
     this.P = P;
@@ -406,7 +434,10 @@ export class PaintMap {
     this.overlay = new P.Graphics();
     // O chão pintado entra embaixo de tudo (resize); depois os andares, um sobre o outro; a grade por cima.
     this.levelsRoot = new P.Container();
-    this.content.addChild(this.levelsRoot, this.grid);
+    // Tudo o que passa da borda (a copa na beira, a estrada que sai do mapa) é cortado: o mapa é o que vai na imagem.
+    this.mapMask = new P.Graphics();
+    this.levelsRoot.mask = this.mapMask;
+    this.content.addChild(this.levelsRoot, this.mapMask, this.grid);
     this.levelAt(0);
     this.view.addChild(this.overlay);
     // O brilho de uma luz: um degradê redondo, do centro (cheio) até a borda (nada), desenhado uma vez.
@@ -518,6 +549,7 @@ export class PaintMap {
     for (const o of this.objects) [o.x, o.y] = [o.x + dx, o.y + dy];
     for (const l of this.lights) [l.x, l.y] = [l.x + dx, l.y + dy];
     this.houses = this.houses.map((h) => ({ ...h, x: h.x + left, y: h.y + top }));
+    for (const p of this.paths) p.points = p.points.map(([x, y]) => [x + dx, y + dy]);
     if (this.exportRect) this.exportRect = { ...this.exportRect, x: this.exportRect.x + left, y: this.exportRect.y + top };
     this.view.position.set(this.view.x - dx * this.view.scale.x, this.view.y - dy * this.view.scale.y);
     this.refreshAll();
@@ -546,6 +578,7 @@ export class PaintMap {
     this.objects = [];
     this.lights = [];
     this.houses = [];
+    this.paths = [];
     this.selectedHouse = null;
     this.syncLights();
     this.cliff.fill(0);
@@ -633,6 +666,7 @@ export class PaintMap {
     for (const L of this.levels.slice(1)) L.houses.destroy();
     this.houseLayer.destroy();
     for (const t of this.fires.values()) t.destroy(true);
+    for (const t of this.pathTextures.values()) t.destroy(true);
   }
 
   // ───────────────────────────── O chão ─────────────────────────────
@@ -684,6 +718,7 @@ export class PaintMap {
     this.terrain = new P.Mesh({ geometry, shader });
     this.content.addChildAt(this.terrain, 0);
     this.makeLightmap();
+    this.mapMask.clear().rect(0, 0, W, H).fill(0xffffff);
     this.drawGrid();
   }
 
@@ -1088,6 +1123,12 @@ export class PaintMap {
         }
       }
     }
+    // As cercas (e outros caminhos com altura) bloqueiam a luz mais baixa que elas.
+    for (const p of this.paths) {
+      const h = pathById(p.kind)?.height;
+      if (h === undefined || lvl(p) !== level || height >= h) continue;
+      for (let i = 0; i < p.points.length - 1; i++) out.push([...p.points[i]!, ...p.points[i + 1]!] as Segment);
+    }
     // Os volumes dos objetos que estão na altura da luz (a luz acima ou abaixo de um volume passa). O objeto em que a
     // luz está presa não conta: ela está nele (a lanterna pendurada dentro da copa).
     for (const o of this.objects) {
@@ -1115,6 +1156,7 @@ export class PaintMap {
     }
     for (const id of [...this.reach.keys()]) if (!this.lights.some((l) => l.id === id)) this.reach.delete(id);
     for (const o of this.objects) this.placeShown(o);
+    this.tintPaths();
     this.tintFlameBases();
     // A chama debaixo de algo mais alto que ela fica escondida por ele (o brilho no chão continua aparecendo).
     for (const l of this.lights) {
@@ -1526,7 +1568,69 @@ export class PaintMap {
     for (const kind of KIND_ORDER) for (const o of this.objects.filter((x) => assetById(x.asset)?.kind === kind)) this.showObject(o);
     this.splatSource?.update();
     this.rebuildCoast();
+    this.drawPaths();
     this.redrawHouses();
+  }
+
+  /**
+   * Os caminhos com faixa: uma fita por caminho, a textura correndo ao longo do traço (repetindo na proporção dela).
+   * A estrada fica rente ao chão (os objetos e as casas por cima); a cerca, junto dos objetos.
+   */
+  private drawPaths() {
+    for (const m of this.pathMeshes.splice(0)) m.destroy();
+    for (const p of this.paths) {
+      const def = pathById(p.kind);
+      const tex = this.pathTextures.get(p.kind);
+      if (!def || !tex || p.points.length < 2) continue;
+      const w = p.width * CELL;
+      const { positions, uvs, indices } = ribbon(p.points, w / 2, (w * tex.width) / tex.height);
+      const mesh = new this.P.Mesh({ geometry: new this.P.MeshGeometry({ positions, uvs, indices }), texture: tex });
+      const L = this.levelAt(lvl(p));
+      (def.layer === "objeto" ? L.layers.objeto : L.layers.detalhe).addChild(mesh);
+      this.pathMeshes.push(mesh);
+    }
+    this.tintPaths();
+  }
+  /** A cerca (junto dos objetos, acima do mapa de luz) recebe a luz pela cor, como os objetos. */
+  private tintPaths() {
+    let i = 0;
+    for (const p of this.paths) {
+      const def = pathById(p.kind);
+      if (!def || !this.pathTextures.has(p.kind) || p.points.length < 2) continue;
+      const mesh = this.pathMeshes[i++];
+      if (!mesh || def.layer !== "objeto") continue;
+      const mid = p.points[Math.floor(p.points.length / 2)]!;
+      const [r, g, b] = this.lightAt(mid[0], mid[1], def.height ?? 1, lvl(p));
+      mesh.tint = (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+    }
+  }
+  /**
+   * O traço solto vira caminho: suavizado; a faixa (estrada, cerca) entra como caminho, a pintura (rio, trilha) pinta o
+   * terreno com a largura escolhida.
+   */
+  private finishPath(raw: Array<[number, number]>) {
+    const def = pathById(this.pathKind);
+    if (!def || raw.length < 2) return;
+    const points = smooth(resample(raw, CELL * 0.5), 4);
+    this.pushUndo();
+    if (def.paint) {
+      const r = (this.pathWidth * CELL) / 2;
+      for (let i = 0; i < points.length - 1; i++) {
+        const [a, b] = [points[i]!, points[i + 1]!];
+        const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (r * 0.25)));
+        for (let k = 0; k < n; k++) this.dab(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, r, def.paint, 1);
+      }
+      this.rebuildCoast();
+    } else {
+      this.paths.push({ id: this.nextId++, kind: def.id, points, width: this.pathWidth, ...(this.level ? { level: this.level } : {}) });
+      this.drawPaths();
+    }
+    this.changed();
+  }
+  /** O tipo e a largura (quadrados) do próximo caminho. */
+  setPath(kind: string, width: number) {
+    if (pathById(kind)) this.pathKind = kind;
+    this.pathWidth = width;
   }
 
   /** O objeto sob o ponto (o de cima primeiro), pelo retângulo girado dele. Detalhes só se não houver outro. */
@@ -1576,7 +1680,7 @@ export class PaintMap {
   // ───────────────────────────── Desfazer, guardar ─────────────────────────────
 
   private snapshot(): Snapshot {
-    return { cols: this.cols, rows: this.rows, weights: this.weights.slice(), cliff: this.cliff.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })), houses: this.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) })) };
+    return { cols: this.cols, rows: this.rows, paths: this.paths.map((p) => ({ ...p, points: p.points.map((q) => [...q] as Pt) })), weights: this.weights.slice(), cliff: this.cliff.slice(), objects: this.objects.map((o) => ({ ...o })), lights: this.lights.map((l) => ({ ...l })), houses: this.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) })) };
   }
   private pushUndo() {
     if (this.mw) this.undoStack.push(this.snapshot());
@@ -1593,6 +1697,7 @@ export class PaintMap {
     this.objects = s.objects.map((o) => ({ ...o }));
     this.lights = s.lights.map((l) => ({ ...l }));
     this.houses = s.houses.map((h) => ({ ...h, openings: h.openings.map((o) => ({ ...o })) }));
+    this.paths = s.paths.map((p) => ({ ...p, points: p.points.map((q) => [...q] as Pt) }));
     this.selectedHouse = null;
     this.select(null);
     this.selectedLight = null;
@@ -1619,7 +1724,7 @@ export class PaintMap {
   }
   private save() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, hour: this.hour, exportRect: this.exportRect }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cols: this.cols, rows: this.rows, weights: toBase64(this.weights), cliff: toBase64(this.cliff), objects: this.objects, lights: this.lights, houses: this.houses, paths: this.paths, hour: this.hour, exportRect: this.exportRect }));
     } catch {
       // Sem espaço ou sem armazenamento (aba anônima): o mapa vale só até fechar.
     }
@@ -1628,7 +1733,7 @@ export class PaintMap {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; cliff?: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; hour?: number; exportRect?: PaintMap["exportRect"] };
+      const s = JSON.parse(raw) as { cols: number; rows: number; weights: string; cliff?: string; objects: MapObject[]; lights?: MapLight[]; houses?: House[]; paths?: MapPath[]; hour?: number; exportRect?: PaintMap["exportRect"] };
       const weights = fromBase64(s.weights);
       if (weights.length !== s.cols * MASK * s.rows * MASK * 4) return false;
       this.resize(s.cols, s.rows);
@@ -1639,7 +1744,8 @@ export class PaintMap {
       this.lights = (s.lights ?? []).filter((l) => lightById(l.kind));
       this.houses = s.houses ?? [];
       this.exportRect = s.exportRect ?? null;
-      this.nextId = Math.max(0, ...this.objects.map((o) => o.id), ...this.lights.map((l) => l.id), ...this.houses.map((h) => h.id)) + 1;
+      this.paths = (s.paths ?? []).filter((p) => pathById(p.kind));
+      this.nextId = Math.max(0, ...this.objects.map((o) => o.id), ...this.lights.map((l) => l.id), ...this.houses.map((h) => h.id), ...this.paths.map((p) => p.id)) + 1;
       this.redrawHouses();
       if (typeof s.hour === "number") this.setTime(s.hour);
       this.syncLights();
@@ -1700,6 +1806,10 @@ export class PaintMap {
     if (this.stroke?.kind === "casa") {
       const r = this.gridRect(this.stroke.start, this.stroke.last);
       g.rect(r.x * CELL, r.y * CELL, r.w * CELL, r.h * CELL).stroke({ width: line * 1.5, color: r.w >= 2 && r.h >= 2 ? 0xffffff : 0xf08a8a, alpha: 0.95 });
+    }
+    // O traço do caminho enquanto é desenhado (a largura escolhida, translúcida).
+    if (this.stroke?.kind === "caminho" && this.stroke.points.length > 1) {
+      g.poly(this.stroke.points.flat(), false).stroke({ width: this.pathWidth * CELL, color: 0xd4a24c, alpha: 0.35, cap: "round", join: "round" });
     }
     // A área da imagem: o retângulo sendo escolhido, ou o escolhido (o resto do mapa escurece com a ferramenta Recorte).
     const er = this.stroke?.kind === "recorte" ? this.gridRect(this.stroke.start, this.stroke.last) : this.exportRect;
@@ -1799,6 +1909,10 @@ export class PaintMap {
           this.changed();
           break;
         }
+        case "caminho":
+          // Um traço livre: ao soltar, vira estrada, cerca, rio ou trilha.
+          this.stroke = { kind: "caminho", ...base };
+          break;
         case "recorte":
           // A área da imagem exportada: arrasta um retângulo (na grade).
           this.stroke = { kind: "recorte", ...base };
@@ -1876,7 +1990,7 @@ export class PaintMap {
       let st = this.stroke;
       if (!st) return;
       // Pintando além da borda: o mapa cresce daquele lado (e o traço anda junto com as coordenadas).
-      if (this.autoGrow && (st.kind === "pintar" || st.kind === "forma" || st.kind === "espalhar")) {
+      if (this.autoGrow && (st.kind === "pintar" || st.kind === "forma" || st.kind === "espalhar" || st.kind === "caminho")) {
         const W = this.cols * CELL;
         const H = this.rows * CELL;
         const g = [w[0] < 0 ? GROW : 0, w[1] < 0 ? GROW : 0, w[0] > W ? GROW : 0, w[1] > H ? GROW : 0] as const;
@@ -1910,6 +2024,11 @@ export class PaintMap {
         if (this.shape === "laco" && dist > WS * 2) st.points.push(w);
       } else if (st.kind === "casa" || st.kind === "recorte") {
         st.last = w;
+      } else if (st.kind === "caminho") {
+        if (dist > CELL * 0.2) {
+          st.points.push(w);
+          st.last = w;
+        }
       } else if (st.kind === "moverCasa" && st.grab) {
         const h = this.houses.find((x) => x.id === this.selectedHouse);
         const nx = Math.round(w[0] / CELL - st.grab[0]);
@@ -1979,6 +2098,10 @@ export class PaintMap {
             for (const [x, y] of st.points.slice(1)) ctx.lineTo(x, y);
             ctx.closePath();
           });
+      }
+      if (st.kind === "caminho") {
+        this.finishPath(st.points);
+        return;
       }
       if (st.kind === "recorte") {
         const r = this.gridRect(st.start, st.last);
@@ -2073,6 +2196,9 @@ export class PaintMap {
   private eraseObjects(w: [number, number]) {
     const r = this.brushSize * CELL;
     this.removeObjects((o) => lvl(o) === this.level && Math.hypot(o.x - w[0], o.y - w[1]) < r);
+    const paths = this.paths.length;
+    this.paths = this.paths.filter((p) => lvl(p) !== this.level || distanceToPath(p.points, w[0], w[1]) >= r);
+    if (this.paths.length !== paths) this.drawPaths();
     const before = this.lights.length;
     this.lights = this.lights.filter((l) => lvl(l) !== this.level || Math.hypot(l.x - w[0], l.y - w[1]) >= r);
     if (this.lights.length !== before) this.syncLights();

@@ -2,7 +2,7 @@
 
 import { Icon, type IconName } from "@fellowship/ui";
 import { useEffect, useRef, useState } from "react";
-import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, assetById, lightById, pieceState, ROOFS, setPieceEdit, WALLS, TERRAINS, TERRAIN_IDS, type PieceEdit } from "@/lib/map/paint/catalog";
+import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, PATHS, assetById, lightById, pieceState, ROOFS, setPieceEdit, WALLS, TERRAINS, TERRAIN_IDS, type PieceEdit } from "@/lib/map/paint/catalog";
 import { stateList } from "@/lib/map/paint/pieces";
 import { imageUrl } from "./images";
 import { ObjectMenu } from "./ObjectMenu";
@@ -34,6 +34,7 @@ const TOOLS: Array<{ id: PaintTool; nome: string; icon: IconName; dica: string }
   { id: "detalhes", nome: "Detalhes", icon: "sparkle", dica: "Espalha tufos, trevos e flores sem amontoar." },
   { id: "arvores", nome: "Árvores", icon: "tree", dica: "Planta árvores variadas onde passar." },
   { id: "objeto", nome: "Objeto", icon: "box", dica: "Clique para pôr. O último posto fica selecionado: R gira, + e − mudam o tamanho, Delete apaga." },
+  { id: "caminho", nome: "Caminhos", icon: "route", dica: "Arraste o traço: vira estrada, cerca, rio ou trilha, suavizado. Desfazer (Ctrl Z) tira; Apagar objetos também." },
   { id: "casa", nome: "Casas", icon: "doorOpen", dica: "Arraste para desenhar uma casa na grade. Clique numa casa para ver dentro e arrastar; Delete apaga." },
   { id: "luz", nome: "Luzes", icon: "sun", dica: "Clique para pôr uma luz; arraste para mudar de lugar, Delete apaga. À noite é ela que ilumina." },
   { id: "selecionar", nome: "Selecionar", icon: "pointer", dica: "Clique num objeto para mover, girar (R) ou apagar (Delete)." },
@@ -100,6 +101,8 @@ export function LabPintar() {
   const [roofs, setRoofs] = useState(true);
   const [colors, setColors] = useState<{ floor?: number; roof?: number; wall?: number }>({});
   const [autoGrow, setAutoGrow] = useState(true);
+  const [pathKind, setPathKind] = useState(PATHS[0]!.id);
+  const [pathWidth, setPathWidth] = useState(PATHS[0]!.width);
   const [houseShape, setHouseShape] = useState<HouseShape>({ ...HOUSE_DEFAULTS });
   /** Muda uma medida da casa (o desfazer é guardado no começo do gesto, em onPointerDown). */
   const shapeField = <K extends keyof HouseShape>(k: K, v: HouseShape[K]) => setHouseShape((s) => ({ ...s, [k]: v }));
@@ -150,6 +153,7 @@ export function LabPintar() {
   useEffect(() => map.current?.setBeach(beach), [beach, ready]);
   useEffect(() => map.current?.setGrid(grid), [grid, ready]);
   useEffect(() => map.current?.setAutoGrow(autoGrow), [autoGrow, ready]);
+  useEffect(() => map.current?.setPath(pathKind, pathWidth), [pathKind, pathWidth, ready]);
   useEffect(() => map.current?.setTime(hour), [hour, ready]);
   useEffect(() => map.current?.setLightKind(lightKind), [lightKind, ready]);
   useEffect(() => map.current?.setVariation(sizeVar, colorVar), [sizeVar, colorVar, ready]);
@@ -355,6 +359,34 @@ export function LabPintar() {
               <input type="range" min={0.1} max={10} step={0.1} value={selHeight} onPointerDown={() => map.current?.checkpoint()} onChange={(e) => map.current?.setSelectedHeight(Number(e.target.value))} />
             </label>
             <p className={styles.muted}>Luz mais baixa que o objeto não ilumina o topo dele, e ele faz sombra nela.</p>
+          </section>
+        )}
+
+        {tool === "caminho" && (
+          <section className={styles.group}>
+            <h2>Caminho</h2>
+            <div className={styles.chips} role="radiogroup" aria-label="Tipo de caminho">
+              {PATHS.map((pd) => (
+                <button
+                  key={pd.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={pathKind === pd.id}
+                  className={styles.chip}
+                  onClick={() => {
+                    setPathKind(pd.id);
+                    setPathWidth(pd.width);
+                  }}
+                >
+                  {pd.label}
+                </button>
+              ))}
+            </div>
+            <label className={styles.field}>
+              <span>Largura: {pathWidth.toLocaleString("pt-BR")} quadrados</span>
+              <input type="range" min={0.5} max={8} step={0.25} value={pathWidth} onChange={(e) => setPathWidth(Number(e.target.value))} />
+            </label>
+            <p className={styles.muted}>Estrada e cerca são faixas desenhadas por cima do chão (a cerca faz sombra na luz baixa). Rio, trilha e calçada pintam o próprio terreno: o rio ganha margem e espuma sozinho.</p>
           </section>
         )}
 

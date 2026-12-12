@@ -319,6 +319,33 @@ export const DETAIL_SETS: Record<string, { label: string; ids: string[] }> = {
 };
 
 /**
+ * Caminhos: o mestre arrasta um traço e ele vira estrada, cerca, rio ou trilha. Dois jeitos:
+ * - faixa (`url`): a textura corre ao longo do traço, repetindo no comprimento na proporção dela (a estrada, a cerca);
+ * - pintura (`paint`): o traço pinta o terreno com a largura dada (o rio é água, e a margem e a espuma saem sozinhas
+ *   do chão; a trilha é terra).
+ * `height`: o caminho bloqueia a luz abaixo dessa altura (a cerca). Largura em quadrados.
+ */
+export interface PathDef {
+  id: string;
+  label: string;
+  width: number;
+  url?: string;
+  paint?: TerrainId | "agua";
+  /** Onde a faixa fica: rente ao chão (embaixo dos objetos) ou junto dos objetos. */
+  layer?: "chao" | "objeto";
+  height?: number;
+}
+const PATHS_DIR = "/lab/caminhos";
+export const PATHS: PathDef[] = [
+  { id: "estrada", label: "Estrada", width: 3, url: `${PATHS_DIR}/estrada_terra_01.webp`, layer: "chao" },
+  { id: "cerca", label: "Cerca", width: 1, url: `${PATHS_DIR}/cerca_madeira_01.webp`, layer: "objeto", height: 1.2 },
+  { id: "rio", label: "Rio", width: 2, paint: "agua" },
+  { id: "trilha", label: "Trilha de terra", width: 1.2, paint: "terra" },
+  { id: "calcada", label: "Calçada de pedra", width: 1.5, paint: "pedra" },
+];
+export const pathById = (id: string) => PATHS.find((p) => p.id === id);
+
+/**
  * Luzes que o mestre põe no mapa. A altura decide o que cada uma ilumina: o topo só do que é mais baixo que ela
  * (um lampião num poste de 4 m pega os telhados; a fogueira no chão, não). Paredes e o que é mais alto fazem sombra.
  */

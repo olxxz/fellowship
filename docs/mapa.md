@@ -212,6 +212,10 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
 - ✅ **Mapa que cresce**: botões Norte, Sul, Oeste e Leste (4 quadrados por vez) e, pintando além da borda, o mapa
   cresce sozinho daquele lado (dá para desligar). O que já existe fica onde está; a borda nova continua o terreno da
   borda velha. Até 64 × 64 quadrados (`MAX_CELLS`): mais que isso pede o mapa em pedaços, que fica para depois.
+- ✅ **Caminhos** (ferramenta "Caminhos", `lib/map/paint/paths.ts`, com testes): arrasta o traço e ele vira estrada,
+  cerca, rio, trilha de terra ou calçada, suavizado. Estrada e cerca são faixas (a textura corre ao longo do traço,
+  repetindo na proporção dela; a cerca bloqueia a luz baixa); rio, trilha e calçada pintam o terreno (o rio ganha
+  margem e espuma do próprio chão). Tudo o que passa da borda do mapa é cortado.
 - ✅ **Área da imagem** (ferramenta "Área da imagem"): arrasta um retângulo na grade e "Baixar imagem" exporta só ele.
 - ✅ **Andares** (térreo, 1º e 2º): cada casa, objeto e luz tem um andar. Editando um andar, os de cima somem e os de
   baixo ficam escurecidos (menos onde há piso do andar editado); o que se põe entra nele e só ele dá para selecionar.

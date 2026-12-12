@@ -1,8 +1,8 @@
 Reserva: assets do pacote 03 guardados para depois (gerados com o Nano Banana, a pedido do dono do projeto).
 
 Sem uso ainda (esperam ferramentas):
-- cerca_madeira_01, estrada_terra_01, costa_espuma_01, costa_penhasco_borda_01, rio_margem_01: faixas que repetem
-  no comprimento, para a ferramenta de caminhos e margens.
+- costa_espuma_01, costa_penhasco_borda_01, rio_margem_01: faixas que repetem no comprimento, para margens
+  desenhadas (a estrada e a cerca já foram para lab/caminhos).
 - porta_dupla_01: precisa de porta com dois quadrados de largura.
 
 Vieram com o nome trocado e não dá para saber ao certo o que são (renomeados pelo desenho):
