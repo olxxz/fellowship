@@ -10,7 +10,7 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, COAST_TEXTURES, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, WALLS, TERRAIN_IDS, assetById, lightById, pathById, PATHS, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, COAST_TEXTURES, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, WALLS, TERRAIN_IDS, assetById, isSpacePiece, lightById, pathById, unregisterPiece, PATHS, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
 import { HOUSE_DEFAULTS, LEVEL_HEIGHT, houseAt, houseDims, nearestWallCell, sideLength, sideLine, toggleOpening, wallPieces, wallsForMesa, type House } from "@/lib/map/paint/houses";
 import { falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
@@ -398,7 +398,20 @@ export class PaintMap {
       // Os quatro terrenos e, depois deles, as texturas da costa (rocha, areia molhada, água rasa, água funda).
       Promise.all([...TERRAIN_IDS.map(loadTerrain), ...[COAST_TEXTURES.rocha, COAST_TEXTURES.areiaMolhada, COAST_TEXTURES.aguaRasa, COAST_TEXTURES.aguaFunda].map((u) => loadTexture(u))]),
       // Uma imagem para cada estado de cada peça (chave "peça:estado").
-      Promise.all(ASSETS.flatMap((a) => stateList(a).map(async (st) => [`${a.id}:${st.id}`, a, await loadSprite(a, pieceState(a, st.id).url)] as const))),
+      // Uma imagem que não carrega (a peça do Cenário com o arquivo apagado) não derruba o editor: a peça sai da lista.
+      Promise.all(
+        ASSETS.flatMap((a) =>
+          stateList(a).map(async (st) => {
+            try {
+              return [`${a.id}:${st.id}`, a, await loadSprite(a, pieceState(a, st.id).url)] as const;
+            } catch (e) {
+              if (!isSpacePiece(a.id)) throw e;
+              unregisterPiece(a.id);
+              return null;
+            }
+          }),
+        ),
+      ).then((list) => list.filter((x) => x !== null)),
       HouseLayer.load(P),
     ]);
     // As faixas dos caminhos repetem no comprimento.

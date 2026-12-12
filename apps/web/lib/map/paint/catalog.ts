@@ -346,6 +346,24 @@ export const ASSETS: AssetDef[] = [
 export const assetById = (id: string) => ASSETS.find((a) => a.id === id);
 
 /**
+ * Peças de fora do catálogo (as do Cenário, que o grupo sobe na Forja; um dia, as de mods): entram na lista na hora,
+ * antes de o editor abrir. Mesma id substitui (a peça foi editada). As do Cenário têm id "p:<uuid>".
+ */
+export function registerPieces(defs: AssetDef[]) {
+  for (const d of defs) {
+    const i = ASSETS.findIndex((a) => a.id === d.id);
+    if (i >= 0) ASSETS[i] = d;
+    else ASSETS.push(d);
+  }
+}
+/** Tira peças registradas (a peça do Cenário foi apagada). */
+export function unregisterPiece(id: string) {
+  const i = ASSETS.findIndex((a) => a.id === id);
+  if (i >= 0) ASSETS.splice(i, 1);
+}
+export const isSpacePiece = (id: string) => id.startsWith("p:");
+
+/**
  * Ajustes feitos no editor de volumes (por peça e estado), por cima do catálogo. No laboratório ficam no navegador;
  * na Forja, irão para o banco junto com a peça.
  */

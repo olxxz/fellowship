@@ -9,6 +9,7 @@ import { imageUrl } from "./images";
 import { MapLibrary } from "./MapLibrary";
 import { ObjectMenu } from "./ObjectMenu";
 import { applyStoredEdits, storeEdit } from "./pieceEdits";
+import { loadSpacePieces } from "@/components/forja/spacePieces";
 import { VolumeEditor } from "./VolumeEditor";
 import { dayLight, formatHour } from "@/lib/map/paint/daylight";
 import { HOUSE_DEFAULTS, houseDims } from "@/lib/map/paint/houses";
@@ -112,10 +113,15 @@ export function LabPintar() {
     let made: PaintMap | null = null;
     // Os ajustes de volumes já feitos valem antes de o mapa abrir.
     applyStoredEdits();
-    if (host.current)
-      PaintMap.create(host.current, (s) => {
-        if (alive) setStatus(s);
-      }).then(
+    // As peças do Cenário (as que o grupo subiu na Forja) entram no catálogo antes de o mapa carregar as imagens.
+    void loadSpacePieces()
+      .then(() => {
+        if (!alive || !host.current) throw new Error("fechado");
+        return PaintMap.create(host.current, (s) => {
+          if (alive) setStatus(s);
+        });
+      })
+      .then(
         (m) => {
           if (!alive) return m.destroy();
           made = m;
@@ -125,7 +131,7 @@ export function LabPintar() {
           setHour(m.currentHour);
           setReady(true);
         },
-        (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)),
+        (e: unknown) => alive && setFailed(e instanceof Error ? e.message : String(e)),
       );
     return () => {
       alive = false;

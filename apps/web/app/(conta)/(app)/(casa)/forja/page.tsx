@@ -132,7 +132,10 @@ export default async function ForjaPage() {
 
         <section className={styles.section}>
           <h3 className={styles.overline}>Seus arquivos</h3>
-          <p className={styles.cardText}>Em breve: subir as suas imagens (tokens, objetos, texturas) e transformar em peças com estados e volumes.</p>
+          <p className={styles.cardText}>
+            Suba as suas imagens (tokens, objetos, criaturas) e transforme em peças do Cenário, com estados, volumes e luz: em{" "}
+            <Link href="/forja/pecas">Peças → Nova peça</Link>. Elas aparecem no editor de mapas de todo o grupo.
+          </p>
         </section>
       </main>
     </>

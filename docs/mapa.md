@@ -221,6 +221,11 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   `/forja/mapa`; o `/lab/pintar` antigo redireciona), o catálogo de peças (`/forja/pecas`: estados, volumes e luz,
   com o editor de volumes), modelos de ficha, pacotes, os mapas salvos (dos compêndios dos seus Cenários) e o
   compêndio de cada Cenário. "Seus arquivos" (subir imagens e virar peça) vem depois.
+- ✅ **Peças do Cenário** ("seus arquivos", `map_pieces`): na Forja → Peças → Nova peça, sobe uma imagem por estado
+  (vistas de cima, fundo transparente), com nome, tipo e largura em quadrados. Quem cuida do compêndio cria, edita e
+  apaga; os membros usam. Os volumes e a luz de uma peça do Cenário vão para o banco (valem para o grupo todo). O
+  editor de mapas carrega as peças dos Cenários da pessoa antes de abrir (id "p:<uuid>", `registerPieces`); uma
+  imagem que não carrega tira só aquela peça.
 - ✅ **Início**: ganhou "Continuar de onde parou" (a última sessão jogada e o último mapa mexido) e "Novidades dos seus
   Cenários" (as últimas mensagens dos canais de anúncios). As aventuras saíram do Início, da barra e do Explorar e
   foram para o Laboratório (`/lab`, com a Mesa 1.0, o mapa-múndi e os dados).
