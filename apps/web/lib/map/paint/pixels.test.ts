@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanAlpha, makeTileable, neutralize, scatterInCircle, seamScore, seeded, type Pixels } from "./pixels";
+import { cleanAlpha, levelHeight, makeTileable, neutralize, trimRows, scatterInCircle, seamScore, seeded, type Pixels } from "./pixels";
 
 const image = (w: number, h: number, f: (x: number, y: number) => [number, number, number, number]): Pixels => {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -89,5 +89,20 @@ describe("neutralize", () => {
     expect(out.data[1]).toBe(out.data[2]);
     expect(out.data[0]!).toBeGreaterThan(out.data[4]!);
     expect(out.data[7]).toBe(128);
+  });
+});
+
+describe("levelHeight e trimRows", () => {
+  it("leva a média do mapa de altura ao alvo, mantendo a diferença entre os pontos", () => {
+    const img = image(2, 1, (x) => (x === 0 ? [170, 170, 170, 255] : [190, 190, 190, 255]));
+    const out = levelHeight(img, 100);
+    expect([out.data[0], out.data[4]]).toEqual([90, 110]);
+  });
+
+  it("corta as margens transparentes de cima e de baixo de uma faixa", () => {
+    const img = image(4, 6, (_, y) => [0, 0, 0, y >= 2 && y <= 3 ? 255 : 0]);
+    const out = trimRows(img);
+    expect(out.height).toBe(2);
+    expect(out.data[3]).toBe(255);
   });
 });

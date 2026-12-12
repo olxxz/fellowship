@@ -23,9 +23,10 @@ export interface House {
   y: number;
   w: number;
   h: number;
-  /** Os materiais (ids do catálogo). */
+  /** Os materiais (ids do catálogo). Sem parede: a primeira da lista (madeira). */
   floor: string;
   roof: string;
+  wall?: string;
   /** Cor de cada material (hex); sem: a cor natural da textura. */
   colors?: { floor?: number; roof?: number; wall?: number };
   openings: Opening[];

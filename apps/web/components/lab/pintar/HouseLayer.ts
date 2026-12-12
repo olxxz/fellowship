@@ -8,10 +8,10 @@
 //   escura conforme está virada para o sol (é a luz do editor, não pintada). Some quando o mestre quer ver dentro.
 
 import type * as PIXI from "pixi.js";
-import { CELL, DOOR_URL, FLOORS, ROOFS, WALL_URL, WINDOW_URL } from "@/lib/map/paint/catalog";
+import { CELL, DOOR_URL, FLOORS, ROOFS, WALLS, WINDOW_URL } from "@/lib/map/paint/catalog";
 import type { DayLight } from "@/lib/map/paint/daylight";
 import { houseDims, roofPlanes, sideLength, sideLine, wallPieces, type House } from "@/lib/map/paint/houses";
-import { cleanAlpha, makeTileable, makeTileableX, neutralize, type Pixels } from "@/lib/map/paint/pixels";
+import { cleanAlpha, makeTileable, makeTileableX, neutralize, trimRows, type Pixels } from "@/lib/map/paint/pixels";
 import { loadPixels, toCanvas } from "./images";
 
 /**
@@ -23,9 +23,9 @@ const SHADOW_PER_M = CELL * 0.18;
 interface Textures {
   floors: Record<string, PIXI.Texture>;
   roofs: Record<string, PIXI.Texture>;
-  wall: PIXI.Texture;
+  walls: Record<string, PIXI.Texture>;
   /** As mesmas texturas em tons de cinza claros: com uma cor escolhida, o editor pinta por cima (madeira azul…). */
-  neutral: { floors: Record<string, PIXI.Texture>; roofs: Record<string, PIXI.Texture>; wall: PIXI.Texture };
+  neutral: { floors: Record<string, PIXI.Texture>; roofs: Record<string, PIXI.Texture>; walls: Record<string, PIXI.Texture> };
   door: PIXI.Texture;
   window: PIXI.Texture;
 }
@@ -51,15 +51,19 @@ export class HouseLayer {
     const [floors, roofs, wall, door, win] = await Promise.all([
       Promise.all(FLOORS.map(async (f) => [f.id, await tile(f.url)] as const)),
       Promise.all(ROOFS.map(async (r) => [r.id, await tile(r.url)] as const)),
-      (async () => both(makeTileableX(await loadPixels(WALL_URL))))(),
+      Promise.all(WALLS.map(async (w) => [w.id, both(makeTileableX(trimRows(await loadPixels(w.url))))] as const)),
       piece(DOOR_URL),
       piece(WINDOW_URL),
     ]);
     return new HouseLayer(P, {
       floors: Object.fromEntries(floors.map(([id, t]) => [id, t[0]])),
       roofs: Object.fromEntries(roofs.map(([id, t]) => [id, t[0]])),
-      wall: wall[0],
-      neutral: { floors: Object.fromEntries(floors.map(([id, t]) => [id, t[1]])), roofs: Object.fromEntries(roofs.map(([id, t]) => [id, t[1]])), wall: wall[1] },
+      walls: Object.fromEntries(wall.map(([id, t]) => [id, t[0]])),
+      neutral: {
+        floors: Object.fromEntries(floors.map(([id, t]) => [id, t[1]])),
+        roofs: Object.fromEntries(roofs.map(([id, t]) => [id, t[1]])),
+        walls: Object.fromEntries(wall.map(([id, t]) => [id, t[1]])),
+      },
       door,
       window: win,
     });
@@ -107,11 +111,11 @@ export class HouseLayer {
     for (const c of [this.floors, this.walls, this.shadows, this.roofs]) c.destroy({ children: true });
     if (!this.ownsTextures) return;
     const n = this.tex.neutral;
-    for (const t of [...Object.values(this.tex.floors), ...Object.values(this.tex.roofs), this.tex.wall, this.tex.door, this.tex.window, ...Object.values(n.floors), ...Object.values(n.roofs), n.wall]) t.destroy(true);
+    for (const t of [...Object.values(this.tex.floors), ...Object.values(this.tex.roofs), ...Object.values(this.tex.walls), this.tex.door, this.tex.window, ...Object.values(n.floors), ...Object.values(n.roofs), ...Object.values(n.walls)]) t.destroy(true);
   }
 
   /** A textura de um material e a cor que vai por cima: a natural (sem cor) ou a neutra pintada na cor escolhida. */
-  private material(kind: "floors" | "roofs", id: string, color: number | undefined) {
+  private material(kind: "floors" | "roofs" | "walls", id: string, color: number | undefined) {
     const set = color === undefined ? this.tex[kind] : this.tex.neutral[kind];
     return { texture: set[id] ?? Object.values(set)[0]!, tint: color ?? 0xffffff };
   }
@@ -127,7 +131,7 @@ export class HouseLayer {
   private drawWalls(h: House) {
     const WALL = CELL * houseDims(h).wallThickness;
     const wallColor = h.colors?.wall;
-    const wallTex = wallColor === undefined ? this.tex.wall : this.tex.neutral.wall;
+    const wallTex = this.material("walls", h.wall ?? WALLS[0]!.id, wallColor).texture;
     const pieces: PIXI.Container[] = [];
     for (const piece of wallPieces(h)) {
       const [[ax, ay], [, by]] = sideLine(h, piece.side);

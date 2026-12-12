@@ -10,12 +10,12 @@
 // a mistura por altura do shader dá o detalhe fino da borda.
 
 import type * as PIXI from "pixi.js";
-import { ASSETS, CELL, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, TERRAIN_IDS, assetById, lightById, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
+import { ASSETS, CELL, COAST_TEXTURES, DETAIL_SETS, FLAME_ART, FLOORS, LOGS_URL, KIND_ORDER, ROOFS, TERRAINS, WALLS, TERRAIN_IDS, assetById, lightById, pieceState, type AssetDef, type AssetKind, type TerrainId } from "@/lib/map/paint/catalog";
 import { dayLight, type DayLight } from "@/lib/map/paint/daylight";
 import { HOUSE_DEFAULTS, LEVEL_HEIGHT, houseAt, houseDims, nearestWallCell, sideLength, sideLine, toggleOpening, wallPieces, type House } from "@/lib/map/paint/houses";
 import { falloff, insidePolygon, visibilityPolygon, type Segment } from "@/lib/map/paint/lighting";
 import { blocks, scaleVolumes, stateList, volumeSegments } from "@/lib/map/paint/pieces";
-import { cleanAlpha, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
+import { cleanAlpha, levelHeight, makeTileable, scatterInCircle, seeded, type Pixels } from "@/lib/map/paint/pixels";
 import { fbm, noise2 } from "@/lib/map/worldgen";
 import { HouseLayer } from "./HouseLayer";
 import { canvas, loadPieceImage, loadPixels, toCanvas } from "./images";
@@ -138,32 +138,19 @@ const smoothstep = (a: number, b: number, x: number) => {
 };
 
 /** Uma textura de terreno pronta para o shader: a cor (emendável) com a altura no canal alfa. */
-async function loadTerrain(id: TerrainId): Promise<Pixels> {
-  const def = TERRAINS[id];
-  const [color, height] = await Promise.all([loadPixels(def.color), loadPixels(def.height)]);
+/**
+ * Uma textura do chão emendável, com o mapa de altura no canal alfa (o shader usa para o relevo e para a mistura
+ * entre terrenos). Sem mapa de altura (a água, a rocha da borda): alfa cheio.
+ */
+async function loadTexture(colorUrl: string, heightUrl?: string): Promise<Pixels> {
+  const [color, height] = await Promise.all([loadPixels(colorUrl), heightUrl ? loadPixels(heightUrl) : null]);
   const c = makeTileable(color);
-  const h = makeTileable(height);
-  const out = new Uint8ClampedArray(c.data.length);
-  for (let i = 0; i < out.length; i += 4) {
-    let r = c.data[i]!;
-    let g = c.data[i + 1]!;
-    let b = c.data[i + 2]!;
-    let a = h.data[i]!;
-    if (def.derived === "areia") {
-      // Areia provisória: a terra clareada e puxada para o amarelo, com o relevo mais suave.
-      const lum = 0.3 * r + 0.59 * g + 0.11 * b;
-      r = 150 + lum * 0.42;
-      g = 132 + lum * 0.38;
-      b = 92 + lum * 0.3;
-      a = a * 0.6 + 50;
-    }
-    out[i] = r;
-    out[i + 1] = g;
-    out[i + 2] = b;
-    out[i + 3] = a;
-  }
+  const h = height ? makeTileable(levelHeight(height)) : null;
+  const out = new Uint8ClampedArray(c.data);
+  for (let i = 3; i < out.length; i += 4) out[i] = h ? h.data[i - 3]! : 255;
   return { width: c.width, height: c.height, data: out };
 }
+const loadTerrain = (id: TerrainId) => loadTexture(TERRAINS[id].color, TERRAINS[id].height);
 
 /** Um recorte limpo (sem poeira) e a sombra dele (a silhueta borrada), em canvas. */
 async function loadSprite(def: AssetDef, url: string) {
@@ -269,6 +256,7 @@ export class PaintMap {
   private houseMode: HouseMode = "desenhar";
   private floorMat = FLOORS[0]!.id;
   private roofMat = ROOFS[0]!.id;
+  private wallMat = WALLS[0]!.id;
   private selectedHouse: number | null = null;
   private showRoofs = true;
   private houseColors: NonNullable<House["colors"]> = {};
@@ -345,13 +333,16 @@ export class PaintMap {
     const app = new P.Application();
     await app.init({ resizeTo: host, background: "#16232c", antialias: true, autoDensity: true, resolution: Math.min(2, window.devicePixelRatio || 1), preference: "webgl" });
     host.appendChild(app.canvas);
-    // As chamas (uma por tipo de luz, na cor dela) e a lenha da fogueira: desenhadas por código, uma vez.
+    // As chamas pintadas (cada uma na cor dela e em cinza, que o editor tinge) e a lenha da luz Fogueira posta solta.
     const fires = new Map<string, PIXI.Texture>();
-    // As chamas (a pintada e a cinza, que o editor tinge) e a lenha da luz Fogueira posta solta.
     const art = async (key: string, url: string) => fires.set(key, P.Texture.from(toCanvas(await loadPixels(url))));
-    await Promise.all([art("chama:fogueira", FLAME_ART.fogueira), art("chama:cinza", FLAME_ART.cinza), art("lenha", LOGS_URL)]);
+    await Promise.all([
+      ...Object.entries(FLAME_ART).flatMap(([id, f]) => [art(`chama:${id}:cor`, f.cor), art(`chama:${id}:cinza`, f.cinza)]),
+      art("lenha", LOGS_URL),
+    ]);
     const [terrains, sprites, houses] = await Promise.all([
-      Promise.all(TERRAIN_IDS.map(loadTerrain)),
+      // Os quatro terrenos e, depois deles, as texturas da costa (rocha, areia molhada, água rasa, água funda).
+      Promise.all([...TERRAIN_IDS.map(loadTerrain), ...[COAST_TEXTURES.rocha, COAST_TEXTURES.areiaMolhada, COAST_TEXTURES.aguaRasa, COAST_TEXTURES.aguaFunda].map((u) => loadTexture(u))]),
       // Uma imagem para cada estado de cada peça (chave "peça:estado").
       Promise.all(ASSETS.flatMap((a) => stateList(a).map(async (st) => [`${a.id}:${st.id}`, a, await loadSprite(a, pieceState(a, st.id).url)] as const))),
       HouseLayer.load(P),
@@ -608,6 +599,10 @@ export class PaintMap {
         uT1: this.terrainTextures[1]!,
         uT2: this.terrainTextures[2]!,
         uT3: this.terrainTextures[3]!,
+        uRock: this.terrainTextures[4]!,
+        uWet: this.terrainTextures[5]!,
+        uShallow: this.terrainTextures[6]!,
+        uDeep: this.terrainTextures[7]!,
         terrainUniforms: {
           uWorld: { value: [W, H], type: "vec2<f32>" },
           uTile: { value: TILE, type: "f32" },
@@ -896,7 +891,8 @@ export class PaintMap {
     const def = lightById(l.kind);
     if (!def?.flame || l.flame === false) return null;
     const own = l.color === undefined && (l.saturation ?? 1) === 1;
-    return def.flame.art === "fogueira" && own ? { key: "chama:fogueira", tint: 0xffffff } : { key: "chama:cinza", tint: color };
+    const f = def.flame;
+    return own && !f.tinted ? { key: `chama:${f.art}:cor`, tint: 0xffffff } : { key: `chama:${f.art}:cinza`, tint: color };
   }
   private objectHeight(o: MapObject) {
     const def = assetById(o.asset);
@@ -1167,13 +1163,14 @@ export class PaintMap {
     this.houseMode = m;
   }
   /** Os materiais das próximas casas (e da selecionada, se houver). */
-  setHouseMaterials(floor: string, roof: string) {
+  setHouseMaterials(floor: string, roof: string, wall: string) {
     this.floorMat = floor;
     this.roofMat = roof;
+    this.wallMat = wall;
     const h = this.houses.find((x) => x.id === this.selectedHouse);
-    if (h && (h.floor !== floor || h.roof !== roof)) {
+    if (h && (h.floor !== floor || h.roof !== roof || (h.wall ?? WALLS[0]!.id) !== wall)) {
       this.pushUndo();
-      this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, floor, roof } : x));
+      this.houses = this.houses.map((x) => (x.id === h.id ? { ...x, floor, roof, wall } : x));
       this.redrawHouses();
       this.changed();
     }
@@ -1874,7 +1871,7 @@ export class PaintMap {
         const r = this.gridRect(st.start, st.last);
         if (r.w < 2 || r.h < 2) return;
         this.pushUndo();
-        const h: House = { id: this.nextId++, ...r, floor: this.floorMat, roof: this.roofMat, colors: { ...this.houseColors }, ...this.houseShape, openings: [], ...(this.level ? { level: this.level } : {}) };
+        const h: House = { id: this.nextId++, ...r, floor: this.floorMat, roof: this.roofMat, wall: this.wallMat, colors: { ...this.houseColors }, ...this.houseShape, openings: [], ...(this.level ? { level: this.level } : {}) };
         this.houses.push(h);
         // O que estava no terreno da casa (árvores, tufos, objetos) sai: ninguém constrói em cima de um carvalho.
         this.removeObjects((o) => lvl(o) === this.level && o.x > r.x * CELL && o.x < (r.x + r.w) * CELL && o.y > r.y * CELL && o.y < (r.y + r.h) * CELL);

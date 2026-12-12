@@ -215,6 +215,12 @@ O código fica em `apps/web/components/lab/pintar/` e `apps/web/lib/map/paint/`.
   A casa com outra em cima ganha laje no lugar do telhado: vira o chão do andar de cima (um terraço em volta, onde dá
   para pôr objetos e luzes). Luz de um andar de baixo ilumina o telhado de cima se for mais alta contando os andares
   (3 m cada, `LEVEL_HEIGHT`). A imagem exportada mostra todos os andares.
+- ✅ **Costa e casas do pacote 03** (`public/lab/costa`, `public/lab/casas`): areia de verdade (no lugar da terra
+  clareada), areia molhada rente à água, água rasa e funda com textura (andando devagar), rocha na borda do penhasco;
+  conchas (pincel de detalhes "Praia"), pedras de rio e madeira trazida; paredes de madeira, pedra ou taipa, piso de
+  terra batida, telhado de ardósia; mesa, cadeira, cama, estante, baú (fechado e aberto) e lareira (acesa e apagada).
+  Os mapas de altura dos terrenos são nivelados na mesma média ao carregar (`levelHeight`): senão a areia, pintada
+  mais clara, ganhava toda mistura e tomava a ilha.
 - ✅ **Fogo do pacote 03** (`public/lab/fogo`): fogueira, braseiro, tocha de chão e de parede, poste com lampião e
   castiçal, cada um aceso e apagado (a fogueira também com fogo mágico). As chamas são as pintadas: a da fogueira
   colorida e a cinza, que o editor tinge na cor de cada luz.

@@ -18,21 +18,31 @@ export interface TerrainDef {
   /** A textura (emendável) e o mapa de altura dela (claro = alto). */
   color: string;
   height: string;
-  /** Feita a partir de outra textura enquanto a arte própria não chega (a areia sai da terra, clareada). */
-  derived?: "areia";
 }
 
 const BASE = "/lab/planicie";
-/** O pacote do fogo (03): fogueira, braseiro, tochas, lampião, castiçal e as chamas. */
+/** O pacote 03: o fogo (fogueira, braseiro, tochas, lampião, castiçal e as chamas), a costa e as casas. */
 const FIRE = "/lab/fogo";
+const COAST = "/lab/costa";
+const HOUSE = "/lab/casas";
 
 export const TERRAINS: Record<TerrainId, TerrainDef> = {
   grama: { id: "grama", label: "Grama", color: `${BASE}/terreno_grama_lisa_01.webp`, height: `${BASE}/terreno_grama_lisa_01_height.webp` },
   // O piso de pedra das casas também serve de chão: caminhos, praças, ruínas.
   pedra: { id: "pedra", label: "Pedra", color: `${BASE}/material_piso_pedra_01.webp`, height: `${BASE}/material_piso_pedra_01_height.webp` },
   terra: { id: "terra", label: "Terra batida", color: `${BASE}/terreno_terra_01.webp`, height: `${BASE}/terreno_terra_01_height.webp` },
-  // Provisória: a terra clareada e amarelada. Sai quando o pacote trouxer a areia de praia.
-  areia: { id: "areia", label: "Areia", color: `${BASE}/terreno_terra_01.webp`, height: `${BASE}/terreno_terra_01_height.webp`, derived: "areia" },
+  areia: { id: "areia", label: "Areia", color: `${COAST}/costa_areia_01.webp`, height: `${COAST}/costa_areia_01_height.webp` },
+};
+
+/**
+ * As texturas da costa que o chão usa além dos terrenos: a rocha da borda do penhasco, a areia molhada rente à água
+ * e as águas (rasa perto da terra, funda longe).
+ */
+export const COAST_TEXTURES = {
+  rocha: `${COAST}/costa_rocha_01.webp`,
+  areiaMolhada: `${COAST}/costa_areia_molhada_01.webp`,
+  aguaRasa: `${COAST}/costa_agua_rasa_01.webp`,
+  aguaFunda: `${COAST}/costa_agua_funda_01.webp`,
 };
 
 /**
@@ -167,6 +177,54 @@ export const ASSETS: AssetDef[] = [
       { id: "apagada", label: "Apagado", url: `${FIRE}/fogo_castical_01_apagada.webp`, light: null },
     ],
   },
+  // A costa e o rio.
+  { id: "madeiraTrazida", label: "Madeira trazida", url: `${COAST}/costa_madeira_trazida_01.webp`, kind: "objeto", size: 3, volumes: [rect(0, 0, 0.84, 0.25, 0, 0.4, "tronco")] },
+  { id: "pedrasRio1", label: "Pedras do rio", url: `${COAST}/rio_pedras_01.webp`, kind: "objeto", size: 1.4, volumes: [circle(0, 0, 0.36, 0, 0.4, "pedras")] },
+  { id: "pedrasRio2", label: "Pedrinhas do rio", url: `${COAST}/rio_pedras_02.webp`, kind: "detalhe", size: 1.3, height: 0.15 },
+  { id: "pedrasRio3", label: "Pedras grandes", url: `${COAST}/rio_pedras_03.webp`, kind: "objeto", size: 1.5, volumes: [circle(0, 0, 0.32, 0, 0.6, "pedras")] },
+  { id: "conchas1", label: "Conchas", url: `${COAST}/costa_conchas_01.webp`, kind: "detalhe", size: 0.9, height: 0.05 },
+  { id: "conchas2", label: "Conchas (2)", url: `${COAST}/costa_conchas_02.webp`, kind: "detalhe", size: 0.9, height: 0.05 },
+  { id: "conchas3", label: "Conchas (3)", url: `${COAST}/costa_conchas_03.webp`, kind: "detalhe", size: 0.9, height: 0.05 },
+  // Os móveis. O tamanho é o da imagem inteira (a peça ocupa só o miolo dela): a mesa tem 1×2 quadrados.
+  {
+    id: "mesa",
+    label: "Mesa",
+    url: `${HOUSE}/movel_mesa_01.webp`,
+    kind: "objeto",
+    size: 2.3,
+    height: 0.8,
+    // Só o tampo bloqueia (a luz no chão passa por baixo, entre as pernas).
+    volumes: [rect(0, 0, 0.42, 0.8, 0.7, 0.8, "tampo")],
+  },
+  { id: "cadeira", label: "Cadeira", url: `${HOUSE}/movel_cadeira_01.webp`, kind: "objeto", size: 1.05, height: 0.9, volumes: [rect(0, 0, 0.44, 0.44, 0.4, 0.5, "assento")] },
+  { id: "cama", label: "Cama", url: `${HOUSE}/movel_cama_01.webp`, kind: "objeto", size: 2.4, volumes: [rect(0, 0, 0.4, 0.82, 0, 0.6, "cama")] },
+  { id: "estante", label: "Estante", url: `${HOUSE}/movel_estante_01.webp`, kind: "objeto", size: 2.5, volumes: [rect(0, 0, 0.8, 0.16, 0, 2, "estante")] },
+  {
+    id: "bau",
+    label: "Baú",
+    url: `${HOUSE}/movel_bau_01_fechado.webp`,
+    kind: "objeto",
+    size: 1.55,
+    volumes: [rect(0, 0, 0.64, 0.34, 0, 0.6, "baú")],
+    states: [
+      { id: "fechado", label: "Fechado" },
+      { id: "aberto", label: "Aberto", url: `${HOUSE}/movel_bau_01_aberto.webp` },
+    ],
+  },
+  {
+    id: "lareira",
+    label: "Lareira",
+    url: `${HOUSE}/movel_lareira_01_acesa.webp`,
+    kind: "objeto",
+    size: 2.55,
+    volumes: [rect(0, -0.12, 0.78, 0.2, 0, 2.5, "chaminé")],
+    // As brasas acesas já são o desenho do fogo: a luz vem sem chama por cima.
+    light: { kind: "braseiro", y: 0.04, height: 0.5, flame: false },
+    states: [
+      { id: "acesa", label: "Acesa" },
+      { id: "apagada", label: "Apagada", url: `${HOUSE}/movel_lareira_01_apagada.webp`, light: null },
+    ],
+  },
   { id: "trevo1", label: "Trevos", url: `${BASE}/decalque_trevo_01.webp`, kind: "detalhe", size: 0.5, height: 0.1 },
   { id: "trevo2", label: "Trevos (2)", url: `${BASE}/decalque_trevo_02.webp`, kind: "detalhe", size: 0.5, height: 0.1 },
   { id: "flores1", label: "Flores", url: `${BASE}/decalque_flores_01.webp`, kind: "detalhe", size: 0.5, height: 0.2 },
@@ -203,6 +261,7 @@ export const DETAIL_SETS: Record<string, { label: string; ids: string[] }> = {
   flores: { label: "Flores", ids: ["flores1", "flores2"] },
   trevos: { label: "Trevos", ids: ["trevo1", "trevo2"] },
   grama: { label: "Grama alta", ids: ["gramaAlta"] },
+  praia: { label: "Praia (conchas)", ids: ["conchas1", "conchas2", "conchas3", "pedrasRio2"] },
 };
 
 /**
@@ -220,26 +279,31 @@ export interface LightDef {
   /** A altura da luz em metros (ilumina o topo do que for mais baixo que ela). */
   height: number;
   /**
-   * O desenho da chama (tamanho em quadrados). `art: "fogueira"`: a chama pintada, laranja; sem, a chama cinza
-   * tingida na cor da luz (a tocha laranja, a mágica azul, qualquer cor escolhida). `logs`: lenha embaixo (só na luz
-   * solta; a peça Fogueira já é a lenha).
+   * O desenho da chama (tamanho em quadrados): `art` escolhe qual (fogueira, tocha, vela). Na cor própria da luz,
+   * vai a chama pintada; com outra cor (ou `tinted`, como a mágica), a versão cinza dela tingida na cor da luz.
+   * `logs`: lenha embaixo (só na luz solta; a peça Fogueira já é a lenha).
    */
-  flame?: { size: number; art?: "fogueira" };
+  flame?: { size: number; art: FlameArt; tinted?: boolean };
   logs?: boolean;
 }
 
-/** As chamas (a colorida e a cinza, para tingir) e a lenha da luz Fogueira posta solta. */
-export const FLAME_ART = { fogueira: `${FIRE}/fogo_chama_fogueira_01.webp`, cinza: `${FIRE}/fogo_chama_fogueira_01_cinza.webp` };
+/** As chamas pintadas: cada uma na cor dela e em cinza (para tingir). */
+export type FlameArt = "fogueira" | "tocha" | "vela";
+export const FLAME_ART: Record<FlameArt, { cor: string; cinza: string }> = {
+  fogueira: { cor: `${FIRE}/fogo_chama_fogueira_01.webp`, cinza: `${FIRE}/fogo_chama_fogueira_01_cinza.webp` },
+  tocha: { cor: `${FIRE}/fogo_chama_tocha_01.webp`, cinza: `${FIRE}/fogo_chama_tocha_01_cinza.webp` },
+  vela: { cor: `${FIRE}/fogo_chama_vela_01.webp`, cinza: `${FIRE}/fogo_chama_vela_01_cinza.webp` },
+};
 export const LOGS_URL = `${FIRE}/fogo_fogueira_lenha_01_acesa.webp`;
 
 export const LIGHTS: LightDef[] = [
-  { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, flicker: true, height: 1.5, flame: { size: 0.4 } },
+  { id: "tocha", label: "Tocha", color: 0xffb35c, radius: 4, flicker: true, height: 1.5, flame: { size: 0.4, art: "tocha" } },
   { id: "fogueira", label: "Fogueira", color: 0xff9a40, radius: 6, flicker: true, height: 0.6, flame: { size: 0.85, art: "fogueira" }, logs: true },
-  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, flicker: true, height: 5, flame: { size: 0.25 } },
+  { id: "lampiao", label: "Lampião alto", color: 0xffd9a0, radius: 5, flicker: true, height: 5, flame: { size: 0.25, art: "vela" } },
   { id: "braseiro", label: "Braseiro", color: 0xff9a40, radius: 5, flicker: true, height: 1, flame: { size: 0.55, art: "fogueira" } },
-  { id: "vela", label: "Vela", color: 0xffc477, radius: 2.5, flicker: true, height: 0.3, flame: { size: 0.16 } },
+  { id: "vela", label: "Vela", color: 0xffc477, radius: 2.5, flicker: true, height: 0.3, flame: { size: 0.16, art: "vela" } },
   { id: "solta", label: "Luz solta (invisível)", color: 0xffe2b0, radius: 5, flicker: false, height: 2 },
-  { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, flicker: true, height: 1, flame: { size: 0.6 } },
+  { id: "magica", label: "Luz mágica", color: 0x9fd4ff, radius: 4, flicker: true, height: 1, flame: { size: 0.6, art: "fogueira", tinted: true } },
 ];
 
 export const lightById = (id: string) => LIGHTS.find((l) => l.id === id);
@@ -256,13 +320,20 @@ export interface MaterialDef {
 export const FLOORS: MaterialDef[] = [
   { id: "madeira", label: "Tábuas", url: `${BASE}/material_piso_madeira_01.webp` },
   { id: "pedra", label: "Pedra", url: `${BASE}/material_piso_pedra_01.webp` },
+  { id: "terraBatida", label: "Terra batida", url: `${HOUSE}/material_piso_terra_batida_01.webp` },
 ];
 export const ROOFS: MaterialDef[] = [
   { id: "palha", label: "Palha", url: `${BASE}/material_telhado_palha_01.webp` },
   { id: "barro", label: "Telha de barro", url: `${BASE}/material_telhado_barro_01.webp` },
+  { id: "ardosia", label: "Ardósia", url: `${HOUSE}/material_telhado_ardosia_01.webp` },
   // Provisória: o piso de pedra serve de laje até o material próprio chegar.
   { id: "laje", label: "Laje de pedra", url: `${BASE}/material_piso_pedra_01.webp` },
 ];
-export const WALL_URL = `${BASE}/material_parede_madeira_01.webp`;
+/** O topo das paredes (faixas que repetem no comprimento). */
+export const WALLS: MaterialDef[] = [
+  { id: "madeira", label: "Madeira", url: `${BASE}/material_parede_madeira_01.webp` },
+  { id: "pedra", label: "Pedra", url: `${HOUSE}/material_parede_pedra_01.webp` },
+  { id: "taipa", label: "Taipa", url: `${HOUSE}/material_parede_taipa_01.webp` },
+];
 export const DOOR_URL = `${BASE}/porta_madeira_01.webp`;
 export const WINDOW_URL = `${BASE}/janela_madeira_01.webp`;

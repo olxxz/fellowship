@@ -162,3 +162,36 @@ export function neutralize(img: Pixels): Pixels {
   }
   return { width: img.width, height: img.height, data: out };
 }
+
+/**
+ * Leva a média de um mapa de altura (canal vermelho, em tons de cinza) para `target`, mantendo o contraste. Cada
+ * gerador pinta o mapa num nível: a areia clara inteira (média 178) ganhava da grama (100) em toda mistura por
+ * altura e tomava a ilha. Com todos na mesma média, quem decide a mistura é o desenho (pedra alta, fresta baixa).
+ */
+export function levelHeight(img: Pixels, target = 115): Pixels {
+  let sum = 0;
+  for (let i = 0; i < img.data.length; i += 4) sum += img.data[i]!;
+  const shift = target - sum / (img.data.length / 4);
+  const out = new Uint8ClampedArray(img.data);
+  for (let i = 0; i < out.length; i += 4) out[i] = out[i + 1] = out[i + 2] = img.data[i]! + shift;
+  return { width: img.width, height: img.height, data: out };
+}
+
+/**
+ * Corta as linhas quase vazias de cima e de baixo de uma faixa (o topo de parede que veio com margem transparente):
+ * fica só a parte onde pelo menos metade da linha é visível.
+ */
+export function trimRows(img: Pixels): Pixels {
+  const full = (y: number) => {
+    let n = 0;
+    for (let x = 0; x < img.width; x++) if (img.data[(y * img.width + x) * 4 + 3]! > 128) n++;
+    return n >= img.width / 2;
+  };
+  let top = 0;
+  let bottom = img.height - 1;
+  while (top < bottom && !full(top)) top++;
+  while (bottom > top && !full(bottom)) bottom--;
+  const h = bottom - top + 1;
+  if (h === img.height) return img;
+  return { width: img.width, height: h, data: img.data.slice(top * img.width * 4, (bottom + 1) * img.width * 4) };
+}

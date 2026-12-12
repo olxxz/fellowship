@@ -2,7 +2,7 @@
 
 import { Icon, type IconName } from "@fellowship/ui";
 import { useEffect, useRef, useState } from "react";
-import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, assetById, lightById, pieceState, ROOFS, setPieceEdit, TERRAINS, TERRAIN_IDS, type PieceEdit } from "@/lib/map/paint/catalog";
+import { ASSETS, DETAIL_SETS, FLOORS, LIGHTS, assetById, lightById, pieceState, ROOFS, setPieceEdit, WALLS, TERRAINS, TERRAIN_IDS, type PieceEdit } from "@/lib/map/paint/catalog";
 import { stateList } from "@/lib/map/paint/pieces";
 import { imageUrl } from "./images";
 import { ObjectMenu } from "./ObjectMenu";
@@ -95,6 +95,7 @@ export function LabPintar() {
   const [houseMode, setHouseMode] = useState<HouseMode>("desenhar");
   const [floor, setFloor] = useState(FLOORS[0]!.id);
   const [roof, setRoof] = useState(ROOFS[0]!.id);
+  const [wall, setWall] = useState(WALLS[0]!.id);
   const [roofs, setRoofs] = useState(true);
   const [colors, setColors] = useState<{ floor?: number; roof?: number; wall?: number }>({});
   const [houseShape, setHouseShape] = useState<HouseShape>({ ...HOUSE_DEFAULTS });
@@ -150,7 +151,7 @@ export function LabPintar() {
   useEffect(() => map.current?.setLightKind(lightKind), [lightKind, ready]);
   useEffect(() => map.current?.setVariation(sizeVar, colorVar), [sizeVar, colorVar, ready]);
   useEffect(() => map.current?.setHouseMode(houseMode), [houseMode, ready]);
-  useEffect(() => map.current?.setHouseMaterials(floor, roof), [floor, roof, ready]);
+  useEffect(() => map.current?.setHouseMaterials(floor, roof, wall), [floor, roof, wall, ready]);
   useEffect(() => map.current?.setShowRoofs(roofs), [roofs, ready]);
   useEffect(() => map.current?.setHouseColors(colors), [colors, ready]);
   useEffect(() => map.current?.setHouseShape(houseShape), [houseShape, ready]);
@@ -166,6 +167,7 @@ export function LabPintar() {
     if (status?.selectedHouse) {
       setFloor(status.selectedHouse.floor);
       setRoof(status.selectedHouse.roof);
+      setWall(status.selectedHouse.wall ?? WALLS[0]!.id);
       setColors(status.selectedHouse.colors ?? {});
       const d = houseDims(status.selectedHouse);
       setHouseShape({ wallHeight: d.wallHeight, wallThickness: d.wallThickness, roofShape: d.roofShape, roofPitch: d.roofPitch, eave: d.eave });
@@ -402,6 +404,15 @@ export function LabPintar() {
                 <button key={f.id} type="button" role="radio" aria-checked={floor === f.id} className={styles.swatch} onClick={() => setFloor(f.id)}>
                   <span className={styles.swatchImg} style={{ backgroundImage: `url(${f.url})` }} />
                   {f.label}
+                </button>
+              ))}
+            </div>
+            <h2>Parede</h2>
+            <div className={styles.swatches} role="radiogroup" aria-label="Parede">
+              {WALLS.map((w) => (
+                <button key={w.id} type="button" role="radio" aria-checked={wall === w.id} className={styles.swatch} onClick={() => setWall(w.id)}>
+                  <span className={styles.swatchImg} style={{ backgroundImage: `url(${w.url})`, backgroundSize: "auto 100%" }} />
+                  {w.label}
                 </button>
               ))}
             </div>

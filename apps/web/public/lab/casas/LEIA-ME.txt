@@ -1,0 +1,3 @@
+Pacote 03, lote 02 (casas: materiais e móveis): gerado com o Nano Banana para o laboratório de pintura, a
+pedido do dono do projeto. Reduzido para webp. Só entram aqui os arquivos que o editor já usa (a porta dupla e os
+mapas de altura dos móveis ficam fora até terem uso).

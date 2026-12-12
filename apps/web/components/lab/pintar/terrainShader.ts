@@ -36,6 +36,10 @@ uniform sampler2D uT0;
 uniform sampler2D uT1;
 uniform sampler2D uT2;
 uniform sampler2D uT3;
+uniform sampler2D uRock;    // a rocha da borda do penhasco
+uniform sampler2D uWet;     // a areia molhada, rente à água
+uniform sampler2D uShallow; // a água rasa (perto da terra)
+uniform sampler2D uDeep;    // a água funda (longe)
 
 uniform vec2 uWorld;   // tamanho do mapa em pixels da arte
 uniform float uTile;   // quantos pixels da arte cada repetição da textura ocupa
@@ -110,18 +114,20 @@ void main() {
   ground *= mix(1.0, clamp(lit, 0.8, 1.2), 0.4);
   // Manchas grandes de luz e sombra, para o campo não ficar chapado.
   ground *= mix(0.93, 1.06, noise(world / 2600.0 + 7.0));
-  // Areia molhada: escurece rente à água (só na praia).
-  ground *= 1.0 - 0.18 * (1.0 - smoothstep(0.5, 0.66, coast.r)) * uBeach * (1.0 - cliff);
+  // Areia molhada: a textura própria, numa faixa rente à água (só na praia).
+  float wet = (1.0 - smoothstep(0.5, 0.64, coast.r)) * uBeach * (1.0 - cliff);
+  ground = mix(ground, terrain(uWet, uv, m).rgb, wet * 0.85);
   // Penhasco: uma borda de pedra (a textura de pedra, mais escura) na beira da terra, mais larga que a praia.
   float rim = cliff * (1.0 - smoothstep(0.51, 0.57, coast.r));
-  vec3 rock = terrain(uT1, uv * 1.4, m).rgb * 0.78;
+  vec3 rock = terrain(uRock, uv * 1.2, m).rgb * 0.85;
   ground = mix(ground, rock, rim);
 
   // ---- Água: funda longe da terra, rasa e clara perto ----
-  vec3 deep = vec3(0.09, 0.25, 0.36);
-  vec3 mid = vec3(0.14, 0.40, 0.49);
-  vec3 shallow = vec3(0.36, 0.65, 0.63);
-  vec3 water = mix(deep, mid, smoothstep(0.0, 0.18, coast.g));
+  // As texturas da água andam devagar (cada uma para um lado), maiores que as do chão; a rasa fica perto da terra.
+  vec2 wuv = uv * 0.5;
+  vec3 deep = terrain(uDeep, wuv + vec2(uTime * 0.004, uTime * 0.002), m).rgb;
+  vec3 shallow = terrain(uShallow, wuv * 1.3 - vec2(uTime * 0.003, -uTime * 0.002), m).rgb;
+  vec3 water = mix(deep * 0.85, deep, smoothstep(0.0, 0.18, coast.g));
   water = mix(water, shallow, smoothstep(0.2, 0.5, coast.g));
   // Ondulações: duas camadas de ruído andando devagar em direções diferentes, só um brilho leve nas cristas.
   float r1 = fbm(world / 320.0 + vec2(uTime * 0.03, uTime * 0.018));
