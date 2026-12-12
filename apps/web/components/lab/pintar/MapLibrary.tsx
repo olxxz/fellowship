@@ -32,8 +32,10 @@ async function gunzip(blob: Blob) {
   return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text();
 }
 
+/** O cliente do banco, pedido só no navegador (a página é pré-renderizada no build, sem as chaves). */
+const db = () => getBrowserClient();
+
 export function MapLibrary({ map }: { map: PaintMap | null }) {
-  const supabase = getBrowserClient();
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [spaces, setSpaces] = useState<Array<{ id: string; name: string }>>([]);
   const [spaceId, setSpaceId] = useState("");
@@ -48,11 +50,11 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
   const [msg, setMsg] = useState<{ text: string; href?: string } | null>(null);
 
   useEffect(() => {
-    void supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
-  }, [supabase]);
+    void db().auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
+  }, []);
   useEffect(() => {
     if (!userId) return;
-    void supabase
+    void db()
       .from("spaces")
       .select("id, name")
       .order("name")
@@ -60,10 +62,10 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
         setSpaces(data ?? []);
         setSpaceId((s) => s || data?.[0]?.id || "");
       });
-  }, [supabase, userId]);
+  }, [userId]);
   useEffect(() => {
     if (!spaceId) return;
-    void supabase
+    void db()
       .from("campaigns")
       .select("id, name")
       .eq("space_id", spaceId)
@@ -72,15 +74,15 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
         setCampaigns(data ?? []);
         setCampaignId(data?.[0]?.id ?? "");
       });
-  }, [supabase, spaceId]);
+  }, [spaceId]);
 
   // A busca: refeita ao trocar de Cenário, ao digitar e depois de salvar (reload).
   const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!spaceId) return;
-    const q = supabase.from("compendium_entries").select("id, name, image_url, data").eq("space_id", spaceId).eq("kind", "mapa").order("updated_at", { ascending: false }).limit(20);
+    const q = db().from("compendium_entries").select("id, name, image_url, data").eq("space_id", spaceId).eq("kind", "mapa").order("updated_at", { ascending: false }).limit(20);
     void (query.trim() ? q.ilike("name", `%${query.trim()}%`) : q).then(({ data }) => setFound((data ?? []) as SavedMap[]));
-  }, [supabase, spaceId, query, reload]);
+  }, [spaceId, query, reload]);
 
   /** Abre um mapa guardado: baixa o arquivo do editor e carrega. */
   const open = useCallback(
@@ -89,7 +91,7 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
       setBusy(true);
       setMsg(null);
       try {
-        const { data, error } = await supabase.storage.from("anexos").download(m.data.source);
+        const { data, error } = await db().storage.from("anexos").download(m.data.source);
         if (error || !data) throw new Error("Não deu para baixar o arquivo deste mapa (só quem cuida do compêndio abre).");
         map.loadSource(JSON.parse(await gunzip(data)) as MapSource);
         setEntry({ id: m.id, image: m.image_url ?? "" });
@@ -101,7 +103,7 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
         setBusy(false);
       }
     },
-    [map, supabase],
+    [map],
   );
 
   // /lab/pintar?mapa=<id>: abre aquele mapa assim que o editor estiver pronto.
@@ -109,7 +111,7 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
     if (!map || !userId) return;
     const id = new URLSearchParams(window.location.search).get("mapa");
     if (!id) return;
-    void supabase
+    void db()
       .from("compendium_entries")
       .select("id, name, image_url, data, space_id")
       .eq("id", id)
@@ -119,7 +121,7 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
         setSpaceId(data.space_id ?? "");
         void open(data as SavedMap);
       });
-  }, [map, userId, supabase, open]);
+  }, [map, userId, open]);
 
   /** A imagem da área escolhida, reduzida para caber no bucket, enviada para a pasta do autor. */
   async function uploadImage() {
@@ -135,13 +137,13 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
     try {
       const image = await uploadImage();
       const path = `m/${spaceId}/${crypto.randomUUID()}/mapa.json.gz`;
-      const { error: upErr } = await supabase.storage.from("anexos").upload(path, await gzip(JSON.stringify(map.source())), { contentType: "application/gzip", upsert: false });
+      const { error: upErr } = await db().storage.from("anexos").upload(path, await gzip(JSON.stringify(map.source())), { contentType: "application/gzip", upsert: false });
       if (upErr) throw new Error(upErr.message.includes("row-level security") ? "Só quem cuida do compêndio deste Cenário salva mapas nele." : "Não deu para enviar o arquivo do mapa.");
       const mesa = map.forMesa();
       // A entrada guarda as paredes e luzes prontas para a Mesa (se couberem; senão, abrir no editor e usar como cena).
       const geo = JSON.stringify({ walls: mesa.walls, lights: mesa.lights });
       const data = { cols: mesa.cols, rows: mesa.rows, source: path, ...(geo.length < 50000 ? { walls: mesa.walls, lights: mesa.lights } : {}) };
-      const { data: id, error } = await supabase.rpc("save_compendium_entry", {
+      const { data: id, error } = await db().rpc("save_compendium_entry", {
         p_id: entry?.id ?? null,
         p_space: spaceId,
         p_pack: null,
@@ -175,7 +177,7 @@ export function MapLibrary({ map }: { map: PaintMap | null }) {
     try {
       const image = await uploadImage();
       const mesa = map.forMesa();
-      const { error } = await supabase.rpc("import_map_scene", {
+      const { error } = await db().rpc("import_map_scene", {
         p_campaign: campaignId,
         p_name: (name.trim() || "Mapa").slice(0, 60),
         p_url: image,
